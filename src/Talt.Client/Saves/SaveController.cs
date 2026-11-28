@@ -134,7 +134,8 @@ internal sealed class SaveController : IDisposable
             var distance = BinaryPrimitives.ReadSingleLittleEndian(bytes[12..]);
             var yaw = BinaryPrimitives.ReadSingleLittleEndian(bytes[16..]);
             var pitch = BinaryPrimitives.ReadSingleLittleEndian(bytes[20..]);
-            if (!float.IsFinite(target.X) || !float.IsFinite(target.Y) || !float.IsFinite(target.Z) || !float.IsFinite(distance) || !float.IsFinite(yaw) || !float.IsFinite(pitch))
+            if (!float.IsFinite(target.X) || !float.IsFinite(target.Y) || !float.IsFinite(target.Z)
+                || !float.IsFinite(distance) || distance <= 0f || !float.IsFinite(yaw) || !float.IsFinite(pitch))
             {
                 return false;
             }

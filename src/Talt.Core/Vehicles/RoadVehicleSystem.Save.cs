@@ -83,7 +83,7 @@ public sealed partial class RoadVehicleSystem
 
         // Events: junctions, routes, depots, components.
         writer.WriteDictionary(_holders);
-        writer.WriteDictionaryInOrder(_requests);
+        WriteRequests(writer, _requests);
         writer.WriteDictionary(_routeCache, static (w, cached) =>
         {
             w.WriteArray(cached.Steps);
@@ -240,7 +240,7 @@ public sealed partial class RoadVehicleSystem
         }
 
         reader.ReadDictionaryInto(_holders);
-        reader.ReadDictionaryInto(_requests);
+        ReadRequests(reader, _requests, _hot.Length);
         var cached = reader.ReadCount(8);
         _routeCache.Clear();
         for (var i = 0; i < cached; i++)
@@ -275,6 +275,44 @@ public sealed partial class RoadVehicleSystem
 
         Depots.ReadState(reader);
         Lines.ReadState(reader);
+    }
+
+    // (long Key, int Slot) has four padding bytes, so the entries are written explicitly and in enumeration order:
+    // the simulation enumerates this dictionary when it grants junctions.
+    private static void WriteRequests(SaveWriter writer, Dictionary<int, (long Key, int Slot)> requests)
+    {
+        writer.WriteInt(requests.Count);
+        foreach (var (tile, request) in requests)
+        {
+            writer.WriteInt(tile);
+            writer.WriteLong(request.Key);
+            writer.WriteInt(request.Slot);
+            writer.WriteInt(0); // Padding.
+        }
+    }
+
+    private static void ReadRequests(SaveReader reader, Dictionary<int, (long Key, int Slot)> requests, int slotCapacity)
+    {
+        var count = reader.ReadCount(20); // Tile key plus the former 16-byte tuple.
+        requests.Clear();
+        requests.EnsureCapacity(count);
+        for (var i = 0; i < count; i++)
+        {
+            var tile = reader.ReadInt();
+            var key = reader.ReadLong();
+            var slot = reader.ReadInt();
+            reader.ReadInt(); // Padding.
+            // These are last tick's slots. A paused sale can move a vehicle before RunEvents rebuilds the requests.
+            if ((uint)slot >= (uint)slotCapacity)
+            {
+                throw reader.Fail("junction request slot exceeds the fleet buffer");
+            }
+
+            if (!requests.TryAdd(tile, (key, slot)))
+            {
+                throw reader.Fail("duplicate junction request");
+            }
+        }
     }
 }
 
@@ -327,7 +365,7 @@ public sealed partial class LineRegistry
             writer.WriteInt(line.Number);
             writer.WriteInt(line.Color);
             writer.WriteString(line.Name);
-            writer.WriteList(line.Stops);
+            WriteStops(writer, line.Stops);
         }
 
         // The id lookup holds the same lines (sorted: never enumerated, research R3).
@@ -344,7 +382,7 @@ public sealed partial class LineRegistry
         for (var i = 0; i < count; i++)
         {
             var line = new Line(reader.ReadInt(), reader.ReadInt(), reader.ReadInt(), reader.ReadInt()) { Name = reader.ReadString() };
-            reader.ReadListInto(line.Stops);
+            ReadStops(reader, line.Stops);
             _lines.Add(line);
             if (!byId.TryAdd(line.Id, line))
             {
@@ -361,6 +399,36 @@ public sealed partial class LineRegistry
             {
                 throw reader.Fail("line lookup refers to an unknown line");
             }
+        }
+    }
+
+    // LineStop has three padding bytes after the station id and the rule, so the entries are written explicitly.
+    private static void WriteStops(SaveWriter writer, List<LineStop> stops)
+    {
+        writer.WriteInt(stops.Count);
+        foreach (var stop in stops)
+        {
+            writer.WriteInt(stop.StationId);
+            writer.WriteByte((byte)stop.Rule);
+            writer.WriteByte(0); // Padding.
+            writer.WriteByte(0); // Padding.
+            writer.WriteByte(0); // Padding.
+        }
+    }
+
+    private static void ReadStops(SaveReader reader, List<LineStop> stops)
+    {
+        var count = reader.ReadCount(8);
+        stops.Clear();
+        stops.EnsureCapacity(count);
+        for (var i = 0; i < count; i++)
+        {
+            var station = reader.ReadInt();
+            var rule = (StopRule)reader.ReadByte();
+            reader.ReadByte(); // Padding.
+            reader.ReadByte(); // Padding.
+            reader.ReadByte(); // Padding.
+            stops.Add(new LineStop(station, rule));
         }
     }
 }

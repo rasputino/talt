@@ -201,7 +201,7 @@ internal sealed class GameWindow : IDisposable, IScreenHost, ISaveHost
         _generation = Task.Run(() =>
         {
             var game = GameSetup.Create(options, Console.WriteLine, progress);
-            _saver.Prepare(game.Simulation);
+            TryPrepare(game);
             return game;
         });
     }
@@ -332,7 +332,7 @@ internal sealed class GameWindow : IDisposable, IScreenHost, ISaveHost
         {
             StartSave(Saves.NextAutosavePath(Settings.AutosaveKeep), Ui.Strings.Get("load.autosave"), SaveKind.Autosave);
         }
-        catch (IOException exception)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             Notify(TextRef.Of("save.failed", ("reason", exception.Message)));
         }
@@ -370,7 +370,7 @@ internal sealed class GameWindow : IDisposable, IScreenHost, ISaveHost
         {
             if (outcome.Kind == SaveKind.Autosave)
             {
-                Saves.PruneAutosaves(Settings.AutosaveKeep);
+                Saves.PruneAutosaves(Settings.AutosaveKeep, outcome.Result.Path);
             }
 
             Console.WriteLine($"Saved {outcome.Result.Path} ({outcome.Result.Bytes / 1048576.0:F1} MB).");
@@ -409,11 +409,24 @@ internal sealed class GameWindow : IDisposable, IScreenHost, ISaveHost
             var loaded = GameSetup.FromSave(path, progress);
             if (loaded.Game is { } game)
             {
-                _saver.Prepare(game.Simulation);
+                TryPrepare(game);
             }
 
             return loaded;
         });
+    }
+
+    /// <summary>Primes the reusable capture buffers; a failure here must never prevent the game from starting.</summary>
+    private void TryPrepare(GeneratedGame game)
+    {
+        try
+        {
+            _saver.Prepare(game.Simulation);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            Console.Error.WriteLine($"Could not prime the save buffers: {exception.Message}");
+        }
     }
 
     private void FinishLoading((SaveLoadResult Result, GeneratedGame? Game) loaded)

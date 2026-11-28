@@ -37,6 +37,9 @@ public class SaveStorageTests
                 File.Copy(fixture, Path.Combine(folder.FullName, $"{i}.talt"));
             }
 
+            // Warm the decoder on a separate file so the timed pass includes the first open of each catalog entry.
+            Assert.Equal(SavePeekStatus.Ok, SaveGame.Peek(fixture, includeThumbnail: false).Status);
+
             var timer = Stopwatch.StartNew();
             foreach (var path in Directory.EnumerateFiles(folder.FullName))
             {

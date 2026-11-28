@@ -229,7 +229,7 @@ internal static class LoadWindow
     {
         if (entry.IsDamaged)
         {
-            return TextRef.Of("load.row.damaged", ("name", entry.DisplayName));
+            return TextRef.Of(entry.Status == SavePeekStatus.TooNew ? "load.row.tooNew" : "load.row.damaged", ("name", entry.DisplayName));
         }
 
         var d = entry.Details!;

@@ -42,7 +42,7 @@ public sealed class SaveSnapshot : IDisposable
     internal SaveWriter Begin(SaveSectionId id, int version)
     {
         // Buffers, writers and section records are kept per (id, version), so capturing again allocates nothing.
-        var key = ((long)id.Value << 16) | (uint)version;
+        var key = ((long)id.Value << 32) | (uint)version;
         if (!_parts.TryGetValue(key, out var part))
         {
             var buffer = new SaveBuffer();
@@ -536,7 +536,7 @@ public static class SaveGame
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            // The temporary file stays; the next save overwrites it.
+            // The temporary file stays; the save list ignores it and the next write uses a new unique name.
         }
     }
 }

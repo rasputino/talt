@@ -56,7 +56,11 @@ public sealed class SaveWriter : IDisposable
 
     /// <summary>Writes one unmanaged value as its bytes.</summary>
     public void Write<T>(T value)
-        where T : unmanaged => WriteRaw(MemoryMarshal.AsBytes(new ReadOnlySpan<T>(ref value)));
+        where T : unmanaged
+    {
+        RawLayout.EnsureNoPadding<T>();
+        WriteRaw(MemoryMarshal.AsBytes(new ReadOnlySpan<T>(ref value)));
+    }
 
     private ArrayBufferWriter<byte>? _commandBytes;
     private Utf8JsonWriter? _commandJson;
@@ -112,9 +116,15 @@ public sealed class SaveWriter : IDisposable
         while (!chars.IsEmpty)
         {
             var take = Math.Min(chars.Length, 64);
-            if (char.IsHighSurrogate(chars[take - 1]) && take < chars.Length)
+            if (take < chars.Length && char.IsHighSurrogate(chars[take - 1]))
             {
                 take--;
+            }
+
+            if (take == 0)
+            {
+                // An unpaired high surrogate at the boundary: encode it alone (replacement fallback) instead of looping.
+                take = 1;
             }
 
             var written = Encoding.UTF8.GetBytes(chars[..take], scratch);
@@ -141,6 +151,7 @@ public sealed class SaveWriter : IDisposable
 
     internal void WritePages<T>(T[] values, T empty) where T : unmanaged, IEquatable<T>
     {
+        RawLayout.EnsureNoPadding<T>();
         WriteInt(values.Length);
         for (var offset = 0; offset < values.Length; offset += PageElements)
         {
@@ -158,6 +169,7 @@ public sealed class SaveWriter : IDisposable
     public void WriteSpan<T>(ReadOnlySpan<T> values)
         where T : unmanaged
     {
+        RawLayout.EnsureNoPadding<T>();
         WriteInt(values.Length);
         WriteRaw(MemoryMarshal.AsBytes(values));
     }

@@ -1,12 +1,42 @@
 using Talt.Core.Construction;
 using Talt.Core.Finance;
+using Talt.Core.Saves;
 using Talt.Core.Simulation;
+using Talt.Core.Tests.Vehicles;
+using Talt.Core.Vehicles;
 
 namespace Talt.Core.Tests.Saves;
 
 /// <summary>US1: a loaded game continues exactly like the saved one (FR-003, SC-003, research R13).</summary>
 public class ContinuationTests
 {
+    [Fact]
+    public void Save_after_selling_a_vehicle_while_paused_preserves_junction_requests()
+    {
+        var kit = VehicleKit.Flat();
+        var (west, east, depot) = kit.Corridor();
+        kit.Road(18, 20, 18, 26);
+        var parked = kit.Buy(depot);
+        var driving = kit.Buy(depot);
+        kit.Line([west, east], driving);
+        var originalSlot = kit.Slot(driving);
+        SaveTestGames.RunUntil(kit.Simulation, _ => kit.Vehicles.StateAt(originalSlot).HeldJunction >= 0);
+
+        var pausedTick = kit.Simulation.CurrentTick;
+        Assert.True(kit.Run(new SellVehicleCommand(Company.PlayerId, parked)).Succeeded);
+        Assert.Equal(pausedTick, kit.Simulation.CurrentTick);
+        Assert.Equal(kit.Vehicles.Count, originalSlot);
+        Assert.Equal(0, kit.Slot(driving));
+
+        using var saved = new MemoryStream(RoundTrip.SaveBytes(kit.Simulation));
+        var result = SaveGame.Load(saved, new SaveLoadOptions(Rules: kit.State.Rules));
+        Assert.True(result.Succeeded, result.Problem);
+        var loaded = result.Simulation!;
+        Assert.Equal(kit.Simulation.ComputeFingerprint(), loaded.ComputeFingerprint());
+        RoundTrip.AssertSameSections(kit.Simulation, loaded);
+        RoundTrip.AssertContinuesIdentically(kit.Simulation, loaded, 100, every: 10);
+    }
+
     [Fact]
     public void Rich_game_uses_every_system()
     {

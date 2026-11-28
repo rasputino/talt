@@ -55,6 +55,7 @@ public sealed class StateHasher
     public void Append<T>(ReadOnlySpan<T> values)
         where T : unmanaged
     {
+        RawLayout.EnsureNoPadding<T>();
         Append(values.Length);
         _hash.Append(MemoryMarshal.AsBytes(values));
     }

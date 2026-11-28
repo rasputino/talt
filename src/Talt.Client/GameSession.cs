@@ -420,14 +420,18 @@ internal sealed class GameSession
     /// <summary>Commands processed since the game started or was loaded (unsaved progress, feature 014).</summary>
     public long ProcessedCommandCount { get; private set; }
 
-    /// <summary>The tick and command count at the last save or load (feature 014).</summary>
-    private (long Tick, long Commands) _savedAt;
+    /// <summary>The tick, command count and pending commands at the last save or load (feature 014).</summary>
+    private (long Tick, long Commands, int Pending) _savedAt;
 
-    /// <summary>True when ticks ran or commands were processed since the game was saved or loaded (FR-006).</summary>
-    public bool HasUnsavedProgress => _savedAt != (Simulation.CurrentTick, ProcessedCommandCount) || Simulation.PendingCommandCount > 0;
+    /// <summary>
+    /// True when ticks ran, commands were processed or new commands were queued since the game was saved or loaded
+    /// (FR-006). Commands already queued at the moment of saving are part of the save, so they do not count as unsaved.
+    /// </summary>
+    public bool HasUnsavedProgress =>
+        _savedAt != (Simulation.CurrentTick, ProcessedCommandCount, Simulation.PendingCommandCount);
 
     /// <summary>Marks the current state as saved (after a save was written, or right after loading).</summary>
-    public void MarkSaved(long tick) => _savedAt = (tick, ProcessedCommandCount);
+    public void MarkSaved(long tick) => _savedAt = (tick, ProcessedCommandCount, Simulation.PendingCommandCount);
 
     /// <summary>Shows a message in the game's notifications.</summary>
     public void Notify(TextRef message) => Message?.Invoke(message);

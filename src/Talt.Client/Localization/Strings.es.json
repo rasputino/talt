@@ -149,6 +149,7 @@
   "load.manual": "Manual",
   "load.damaged": "Partida dañada",
   "load.row.damaged": "{name} · No disponible",
+  "load.row.tooNew": "{name} \u00b7 Necesita una versi\u00f3n m\u00e1s reciente",
   "load.row": "{name} · {kind} · {date} · {saved}",
   "load.details": "{name}\n{company} · {money}\n{date}\n{width} × {depth}\nGuardada el {saved}\nVersión {version}",
   "load.company.player": "Empresa del jugador",

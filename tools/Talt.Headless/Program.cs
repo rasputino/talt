@@ -180,7 +180,13 @@ static void PrintCheckpoint(GameSimulation simulation, int every)
 static int Save(GameSimulation simulation, string path)
 {
     var stopwatch = Stopwatch.StartNew();
-    var details = new Talt.Core.Saves.SaveDetailsInput(Path.GetFileNameWithoutExtension(path), Talt.Core.Saves.SaveKind.Manual, DateTimeOffset.UtcNow,
+    var name = Path.GetFileNameWithoutExtension(path);
+    if (name.Length > Talt.Core.Saves.SaveDetailsInput.MaxNameLength)
+    {
+        name = name[..Talt.Core.Saves.SaveDetailsInput.MaxNameLength];
+    }
+
+    var details = new Talt.Core.Saves.SaveDetailsInput(name, Talt.Core.Saves.SaveKind.Manual, DateTimeOffset.UtcNow,
         typeof(GameSimulation).Assembly.GetName().Version?.ToString() ?? "0", IncludeFingerprint: true);
     var result = Talt.Core.Saves.SaveGame.Save(simulation, path, details);
     if (!result.Succeeded)

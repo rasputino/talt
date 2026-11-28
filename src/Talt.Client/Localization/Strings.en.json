@@ -149,6 +149,7 @@
   "load.manual": "Manual",
   "load.damaged": "Damaged save",
   "load.row.damaged": "{name} · Unavailable",
+  "load.row.tooNew": "{name} \u00b7 Needs a newer game version",
   "load.row": "{name} · {kind} · {date} · {saved}",
   "load.details": "{name}\n{company} · {money}\n{date}\n{width} × {depth}\nSaved {saved}\nGame version {version}",
   "load.company.player": "Player company",

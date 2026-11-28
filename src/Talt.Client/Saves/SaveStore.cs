@@ -163,12 +163,27 @@ internal sealed class SaveStore
         throw new IOException("No autosave slot is available.");
     }
 
-    public void PruneAutosaves(int keep)
+    public void PruneAutosaves(int keep, string? preserve = null)
     {
         var slots = AutosaveSlots();
-        for (var i = 0; i < slots.Count - Math.Clamp(keep, 1, 10); i++)
+        var remove = slots.Count - Math.Clamp(keep, 1, 10);
+        foreach (var slot in slots)
         {
-            Delete(slots[i].Path);
+            if (remove <= 0)
+            {
+                break;
+            }
+
+            // Never delete the autosave that was just written, even if the clock made it look the oldest.
+            if (string.Equals(slot.Path, preserve, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (Delete(slot.Path))
+            {
+                remove--;
+            }
         }
     }
 
@@ -183,12 +198,34 @@ internal sealed class SaveStore
                 var peek = SaveGame.Peek(path, includeThumbnail: false);
                 if (peek.Details is null || peek.Details.Kind == SaveKind.Autosave)
                 {
-                    slots.Add((path, peek.Details?.SavedAtUtc ?? DateTimeOffset.MinValue));
+                    slots.Add((path, TimeOf(path, peek)));
                 }
             }
         }
 
-        slots.Sort((a, b) => a.Time.CompareTo(b.Time));
+        slots.Sort((a, b) =>
+        {
+            var byTime = a.Time.CompareTo(b.Time);
+            return byTime != 0 ? byTime : StringComparer.Ordinal.Compare(a.Path, b.Path);
+        });
         return slots;
+    }
+
+    private static DateTimeOffset TimeOf(string path, SavePeek peek)
+    {
+        if (peek.Details is { } details)
+        {
+            return details.SavedAtUtc;
+        }
+
+        // A damaged autosave has no saved time: use the file time so rotation still deletes the oldest.
+        try
+        {
+            return new DateTimeOffset(File.GetLastWriteTimeUtc(path), TimeSpan.Zero);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return DateTimeOffset.MinValue;
+        }
     }
 }

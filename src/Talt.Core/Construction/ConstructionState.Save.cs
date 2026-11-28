@@ -1,3 +1,5 @@
+using Talt.Core.Rails;
+using Talt.Core.Roads;
 using Talt.Core.Saves;
 
 namespace Talt.Core.Construction;
@@ -114,8 +116,8 @@ public sealed partial class UndoRecord
         writer.WriteLong(Cost);
         writer.WriteInt(TileCount);
         writer.WriteArray(_tiles);
-        writer.WriteArray(_before);
-        writer.WriteArray(_after);
+        WriteSnapshots(writer, _before);
+        WriteSnapshots(writer, _after);
     }
 
     internal void ReadState(SaveReader reader)
@@ -126,8 +128,8 @@ public sealed partial class UndoRecord
         Cost = reader.ReadLong();
         var count = reader.ReadInt();
         _tiles = reader.ReadRequiredArray<int>();
-        _before = reader.ReadRequiredArray<TileSnapshot>();
-        _after = reader.ReadRequiredArray<TileSnapshot>();
+        _before = ReadSnapshots(reader);
+        _after = ReadSnapshots(reader);
         if (count < 0 || count > _tiles.Length || count > _before.Length || count > _after.Length)
         {
             throw reader.Fail("undo tile count outside its buffers");
@@ -148,5 +150,46 @@ public sealed partial class UndoRecord
             Road = tile.Road with { Type = reader.Content.PieceType(ContentTable.RoadType, tile.Road.Type) },
             Rail = tile.Rail with { Type = reader.Content.PieceType(ContentTable.RailType, tile.Rail.Type) },
         };
+    }
+
+    // TileSnapshot has one padding byte (the owner is 2-byte aligned after the byte fields), so writing the array raw
+    // would copy uninitialized bytes. The fields are written at the same offsets and the padding as zero, which keeps
+    // the v2 section layout readable by older and newer builds on every platform.
+    private static void WriteSnapshots(SaveWriter writer, TileSnapshot[] snapshots)
+    {
+        writer.WriteInt(snapshots.Length);
+        foreach (var snapshot in snapshots)
+        {
+            writer.WriteByte(snapshot.Height);
+            writer.WriteByte(snapshot.Terrain);
+            writer.WriteByte(snapshot.Flags);
+            writer.WriteByte(snapshot.Scenery);
+            writer.WriteByte((byte)snapshot.Kind);
+            writer.WriteByte(0); // Padding: the former raw struct's byte at offset 5.
+            writer.Write(snapshot.Owner);
+            writer.Write(snapshot.Road);
+            writer.Write(snapshot.Rail);
+        }
+    }
+
+    private static TileSnapshot[] ReadSnapshots(SaveReader reader)
+    {
+        var count = reader.ReadCount(20);
+        var snapshots = new TileSnapshot[count];
+        for (var i = 0; i < count; i++)
+        {
+            var height = reader.ReadByte();
+            var terrain = reader.ReadByte();
+            var flags = reader.ReadByte();
+            var scenery = reader.ReadByte();
+            var kind = (TileObjectKind)reader.ReadByte();
+            reader.ReadByte(); // Padding.
+            var owner = reader.Read<TileOwner>();
+            var road = reader.Read<RoadPiece>();
+            var rail = reader.Read<RailPiece>();
+            snapshots[i] = new TileSnapshot(height, terrain, flags, scenery, kind, owner, road, rail);
+        }
+
+        return snapshots;
     }
 }

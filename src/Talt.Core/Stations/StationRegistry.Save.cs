@@ -43,7 +43,7 @@ public sealed partial class StationRegistry
         writer.WriteArray(_radius);
         writer.WriteArray(_group);
         WriteLists(writer, _tiles);
-        writer.WriteDictionary(_pieces);
+        WritePieces(writer, _pieces);
         writer.WriteDictionary(_slotById);
         writer.WriteDictionary(_nameCounters);
         writer.WriteDictionary(_removedCentre);
@@ -181,7 +181,7 @@ public sealed partial class StationRegistry
         _radius = reader.ReadRequiredArray<int>();
         _group = reader.ReadRequiredArray<int>();
         _tiles = ReadLists(reader);
-        reader.ReadDictionaryInto(_pieces);
+        ReadPieces(reader, _pieces);
         reader.ReadDictionaryInto(_slotById);
         reader.ReadDictionaryInto(_nameCounters);
         reader.ReadDictionaryInto(_removedCentre);
@@ -321,6 +321,38 @@ public sealed partial class StationRegistry
             if (_kind[slot] == (byte)StationKind.Warehouse)
             {
                 _warehouseType[slot] = checked((byte)reader.Content.Map(ContentTable.Warehouse, _warehouseType[slot]));
+            }
+        }
+    }
+
+    // StationPiece has two padding bytes after its fields, so the value is written explicitly. The layout keeps the
+    // 12 bytes per entry (tile key plus the former 8-byte struct) so older saves still read.
+    private static void WritePieces(SaveWriter writer, Dictionary<int, StationPiece> pieces) =>
+        writer.WriteDictionary(pieces, static (w, piece) =>
+        {
+            w.WriteInt(piece.StationId);
+            w.WriteByte(piece.Type);
+            w.WriteByte(piece.Direction);
+            w.WriteByte(0); // Padding.
+            w.WriteByte(0); // Padding.
+        });
+
+    private static void ReadPieces(SaveReader reader, Dictionary<int, StationPiece> pieces)
+    {
+        var count = reader.ReadCount(12); // Tile key plus the 8-byte piece.
+        pieces.Clear();
+        pieces.EnsureCapacity(count);
+        for (var i = 0; i < count; i++)
+        {
+            var tile = reader.ReadInt();
+            var station = reader.ReadInt();
+            var type = reader.ReadByte();
+            var direction = reader.ReadByte();
+            reader.ReadByte(); // Padding.
+            reader.ReadByte(); // Padding.
+            if (!pieces.TryAdd(tile, new StationPiece(station, type, direction)))
+            {
+                throw reader.Fail("duplicate station piece");
             }
         }
     }

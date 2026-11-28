@@ -28,6 +28,63 @@ public class SaveStoreTests
     public void Manual_names_are_safe(string input, string expected) => Assert.Equal(expected, SaveStore.SafeFileName(input));
 
     [Fact]
+    public void Pruning_never_deletes_the_autosave_that_was_just_written()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var store = new SaveStore(folder.FullName);
+            var old = Path.Combine(folder.FullName, "autosave-1.talt");
+            var fresh = Path.Combine(folder.FullName, "autosave-2.talt");
+            File.WriteAllText(old, "old");
+            File.WriteAllText(fresh, "fresh");
+            File.SetLastWriteTimeUtc(fresh, File.GetLastWriteTimeUtc(old).AddMinutes(-1));
+
+            store.PruneAutosaves(1, fresh);
+
+            Assert.True(File.Exists(fresh));
+            Assert.False(File.Exists(old));
+        }
+        finally
+        {
+            folder.Delete(true);
+        }
+    }
+
+    [Fact]
+    public void Pruning_skips_a_locked_autosave_and_deletes_the_next_oldest_on_windows()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return; // Windows enforces the delete-sharing flag on open files.
+        }
+
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var oldest = Path.Combine(folder.FullName, "autosave-1.talt");
+            var middle = Path.Combine(folder.FullName, "autosave-2.talt");
+            var latest = Path.Combine(folder.FullName, "autosave-3.talt");
+            File.WriteAllText(oldest, "oldest");
+            File.WriteAllText(middle, "middle");
+            File.WriteAllText(latest, "latest");
+            File.SetLastWriteTimeUtc(oldest, DateTime.UnixEpoch.AddDays(1));
+            File.SetLastWriteTimeUtc(middle, DateTime.UnixEpoch.AddDays(2));
+            using var locked = File.OpenRead(oldest);
+
+            new SaveStore(folder.FullName).PruneAutosaves(2, latest);
+
+            Assert.True(File.Exists(oldest));
+            Assert.False(File.Exists(middle));
+            Assert.True(File.Exists(latest));
+        }
+        finally
+        {
+            folder.Delete(true);
+        }
+    }
+
+    [Fact]
     public void Rotation_cleans_surplus_slots_even_when_a_lower_slot_is_free()
     {
         var folder = Directory.CreateTempSubdirectory();

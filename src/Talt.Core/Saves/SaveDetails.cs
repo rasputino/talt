@@ -89,7 +89,9 @@ public sealed record SaveDetails
             throw new SaveFormatException("The save details cannot be read.", e);
         }
 
-        if (details is null || details.Tick < 0 || details.MapWidth < 0 || details.MapDepth < 0 || string.IsNullOrWhiteSpace(details.Name) || details.CompanyName is null || details.Name.Length > SaveDetailsInput.MaxNameLength)
+        if (details is null || details.Tick < 0 || details.MapWidth < 0 || details.MapDepth < 0
+            || details.Year < 1 || details.Month is < 1 or > 12 || details.Day is < 1 or > 31
+            || string.IsNullOrWhiteSpace(details.Name) || details.CompanyName is null || details.Name.Length > SaveDetailsInput.MaxNameLength)
         {
             throw new SaveFormatException("The save details are invalid.");
         }
