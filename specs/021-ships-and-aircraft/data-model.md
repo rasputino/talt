@@ -1,0 +1,3 @@
+# Data model
+
+Terminal facilities record station ID, owner, footprint, access tile and size. Canals occupy level tiles. Each lock links adjacent elevations and retains its waiting ships, occupant and time remaining. Airport size defines runway and gate counts. Each runway tracks its owner and next preferred queue. Vehicle IDs are stable across save/load. Each vehicle references a model, line, current order, cargo hold and movement phase. Aircraft additionally need gate/runway identity. Ship positions follow the exact connected water path. Immutable model data uses persistent string IDs and validated capacities, costs, era and cargo compatibility.

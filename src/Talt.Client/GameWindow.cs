@@ -797,6 +797,7 @@ internal sealed class GameWindow : IDisposable, IScreenHost, ISaveHost
         {
             _session.AppendVehicleModels(batch);
             _session.AppendTrainModels(batch);
+            _session.AppendIntermodalModels(batch);
             _session.AppendIndustryModels(batch);
             _renderer.AppendTownModels(batch);
             foreach (var tree in game.TreeModels)

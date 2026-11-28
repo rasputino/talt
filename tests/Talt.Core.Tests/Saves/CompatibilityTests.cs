@@ -75,7 +75,9 @@ public class CompatibilityTests
         }
 
         var result = SaveGame.Load(path);
-        Assert.True(result.Status == SaveLoadStatus.Loaded, result.Problem);
+        // The original 020 fixture predates the intermodal model and terminal tables.
+        var expectedStatus = path == Fixture("rich-modes.talt") ? SaveLoadStatus.LoadedWithChangedData : SaveLoadStatus.Loaded;
+        Assert.True(result.Status == expectedStatus, result.Problem);
         Assert.Equal(result.Details!.Fingerprint, result.Simulation!.ComputeFingerprint());
         Assert.NotEmpty(result.Simulation.Construction!.Player.RoadReplacements.Rules);
         RoundTrip.AssertContinuesIdentically(original, result.Simulation, 1000);

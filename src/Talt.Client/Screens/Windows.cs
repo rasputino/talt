@@ -18,7 +18,7 @@ internal static class ObjectInfoWindow
 {
     public const string Kind = "object-info";
 
-    public static UiWindow Create(PickResult pick, GameSession session)
+    public static UiWindow Create(PickResult pick, GameSession session, IIntermodalUi? ui = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         var x = pick.TileX.ToString(CultureInfo.InvariantCulture);
@@ -55,6 +55,11 @@ internal static class ObjectInfoWindow
         }
         else if (pick.Kind == PickKind.Station && session.Simulation.Stations is { } stations)
         {
+            if (ui is not null && session.Construction.Terminals.TryGetAt(session.Game.Map.Index(pick.TileX, pick.TileZ), out var facility)
+                && facility.StationId == pick.StationId && stations.OwnerAt(stations.SlotOf(pick.StationId)) == session.Construction.Player.Id)
+            {
+                TerminalWindows.AddCatalog(content, ui, facility);
+            }
             StationWindow.Add(content, window, stations, pick.StationId, session);
         }
         else if (pick.Kind == PickKind.Road && session.Construction.Roads.Contains(pick.TileX, pick.TileZ))

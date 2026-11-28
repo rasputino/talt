@@ -1,0 +1,119 @@
+{
+  "lockTicks": 32,
+  "landingTicks": 28,
+  "takeoffTicks": 24,
+  "taxiTicks": 12,
+  "serviceTicks": 22,
+  "cruiseHeight": 32,
+  "facilities": [
+    {
+      "kind": "Canal",
+      "width": 1,
+      "depth": 1,
+      "price": 450,
+      "removeCost": 100
+    },
+    {
+      "kind": "Lock",
+      "width": 1,
+      "depth": 2,
+      "price": 3200,
+      "removeCost": 600
+    },
+    {
+      "kind": "Dock",
+      "width": 1,
+      "depth": 1,
+      "price": 4200,
+      "removeCost": 800
+    },
+    {
+      "kind": "SmallAirport",
+      "runways": 1,
+      "gates": 1,
+      "width": 5,
+      "depth": 3,
+      "price": 19000,
+      "removeCost": 3200
+    },
+    {
+      "kind": "LargeAirport",
+      "runways": 2,
+      "gates": 4,
+      "width": 9,
+      "depth": 6,
+      "price": 68000,
+      "removeCost": 9200
+    }
+  ],
+  "models": [
+    {
+      "id": "estuary-ferry",
+      "nameKey": "intermodal.model.estuary-ferry",
+      "isAircraft": false,
+      "requiresLongRunway": false,
+      "cargoIds": [
+        "passengers",
+        "mail"
+      ],
+      "capacity": 72,
+      "speedKmh": 36,
+      "price": 14000,
+      "annualCost": 1700,
+      "lifeYears": 30,
+      "introduced": 1920,
+      "retired": 9999
+    },
+    {
+      "id": "basin-freighter",
+      "nameKey": "intermodal.model.basin-freighter",
+      "isAircraft": false,
+      "requiresLongRunway": false,
+      "cargoIds": [
+        "coal",
+        "wood"
+      ],
+      "capacity": 180,
+      "speedKmh": 24,
+      "price": 22000,
+      "annualCost": 2100,
+      "lifeYears": 35,
+      "introduced": 1920,
+      "retired": 9999
+    },
+    {
+      "id": "swift-courier",
+      "nameKey": "intermodal.model.swift-courier",
+      "isAircraft": true,
+      "requiresLongRunway": false,
+      "cargoIds": [
+        "passengers",
+        "mail"
+      ],
+      "capacity": 28,
+      "speedKmh": 210,
+      "price": 24000,
+      "annualCost": 5800,
+      "lifeYears": 20,
+      "introduced": 1935,
+      "retired": 9999
+    },
+    {
+      "id": "meridian-airliner",
+      "nameKey": "intermodal.model.meridian-airliner",
+      "isAircraft": true,
+      "requiresLongRunway": true,
+      "cargoIds": [
+        "passengers",
+        "mail"
+      ],
+      "capacity": 124,
+      "speedKmh": 620,
+      "price": 76000,
+      "annualCost": 13500,
+      "lifeYears": 25,
+      "introduced": 1965,
+      "retired": 9999
+    }
+  ]
+}

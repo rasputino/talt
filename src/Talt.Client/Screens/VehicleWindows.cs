@@ -421,6 +421,22 @@ internal static class LineWindow
             }
         }
 
+        if (session.Simulation.Intermodal is { } fleet)
+        {
+            for (var i = 0; i < fleet.Count; i++)
+            {
+                var v = fleet.At(i);
+                if (v.LineId != lineId)
+                {
+                    continue;
+                }
+                if (v.StopIndex >= 0)
+                {
+                    into.Add(StopStrip.Position(v.StopIndex, count, v.Phase == Talt.Core.Intermodal.IntermodalPhase.Servicing));
+                }
+            }
+        }
+
         if (session.Simulation.Trains is not { } trains)
         {
             return;

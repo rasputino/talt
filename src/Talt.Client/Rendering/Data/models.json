@@ -43,6 +43,18 @@
     "industry:steel-mill": [
       { "file": "industry-steel-mill.vox", "glow": [1] }
     ],
+    "intermodal:basin-freighter": [
+      { "file": "basin-freighter.vox", "paint": [1] }
+    ],
+    "intermodal:estuary-ferry": [
+      { "file": "estuary-ferry.vox", "paint": [1] }
+    ],
+    "intermodal:meridian-airliner": [
+      { "file": "meridian-airliner.vox", "paint": [1] }
+    ],
+    "intermodal:swift-courier": [
+      { "file": "swift-courier.vox", "paint": [1] }
+    ],
     "rock": [
       { "file": "rock-a.vox" },
       { "file": "rock-b.vox" },

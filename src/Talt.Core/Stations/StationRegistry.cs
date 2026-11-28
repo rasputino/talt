@@ -19,6 +19,8 @@ public enum StationKind : byte
 
     /// <summary>A rail station of platform tiles (feature 015).</summary>
     Rail = 2,
+    Dock = 3,
+    Airport = 4,
 }
 
 /// <summary>What an automatic station name is made of (research R11).</summary>
@@ -30,6 +32,8 @@ public enum StationNameKind : byte
 
     /// <summary>A rail station: town and place suffix (feature 015).</summary>
     RailStation = 3,
+    Dock = 4,
+    Airport = 5,
 }
 
 /// <summary>Place suffix of a warehouse name, from its position relative to the town centre.</summary>
@@ -380,6 +384,11 @@ public sealed partial class StationRegistry : IStateHashable, IProductionSink
         }
 
         hasher.Append(Rules.Fingerprint);
+        if (_state.Terminals.Version != 0)
+        {
+            hasher.Append(Rules.TerminalFingerprint);
+        }
+
         hasher.Append(_settings.DebugServicePercent);
         hasher.Append(_nextId);
         hasher.Append(_count);

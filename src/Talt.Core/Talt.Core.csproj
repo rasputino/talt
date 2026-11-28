@@ -35,6 +35,7 @@
     <!-- Destination demand and cargo routing (feature 013, contracts/data-files.md). -->
     <EmbeddedResource Include="Demand\Data\*.json" WithCulture="false" LogicalName="Talt.Core.Demand.Data.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Scenarios\Data\*.json" WithCulture="false" LogicalName="Talt.Core.Scenarios.Data.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Intermodal\Data\*.json" WithCulture="false" LogicalName="Talt.Core.Intermodal.Data.%(Filename)%(Extension)" />
     <!-- Save thumbnail colours (feature 014, research R14). -->
     <EmbeddedResource Include="Saves\Data\*.json" WithCulture="false" LogicalName="Talt.Core.Saves.Data.%(Filename)%(Extension)" />
   </ItemGroup>

@@ -32,6 +32,7 @@ public sealed partial class ConstructionState : IStateHashable
         Rules = rules ?? throw new ArgumentNullException(nameof(rules));
         Map = map ?? throw new ArgumentNullException(nameof(map));
         RoadRules = roadRules ?? RoadRules.Default;
+        Terminals = new Intermodal.TerminalRegistry(map);
         Objects = new TileObjects(map.Width, map.Depth);
         Roads = new RoadLayer(map.Width, map.Depth);
         Rails = new RailLayer(map.Width, map.Depth);
@@ -60,6 +61,8 @@ public sealed partial class ConstructionState : IStateHashable
 
     /// <summary>The map's tile data, changed in place by construction.</summary>
     public MapData Map { get; }
+
+    public Intermodal.TerminalRegistry Terminals { get; }
 
     public TileObjects Objects { get; }
 

@@ -40,7 +40,7 @@ internal static class SaveSections
     public const int MapVersion = 1;
 
     /// <summary>Current version of <c>CNTN</c>.</summary>
-    public const int ContentVersion = 1;
+    public const int ContentVersion = 2;
 
     /// <summary>Sections read after the game is constructed, in restore order (after <c>CORE</c>'s state and <c>CNTN</c>).</summary>
     public static IReadOnlyList<SaveSection> Systems { get; } = SaveSystemSections.Create();

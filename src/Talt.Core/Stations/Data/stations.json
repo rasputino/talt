@@ -27,7 +27,9 @@
       "id": "rail-platform", "nameKey": "station.piece.rail-platform", "kind": "rail", "form": "platform",
       "cost": 1500, "removeCost": 350, "catchmentRadius": 4, "categories": ["passenger", "mail", "raw", "processed", "goods"],
       "model": { "base": "#B0A898", "roof": "#6E4E8C" }
-    }
+    },
+    {"id":"dock","nameKey":"station.piece.dock","kind":"dock","form":"terminal","cost":4200,"removeCost":800,"catchmentRadius":5,"categories":["passenger","mail","raw","processed","goods"],"model":{"base":"#715837","roof":"#917859"}},
+    {"id":"airport","nameKey":"station.piece.airport","kind":"airport","form":"terminal","cost":19000,"removeCost":3200,"catchmentRadius":6,"categories":["passenger","mail"],"model":{"base":"#747982","roof":"#ABBDCA"}}
   ],
   // Warehouses group the company's stations inside their influence radius (clarification Q2).
   "warehouses": [

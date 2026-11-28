@@ -343,6 +343,94 @@ public class InfoWindowTests
         Assert.False(timing.Visible);
     }
 
+    [Fact]
+    public void PortCatalogBuysFerryWithMailAndOpensTheSelectedVehicle()
+    {
+        var session = new GameSession(GameSetup.Create(new NewGameOptions(ChunksPerSide: 8, VehicleCount: 0, Seed: 2)),
+            new SessionOptions(), true);
+        var state = session.Construction;
+        var map = session.Game.Map;
+        var quote = new Talt.Core.Construction.ConstructionPlan();
+        var tile = -1;
+        for (var z = 0; z < map.Depth && tile < 0; z++)
+        {
+            for (var x = 0; x < map.Width; x++)
+            {
+                Talt.Core.Intermodal.TerminalPlanner.PlanBuild(state, state.Player.Id, Talt.Core.Intermodal.TerminalKind.Dock, x, z, x, z, quote);
+                if (quote.IsValid)
+                {
+                    tile = map.Index(x, z);
+                    break;
+                }
+            }
+        }
+        Assert.True(tile >= 0);
+        var tool = Talt.Client.Construction.ConstructionTool.All.Single(t => t.Id == "dock");
+        var location = (tile % map.Width, tile / map.Width);
+        session.Submit(tool.Command(state, state.Player.Id, location, location));
+        session.Simulation.Tick();
+        var dock = Assert.Single(state.Terminals.Facilities);
+        Assert.Equal(Talt.Core.Intermodal.TerminalKind.Dock, dock.Kind);
+
+        session.UseModels(Talt.Client.Rendering.ModelLibrary.LoadShipped());
+        var ui = UiTestKit.CreateContext("es");
+        var host = new FakeVehicleUi(session);
+        var pick = new PickResult(PickKind.Station, location.Item1, location.Item2, 0, VoxelMaterial.Air,
+            -1, -1, default, default, 1, StationId: dock.StationId);
+        var window = ui.Windows.Open(ObjectInfoWindow.Create(pick, session, host));
+        AssertSteady(ui);
+        var widgets = UiTestKit.Walk(window.Content!);
+        var models = widgets.OfType<Dropdown>().Single(d => d.Choices.Any(c => c.Value is Talt.Core.Intermodal.IntermodalModel));
+        models.OnSelected(models.Choices.ToList().FindIndex(c => ((Talt.Core.Intermodal.IntermodalModel)c.Value).Id == "estuary-ferry"));
+        UiTestKit.Frame(ui);
+        var cargos = UiTestKit.Walk(window.Content!).OfType<Dropdown>().Single(d => d.Choices.Any(c => Equals(c.Value, "mail")));
+        cargos.OnSelected(cargos.Choices.ToList().FindIndex(c => Equals(c.Value, "mail")));
+        UiTestKit.Walk(window.Content!).OfType<Button>().Single(b => b.Text?.Resolve(ui) == ui.Strings.Get("depot.buyButton")).Click();
+        session.Simulation.Tick();
+
+        var fleet = session.Simulation.Intermodal!;
+        Assert.Equal(1, fleet.Count);
+        var ferry = fleet.At(0);
+        Assert.Equal(session.Simulation.Content.CargoIndex("mail"), ferry.Cargo);
+        UiTestKit.Frame(ui);
+        var name = ui.Strings.Format("vehicle.name", ("model", ui.Strings.Get("intermodal.model.estuary-ferry")),
+            ("number", ferry.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        UiTestKit.Walk(window.Content!).OfType<Button>().Single(b => b.Text?.Resolve(ui) == name).Click();
+        Assert.Equal(ferry.Id, host.OpenedIntermodal);
+        Assert.Single(UiTestKit.Walk(window.Content!).OfType<CatalogPreview>());
+        session.BuildInstances();
+        var pose = session.IntermodalPoses[0];
+        var context = new PickContext { World = session.World, Heightmap = session.Heightmap, Session = session };
+        var ray = new Ray(pose.Position + System.Numerics.Vector3.UnitY * 10, -System.Numerics.Vector3.UnitY);
+        Assert.True(new IntermodalPickLayer().TryPick(ray, context, out var hit));
+        Assert.Equal(ferry.Id, hit.VehicleId);
+        Assert.Equal(PickKind.IntermodalVehicle, hit.Kind);
+        var picking = new IntermodalPickLayer();
+        AllocationAssert.NoSteadyStateAllocations(() =>
+        {
+            session.BuildInstances();
+            picking.TryPick(ray, context, out _);
+        }, iterationsPerRound: 20, "20 ferry frames with picking");
+    }
+
+    [Fact]
+    public void SmallAirportShowsLongRunwayRequirementAndDisablesIncompatiblePurchase()
+    {
+        var session = Start(new NewGameOptions(ChunksPerSide: 2, VehicleCount: 0, Seed: 7, StartYear: 2000));
+        var ui = UiTestKit.CreateContext();
+        var content = new StackPanel();
+        var site = new Talt.Core.Intermodal.TerminalFacility(Talt.Core.Intermodal.TerminalKind.SmallAirport, 0, 1, 1, 1, 5, 3);
+        TerminalWindows.AddCatalog(content, new FakeVehicleUi(session), site);
+        ui.Windows.Open(new UiWindow("catalog-test", TextRef.Of("depot.buy")) { Content = content });
+        UiTestKit.Frame(ui);
+        var choices = UiTestKit.Walk(content).OfType<Dropdown>().First();
+        choices.OnSelected(choices.Choices.ToList().FindIndex(c => ((Talt.Core.Intermodal.IntermodalModel)c.Value).RequiresLongRunway));
+        UiTestKit.Frame(ui);
+        Assert.Contains(UiTestKit.Walk(content).OfType<Label>(), l => l.Text.Resolve(ui) == ui.Strings.Get("intermodal.incompatible"));
+        Assert.DoesNotContain(UiTestKit.Walk(content).OfType<Button>(), b => b.Text?.Resolve(ui) == ui.Strings.Get("depot.buyButton"));
+        AssertSteady(ui);
+    }
+
     private static void AssertSteady(UiContext ui)
     {
         var list = new UiDrawList();
@@ -362,7 +450,7 @@ public class InfoWindowTests
             "20 info window frames");
     }
 
-    private sealed class FakeVehicleUi(GameSession session) : ITrainUi
+    private sealed class FakeVehicleUi(GameSession session) : ITrainUi, IIntermodalUi
     {
         public GameSession Session { get; } = session;
 
@@ -383,6 +471,12 @@ public class InfoWindowTests
         public void StartLineMode(int lineId, int vehicleId)
         {
         }
+
+        public void OpenIntermodalVehicle(int vehicleId) => OpenedIntermodal = vehicleId;
+
+        public void StartIntermodalLine(int vehicleId) => OpenedIntermodal = vehicleId;
+
+        public int OpenedIntermodal { get; private set; }
 
         public int OpenedTrain { get; private set; }
 

@@ -14,6 +14,7 @@ public enum ContentTable
     RailType = 6,
     RoadVehicleModel = 7,
     RollingStockModel = 8,
+    IntermodalModel = 9,
 }
 
 /// <summary>
@@ -39,7 +40,8 @@ public sealed class ContentMap
     /// <summary>True when no table needs remapping.</summary>
     public bool IsIdentity { get; }
 
-    internal const int TableCount = 9;
+    internal const int TableCount = 10;
+    internal const int LegacyTableCount = 9;
 
     /// <summary>The installed index of saved index <paramref name="savedIndex"/> in <paramref name="table"/> (negative values pass through: "none").</summary>
     public int Map(ContentTable table, int savedIndex)
@@ -195,7 +197,7 @@ internal static class ContentIdentity
 
     internal static List<string> MissingBasicContent(Content.GameContent content, SaveReader reader)
     {
-        reader.ReadInt(ContentMap.TableCount, ContentMap.TableCount);
+        reader.ReadInt(ContentMap.LegacyTableCount, ContentMap.TableCount);
         var missing = new List<string>();
         for (var t = 0; t <= (int)ContentTable.IndustryKind; t++)
         {
@@ -289,6 +291,7 @@ internal static class ContentIdentity
         tables[(int)ContentTable.RailType] = construction is null ? [] : [.. construction.RailRules.Types.Select(r => r.Id)];
         tables[(int)ContentTable.RoadVehicleModel] = simulation.Trains is { } trains ? [.. trains.VehicleRules.Models.Select(m => m.Id)] : [];
         tables[(int)ContentTable.RollingStockModel] = simulation.Trains is { } t ? [.. t.Rules.Models.Select(m => m.Id)] : [];
+        tables[(int)ContentTable.IntermodalModel] = construction is null ? [] : [.. construction.Terminals.Rules.Models.Select(m => m.Id)];
         return tables;
     }
 
@@ -307,5 +310,7 @@ internal static class ContentIdentity
         simulation.Construction is { } roads ? DataHash(roads.RoadRules) : 0,
         simulation.Trains is { } trains ? DataHash(trains.Rules) : 0,
         simulation.Towns is { } towns ? DataHash(towns.Buildings.Rules.Buildings) : 0,
+        simulation.Construction?.Terminals.Rules.Fingerprint ?? 0,
+        simulation.Stations?.Rules.TerminalFingerprint ?? 0,
     ];
 }

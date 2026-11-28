@@ -1,5 +1,6 @@
 using Talt.Core.Construction;
 using Talt.Core.Rails;
+using Talt.Core.Intermodal;
 using Talt.Core.Roads;
 using Talt.Core.Stations;
 using Talt.Core.Vehicles;
@@ -61,6 +62,8 @@ internal sealed record ConstructionTool(
 
     /// <summary>A rail tool (feature 015): drawn in the rail column.</summary>
     public bool IsRail { get; init; }
+
+    public bool IsTerminal { get; init; }
 
     /// <summary>The command for a drag, from <see cref="CreateFor"/> or <see cref="Create"/>.</summary>
     public ConstructionCommand Command(ConstructionState state, int company, (int X, int Z) start, (int X, int Z) end) =>
@@ -241,7 +244,20 @@ internal sealed record ConstructionTool(
     /// </summary>
     public static IReadOnlyList<ConstructionTool> All { get; } =
         [Raise, Lower, Level, Clear, Road, Bridge, Tunnel, RemoveRoad, OneWay, Motorway, MotorwayExit, MotorwayEntry, BusStop, TruckStop, Warehouse, RemoveStation,
-            Depot, RemoveDepot, Rail, RailBridge, RailTunnel, RemoveRail, Electrify, Signal, RailStation, RailDepot, RemoveRailDepot];
+            Depot, RemoveDepot, Rail, RailBridge, RailTunnel, RemoveRail, Electrify, Signal, RailStation, RailDepot, RemoveRailDepot,
+            Terminal("canal", "toolCanal", DragShape.Line, TerminalKind.Canal),
+            Terminal("lock", "toolLock", DragShape.Line, TerminalKind.Lock),
+            Terminal("dock", "toolDock", DragShape.Tile, TerminalKind.Dock),
+            Terminal("smallAirport", "toolSmallAirport", DragShape.Tile, TerminalKind.SmallAirport),
+            Terminal("largeAirport", "toolLargeAirport", DragShape.Tile, TerminalKind.LargeAirport),
+            new("removeTerminal", "toolRemoveTerminal", DragShape.Tile,
+                static (_, state, company, a, _, plan) => TerminalPlanner.PlanRemoval(state, company, a.X, a.Z, plan),
+                static (company, a, _) => new RemoveTerminalCommand(company, a.X, a.Z)) { Removes = true, IsTerminal = true }];
+
+    private static ConstructionTool Terminal(string id, string action, DragShape shape, TerminalKind kind) =>
+        new(id, action, shape,
+            (_, state, company, a, b, plan) => TerminalPlanner.PlanBuild(state, company, kind, a.X, a.Z, b.X, b.Z, plan),
+            (company, a, b) => new BuildTerminalCommand(company, kind, a.X, a.Z, b.X, b.Z)) { IsTerminal = true };
 
     private static StationRules RulesOf(ConstructionState state) => state.Stations?.Rules ?? StationRules.Default;
 

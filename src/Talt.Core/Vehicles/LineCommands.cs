@@ -41,7 +41,7 @@ internal static class LineCommand
 /// Creates a line with stations in order (contracts/commands.md <c>createLine</c>, FR-011); with a vehicle id, the
 /// vehicle is assigned to it (and starts when it waits in a depot).
 /// </summary>
-public sealed record CreateLineCommand(int CompanyId, IReadOnlyList<int> Stations, int VehicleId = -1) : ISimulationCommand
+public sealed record CreateLineCommand(int CompanyId, IReadOnlyList<int> Stations, int VehicleId = -1, int IntermodalVehicleId = -1) : ISimulationCommand
 {
     public const string Type = "createLine";
 
@@ -57,6 +57,13 @@ public sealed record CreateLineCommand(int CompanyId, IReadOnlyList<int> Station
         for (var i = 0; reason is null && i < Stations!.Count; i++)
         {
             reason = LineCommand.OwnStation(simulation, CompanyId, Stations[i]);
+        }
+
+        if (reason is null && IntermodalVehicleId >= 0)
+        {
+            reason = VehicleId >= 0 ? ConstructionReasons.InvalidValue
+                : simulation.Intermodal is { } fleet ? fleet.CheckNewLine(CompanyId, IntermodalVehicleId, Stations!)
+                : ConstructionReasons.NoVehicle;
         }
 
         if (reason is null && VehicleId >= 0)
@@ -78,6 +85,10 @@ public sealed record CreateLineCommand(int CompanyId, IReadOnlyList<int> Station
         }
 
         var line = system.Lines.Create(CompanyId, stations);
+        if (IntermodalVehicleId >= 0)
+        {
+            simulation.Intermodal!.Assign(IntermodalVehicleId, line);
+        }
         if (VehicleId >= 0)
         {
             system.AssignLine(system.SlotOf(VehicleId), line);
@@ -96,6 +107,10 @@ public sealed record CreateLineCommand(int CompanyId, IReadOnlyList<int> Station
 
         writer.WriteEndArray();
         writer.WriteNumber("vehicleId", VehicleId);
+        if (IntermodalVehicleId >= 0)
+        {
+            writer.WriteNumber("intermodalVehicleId", IntermodalVehicleId);
+        }
     }
 
     internal static CreateLineCommand Read(JsonElement e)
@@ -107,13 +122,14 @@ public sealed record CreateLineCommand(int CompanyId, IReadOnlyList<int> Station
         }
 
         return new CreateLineCommand(e.GetProperty("companyId").GetInt32(), stations,
-            e.TryGetProperty("vehicleId", out var v) ? v.GetInt32() : -1);
+            e.TryGetProperty("vehicleId", out var v) ? v.GetInt32() : -1,
+            e.TryGetProperty("intermodalVehicleId", out var intermodal) ? intermodal.GetInt32() : -1);
     }
 
     public bool Equals(CreateLineCommand? other) =>
-        other is not null && CompanyId == other.CompanyId && VehicleId == other.VehicleId && Stations.SequenceEqual(other.Stations);
+        other is not null && CompanyId == other.CompanyId && VehicleId == other.VehicleId && IntermodalVehicleId == other.IntermodalVehicleId && Stations.SequenceEqual(other.Stations);
 
-    public override int GetHashCode() => HashCode.Combine(CompanyId, VehicleId, Stations.Count);
+    public override int GetHashCode() => HashCode.Combine(CompanyId, VehicleId, IntermodalVehicleId, Stations.Count);
 }
 
 /// <summary>Deletes a line; its vehicles lose it (contracts/commands.md <c>deleteLine</c>).</summary>
@@ -136,6 +152,7 @@ public sealed record DeleteLineCommand(int CompanyId, int LineId) : ISimulationC
         var system = simulation.RoadVehicles!;
         system.Lines.Delete(LineId);
         system.OnLineChanged(LineId, deleted: true);
+        simulation.Intermodal?.OnLineDeleted(LineId);
     }
 
     public void WriteProperties(Utf8JsonWriter writer)

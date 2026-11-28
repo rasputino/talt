@@ -61,6 +61,8 @@ public sealed class FinanceRules
     /// </summary>
     public IReadOnlyList<bool> RailPieces { get; private init; } = [];
 
+    private bool[] TerminalPieces { get; init; } = [];
+
     /// <summary>Yearly maintenance per warehouse, by warehouse type index.</summary>
     public IReadOnlyList<long> WarehouseMaintenance { get; private init; } = [];
 
@@ -175,6 +177,7 @@ public sealed class FinanceRules
             RoadMaintenance = Table(j, maintenance, "roads", roadIds),
             PieceMaintenance = Table(j, maintenance, "stationPieces", pieceIds),
             RailPieces = [.. stations.Pieces.Select(p => p.Kind == StationPieceKind.Rail)],
+            TerminalPieces = [.. stations.Pieces.Select(p => p.Kind is StationPieceKind.Dock or StationPieceKind.Airport)],
             WarehouseMaintenance = Table(j, maintenance, "warehouses", warehouseIds),
             PropertyValuePercent = j.Int(root, "propertyValuePercent", "", 0, 100),
             WarningMonths = warning,
@@ -237,13 +240,13 @@ public sealed class FinanceRules
             var count = 0;
             for (var i = 0; i < table.Count; i++)
             {
-                count += pieces && i < RailPieces.Count && RailPieces[i] ? 0 : 1;
+                count += pieces && (RailPieces[i] || TerminalPieces[i]) ? 0 : 1;
             }
 
             h.Append(count);
             for (var i = 0; i < table.Count; i++)
             {
-                if (!(pieces && i < RailPieces.Count && RailPieces[i]))
+                if (!pieces || (!RailPieces[i] && !TerminalPieces[i]))
                 {
                     h.Append(table[i]);
                 }
@@ -258,5 +261,17 @@ public sealed class FinanceRules
         h.Append(InflationYears);
         h.Append(DebugServiceDistance);
         return h.GetFingerprint();
+    }
+
+    /// <summary>Appends maintenance introduced with version 2 once the company has used the new infrastructure.</summary>
+    internal void AppendTerminalMaintenance(StateHasher hasher)
+    {
+        for (var i = 0; i < TerminalPieces.Length; i++)
+        {
+            if (TerminalPieces[i])
+            {
+                hasher.Append(PieceMaintenance[i]);
+            }
+        }
     }
 }

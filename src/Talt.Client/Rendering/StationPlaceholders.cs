@@ -25,6 +25,11 @@ internal static class StationPlaceholders
         var width = map.Width;
         for (var slot = 0; slot < stations.Count; slot++)
         {
+            if (stations.KindAt(slot) is StationKind.Dock or StationKind.Airport)
+            {
+                continue;
+            }
+
             if (stations.KindAt(slot) == StationKind.Warehouse)
             {
                 var type = stations.Rules.Warehouses[stations.WarehouseTypeAt(slot)];

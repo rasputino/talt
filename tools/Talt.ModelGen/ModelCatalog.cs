@@ -25,6 +25,7 @@ internal sealed class ModelCatalog
         var catalog = new ModelCatalog();
         Vehicles.AddAll(catalog);
         Trains.AddAll(catalog);
+        WaterAirModels.AddAll(catalog);
         Nature.AddAll(catalog);
         foreach (var building in buildings)
         {

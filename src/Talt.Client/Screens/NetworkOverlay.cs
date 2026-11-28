@@ -36,7 +36,7 @@ internal sealed class NetworkOverlay : Widget
     private readonly Layer _routes = new();
     private readonly Layer _areas = new();
     private readonly Layer _traffic = new();
-    private (int Road, int Rail, int Stations, int Vehicles, int Trains) _routeVersion = (-1, -1, -1, -1, -1);
+    private (int Road, int Rail, int Stations, int Vehicles, int Trains, int Terminals, int Intermodal) _routeVersion = (-1, -1, -1, -1, -1, -1, -1);
     private int _areaVersion = -1;
     private int _heatMonth = -1;
     private Matrix4x4 _projection;
@@ -69,7 +69,7 @@ internal sealed class NetworkOverlay : Widget
         _viewport = viewport;
         if (Routes && _simulation.RoadVehicles is { } vehicles && _simulation.Trains is { } trains)
         {
-            var version = (_state.Network.Version, _state.Rails.Version, _stations.Version, vehicles.LinkVersion, trains.LinkVersion);
+            var version = (_state.Network.Version, _state.Rails.Version, _stations.Version, vehicles.LinkVersion, trains.LinkVersion, _state.Terminals.Version, _simulation.Intermodal?.Version ?? 0);
             if (_routeVersion != version)
             {
                 _routeVersion = version;
@@ -150,6 +150,14 @@ internal sealed class NetworkOverlay : Widget
             var train = trains.TrainAt(slot);
             _modes[train.Line] = _modes.GetValueOrDefault(train.Line) | (train.Electric ? 8 : 4);
         }
+        if (_simulation.Intermodal is { } fleet)
+        {
+            for (var slot = 0; slot < fleet.Count; slot++)
+            {
+                var v = fleet.At(slot);
+                _modes[v.LineId] = _modes.GetValueOrDefault(v.LineId) | (_state.Terminals.Rules.Models[v.Model].IsAircraft ? 32 : 16);
+            }
+        }
     }
 
     private void ContinueRoutes(LineRegistry lines)
@@ -195,15 +203,16 @@ internal sealed class NetworkOverlay : Widget
         var modes = _modes.GetValueOrDefault(line);
         var any = false;
         var missing = false;
-        for (var mode = 1; mode <= 8; mode <<= 1)
+        for (var mode = 1; mode <= 32; mode <<= 1)
         {
-            if (((modes == 0 ? 7 : modes) & mode) == 0)
+            if (((modes == 0 ? 55 : modes) & mode) == 0)
             {
                 continue;
             }
 
             var found = mode <= 2 ? _router.FindRoadLeg(from, to, mode == 1 ? StationPieceKind.Bus : StationPieceKind.Truck, _tiles)
-                : _router.FindRailLeg(from, to, _state.Player.Id, mode == 8, _tiles);
+                : mode <= 8 ? _router.FindRailLeg(from, to, _state.Player.Id, mode == 8, _tiles)
+                : _router.FindTerminalLeg(from, to, mode == 32, _tiles);
             if (RouteCentre is null && _tiles.Count >= 2)
             {
                 var middle = _tiles.Count / 2;

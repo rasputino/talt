@@ -44,7 +44,7 @@ public static class StationPlanner
         string? reason = stations.HasPiece(tile) ? ConstructionReasons.ObjectInTheWay : null;
         if (reason is null)
         {
-            reason = type.Form == StationPieceForm.Platform ? ConstructionReasons.UnknownStationType // Rail stations: buildRailStation.
+            reason = type.Form is StationPieceForm.Platform or StationPieceForm.Terminal ? ConstructionReasons.UnknownStationType // Rail stations: buildRailStation.
                 : type.Form == StationPieceForm.Bay
                 ? PlanBay(state, companyId, type, tile, x, z, plan)
                 : PlanDriveThrough(state, companyId, type, tile, plan);
@@ -162,6 +162,12 @@ public static class StationPlanner
         if (!stations.TryGetPieceAt(tile, out var stationId, out var pieceType, out var direction))
         {
             plan.AddProblem(tile, ConstructionReasons.NoStation);
+            return;
+        }
+
+        if (state.Terminals.TryGetAt(tile, out _))
+        {
+            plan.AddProblem(tile, ConstructionReasons.UseStationTool);
             return;
         }
 
@@ -324,7 +330,7 @@ public static class StationPlanner
     }
 
     /// <summary>Why a tile cannot take a bay or warehouse tile: water, rough land, objects, roads, industries; or null.</summary>
-    private static string? FreeLand(ConstructionState state, int companyId, int tile, int x, int z)
+    internal static string? FreeLand(ConstructionState state, int companyId, int tile, int x, int z)
     {
         var map = state.Map;
         if (map.IsWater(tile))
@@ -352,7 +358,7 @@ public static class StationPlanner
     }
 
     /// <summary>Building inside the zone of a town whose rating is below the station threshold is refused (FR-004).</summary>
-    private static string? TownRule(ConstructionState state, int companyId, int x, int z)
+    internal static string? TownRule(ConstructionState state, int companyId, int x, int z)
     {
         if (state.Towns is not { } towns)
         {

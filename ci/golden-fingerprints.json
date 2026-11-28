@@ -11,6 +11,7 @@
     { "path": "tests/Talt.Core.Tests/Saves/Fixtures/rich-modes.talt", "ticks": 1000, "loaded": "485309FCC8F67B30", "continued": "8744D617FB41BD2B" }
   ],
   "replays": [
-    { "name": "windows-reference", "session": "ci/sessions/windows-reference.json" }
+    { "name": "windows-reference", "session": "ci/sessions/windows-reference.json" },
+    { "name": "intermodal-reference", "session": "ci/sessions/intermodal-reference.json" }
   ]
 }

@@ -50,6 +50,14 @@ public sealed partial class GameSimulation
                     simulation.News!.ModelReleased(date.DayNumber, railModels[i].NameKey);
                 }
             }
+
+            foreach (var model in simulation.Construction!.Terminals.Rules.Models)
+            {
+                if (model.Introduced == date.Year)
+                {
+                    simulation.News!.ModelReleased(date.DayNumber, model.NameKey);
+                }
+            }
         });
     }
 

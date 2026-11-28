@@ -95,6 +95,8 @@ public static class ConstructionReasons
     public const string UseStationTool = "use-station-tool";
     public const string NameTooLong = "name-too-long";
     public const string UnknownStationType = "unknown-station-type";
+    public const string IntermodalNeedsStops = "intermodal-needs-stops";
+    public const string RunwayTooShort = "runway-too-short";
 
     /// <summary>An English description for logs and recorded sessions (players see localized texts).</summary>
     public static string Describe(string code) => code switch
@@ -147,6 +149,8 @@ public static class ConstructionReasons
         UseStationTool => "Stations are removed with the station removal tool.",
         NameTooLong => "The name is too long.",
         UnknownStationType => "The station type does not exist.",
+        IntermodalNeedsStops => "The line needs at least two distinct terminals.",
+        RunwayTooShort => "This aircraft requires a long runway.",
         NoDepot => "There is no depot of the company here.",
         UnknownModel => "The vehicle model does not exist.",
         ModelNotAvailable => "The vehicle model is not available this year.",
