@@ -20,7 +20,7 @@ namespace Talt.Client;
 /// </summary>
 internal sealed record NewGameOptions(int ChunksPerSide = 16, int VehicleCount = 20_000, int Seed = 2026, int StartYear = 1950, MapSettings? Map = null, int? RoadGridSpacing = null,
     Talt.Core.Towns.TownSettings? Towns = null, Talt.Core.Stations.StationSettings? Stations = null, int SeedStations = 0,
-    Talt.Core.Finance.FinanceSettings? Finance = null, int SeedVehicles = 0, int SeedTrains = 0)
+    Talt.Core.Finance.FinanceSettings? Finance = null, int SeedVehicles = 0, int SeedTrains = 0, string? ScenarioId = null)
 {
     public int MapSizeTiles => Map is null ? ChunksPerSide * Chunk.Size : Math.Min(Map.Width, Map.Depth);
 
@@ -36,7 +36,8 @@ internal sealed record NewGameOptions(int ChunksPerSide = 16, int VehicleCount =
         Map: MapSettings,
         Towns: Towns,
         Stations: Stations,
-        Finance: Finance);
+        Finance: Finance,
+        ScenarioId: ScenarioId);
 }
 
 /// <summary>A freshly generated game: simulation, map data, voxel world and heightmap.</summary>
@@ -143,7 +144,7 @@ internal static class GameSetup
         var map = construction.Map;
         var options = new NewGameOptions(
             ChunksPerSide: Math.Max(1, settings.MapSizeTiles / Chunk.Size), VehicleCount: settings.VehicleCount, Seed: settings.Seed, StartYear: settings.StartYear,
-            Map: settings.Map, Towns: settings.Towns, Stations: settings.Stations, Finance: settings.Finance);
+            Map: settings.Map, Towns: settings.Towns, Stations: settings.Stations, Finance: settings.Finance, ScenarioId: settings.ScenarioId);
         var world = WorldBuilder.Build(map, Scaled(progress, LoadShare, 1f - LoadShare));
         var heightmap = Heightmap.FromMapData(map);
         Console.WriteLine($"Built the world of the save ({world.ChunkCount} chunks) in {stopwatch.Elapsed.TotalMilliseconds:F0} ms.");

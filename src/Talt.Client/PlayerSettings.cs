@@ -11,7 +11,7 @@ namespace Talt.Client;
 /// </summary>
 internal sealed class PlayerSettings
 {
-    public const int CurrentVersion = 5;
+    public const int CurrentVersion = 6;
 
     /// <summary>Autosave intervals the settings offer, in real minutes of unpaused play (0 = off; feature 014).</summary>
     public static readonly int[] AutosaveChoices = [0, 5, 10, 15, 30];
@@ -26,7 +26,7 @@ internal sealed class PlayerSettings
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
     };
 
-    /// <summary>Format version of the file (1 = feature 001; 3 = feature 019 audio; 4 = feature 018 graphics; 5 = feature 014 autosave).</summary>
+    /// <summary>Format version of the file (1 = feature 001; 3 = feature 019 audio; 4 = feature 018 graphics; 5 = feature 014 autosave; 6 = news filters).</summary>
     public int Version { get; set; } = CurrentVersion;
 
     /// <summary>"en" or "es"; null until chosen (the system language is used).</summary>
@@ -37,6 +37,9 @@ internal sealed class PlayerSettings
 
     /// <summary>Interface scale 0.75–2 in steps of 0.25; null until chosen (a suggestion is used).</summary>
     public float? UiScale { get; set; }
+
+    /// <summary>Visible news categories (model releases, industries, first arrival and delivery records).</summary>
+    public int NewsCategories { get; set; } = 15;
 
     public bool Fullscreen { get; set; }
 
@@ -231,6 +234,14 @@ internal sealed class PlayerSettings
             case "graphics":
                 Graphics = GraphicsSettings.Read(value, LoadProblems);
                 return true;
+            case "newscategories":
+                if (value.TryGetInt32(out var mask) && mask is >= 0 and <= 15)
+                {
+                    NewsCategories = mask;
+                    return true;
+                }
+
+                return false;
             case "autosaveminutes":
                 if (value.TryGetInt32(out var minutes) && AutosaveChoices.Contains(minutes))
                 {

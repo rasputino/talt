@@ -42,6 +42,44 @@ public class NewGameOptionsTests
         Assert.Equal(42, options.Map.Seed);
     }
 
+    [Theory]
+    [InlineData("en")]
+    [InlineData("es")]
+    public void ScenarioPreviewShowsDeadlineAndFreeGameRestoresThePlayersSeed(string language)
+    {
+        var ui = UiTestKit.CreateContext(language);
+        var host = new FakeHost(ui);
+        var screen = new NewGameScreen(host, new DefaultNewGameOptionsSource());
+        screen.SetValue("seed", 81);
+        screen.SetValue("scenario", 1);
+        var definition = Talt.Core.Scenarios.ScenarioCatalog.Default.Scenarios[0];
+        var deadline = definition.DeadlineYear.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var labels = UiTestKit.Walk(screen.Root).OfType<Talt.Client.Ui.Widgets.Label>();
+        Assert.Contains(labels, label => label.Visible && label.Text.Resolve(ui).Contains(deadline, StringComparison.Ordinal));
+        screen.Start();
+        Assert.Equal(definition.Map, host.Started!.Map);
+        screen.SetValue("scenario", 0);
+        screen.Start();
+        Assert.Null(host.Started!.ScenarioId);
+        Assert.Equal(81, host.Started.Seed);
+    }
+
+    [Fact]
+    public void ScenarioUsesAuthoredMapAndDifficultyRegardlessOfFreeGameEdits()
+    {
+        var source = new DefaultNewGameOptionsSource();
+        var values = new Dictionary<string, int> { ["scenario"] = 1, ["seed"] = 99, ["startingMoney"] = 200, ["sandbox"] = 1 };
+        var definition = Talt.Core.Scenarios.ScenarioCatalog.Default.Scenarios[0];
+        var expected = definition.CreateSettings();
+        var chosen = source.Create(values).ToScenario();
+        Assert.Equal(expected, chosen);
+        values["scenario"] = 0;
+        var free = source.Create(values).ToScenario();
+        Assert.Equal(99, free.Seed);
+        Assert.True(free.EffectiveFinance.InfiniteMoney);
+        Assert.Equal(200, free.EffectiveFinance.Difficulty!.StartingMoneyPercent);
+    }
+
     [Fact]
     public void SeaLevel_StaysBelowTheMaximumHeight()
     {

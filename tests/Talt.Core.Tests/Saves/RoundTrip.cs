@@ -90,6 +90,8 @@ internal static class RoundTrip
         "RVEH" => simulation.RoadVehicles,
         "TRAI" => simulation.Trains,
         "DMND" => simulation.Router,
+        "GOAL" => simulation.Goals,
+        "NEWS" => simulation.News,
         _ => null,
     };
 

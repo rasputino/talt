@@ -19,7 +19,8 @@ public class RailReplayTests
     // sloping loops, so none is left open with its trains stuck in the depot (51B7F8F782F00DFE before).
     // Feature 016 extends the hashed road model rules and sale windows (A71D30A0AD70B669 before).
     // Feature 017 includes attributed line accounts, dispatch clocks, rail passages, and company, station and town histories.
-    private const string ExpectedAtTick3000 = "4EEC5CCF4CEE70FA";
+    // Feature 020 includes the first recorded arrival and monthly delivery records.
+    private const string ExpectedAtTick3000 = "3D75B726EE601B75";
 
     private static readonly ScenarioSettings Settings = new(
         Seed: 41,

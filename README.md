@@ -61,11 +61,14 @@ Stations (feature 010): `--station-service <0–100>` (debug: every station's ca
 percentage of the waiting cargo is collected every five days, so cargo flows before vehicles exist) and
 `--seed-stations <n>` (debug: builds up to n bays beside industries and town roads at the start, as recorded
 commands). The headless runner takes the same two options and prints a station summary.
-Finance (feature 011): `--sandbox` (the company never goes bankrupt) and `--inflation` (prices and payments rise
-over the years) and `--infinite-money` (money never limits you; it can also be turned on during play from the
-finance window and never turned off), all also on the new-game screen, and `--station-service-pays` (debug: the cargo collected by
-`--station-service` is paid as a delivery over 40 tiles, so income shows before vehicles exist). The headless
-runner takes the same options and prints the cash, loan, company value, income and expenses.
+New Game offers free Career and Sandbox games with customizable difficulty, and two fixed scenarios.
+Open Finance (F2) to see scenario progress and annual rating components. Turning on infinite money
+permanently marks future results as practice. The pause menu opens Company News and its category filters.
+
+The client and headless runner accept `--sandbox` (infinite money and no bankruptcy), `--inflation`
+(rising prices and payments), and `--infinite-money`. The debug option `--station-service-pays`
+pays the automatic station service for a 40-tile trip. The headless runner reports cash, loan,
+company value, income and expenses.
 Road vehicles (feature 012): `--seed-vehicles <n>` (debug: bus bays on a 40-tile lattice, a depot beside each, lines
 between neighbouring connected bays and up to n buses, at most eight per line, as recorded commands; turns infinite
 money on) and `--check-overlaps` (debug: checks after every tick that no two vehicles overlap in a lane; the client

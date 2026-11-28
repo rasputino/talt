@@ -5,6 +5,8 @@ using Talt.Client.Localization;
 using Talt.Client.Ui;
 using Talt.Client.Ui.Widgets;
 using Talt.Core.Maps;
+using Talt.Core.Finance;
+using Talt.Core.Construction;
 
 namespace Talt.Client.Screens;
 
@@ -200,6 +202,7 @@ internal sealed class NewGameScreen : IScreen
     private ProgressBar _bar = null!;
     private StackPanel _buttons = null!;
     private GenerationProgress? _progress;
+    private Label? _scenarioPreview;
 
     public NewGameScreen(IScreenHost host, INewGameOptionsSource source)
     {
@@ -243,6 +246,10 @@ internal sealed class NewGameScreen : IScreen
     {
         _values[id] = value;
         _source.Normalize(_values);
+        if (_scenarioPreview is not null)
+        {
+            _scenarioPreview.Visible = DefaultNewGameOptionsSource.SelectedScenario(_values) is not null;
+        }
     }
 
     /// <summary>Shows the generating state with its progress, or the error that stopped it.</summary>
@@ -282,12 +289,25 @@ internal sealed class NewGameScreen : IScreen
         var panel = root.Add(new Panel { Style = PanelStyle.Panel, HorizontalAlignment = Alignment.Center, VerticalAlignment = Alignment.Center, Width = 600, Padding = new Thickness(20) });
         var column = panel.Add(new StackPanel(Orientation.Vertical) { Spacing = 8 });
         column.Add(new Label(TextRef.Of("newGame.title"), TextSize.Heading) { HorizontalAlignment = Alignment.Center, Margin = new Thickness(0, 0, 0, 10) });
+        var settings = new StackPanel(Orientation.Vertical) { Spacing = 8 };
+        column.Add(new ScrollArea(settings) { MaxHeight = 360 });
         foreach (var option in _source.Options)
         {
-            var row = column.Add(new StackPanel(Orientation.Horizontal) { Spacing = 10 });
+            var row = settings.Add(new StackPanel(Orientation.Horizontal) { Spacing = 10 });
             row.Add(new Label(TextRef.Of(option.LabelKey)) { Width = 190, Tooltip = option.TooltipKey is null ? null : TextRef.Of(option.TooltipKey) });
             AddEditor(row, option);
+            if (option.Id != DefaultNewGameOptionsSource.Scenario)
+            {
+                row.VisibleWhen = () => DefaultNewGameOptionsSource.SelectedScenario(_values) is null;
+            }
         }
+
+        _scenarioPreview = settings.Add(new Label(TextRef.Dynamic(ValuesVersion, ScenarioPreview))
+        {
+            Visible = false,
+            Wrap = true,
+            Width = 500,
+        });
 
         // The map settings as one text players can share (feature 004 MapSettings.ToText).
         column.Add(new Label(TextRef.Dynamic(ValuesVersion, s => MapCode(s)), TextSize.Small)
@@ -315,6 +335,27 @@ internal sealed class NewGameScreen : IScreen
         }
 
         return hash;
+    }
+
+    private string ScenarioPreview(Strings strings)
+    {
+        if (DefaultNewGameOptionsSource.SelectedScenario(_values) is not { } scenario)
+        {
+            return strings.Get("newGame.freeGame");
+        }
+
+        var finance = scenario.CreateSettings().EffectiveFinance;
+        var d = finance.EffectiveDifficulty;
+        string Money(long amount) => _host.Money.Format(amount, _host.Currency, strings.Culture);
+        var annualRate = (d.AnnualInterestPerMille(FinanceRules.Default) / 10m).ToString("0.#", strings.Culture);
+        string Toggle(bool enabled) => strings.Get(enabled ? "newGame.on" : "newGame.off");
+        return string.Join('\n',
+            strings.Format(scenario.GoalKey, ("target", scenario.Target), ("year", scenario.DeadlineYear.ToString(CultureInfo.InvariantCulture))),
+            strings.Format("scenario.start", ("year", scenario.StartYear.ToString(CultureInfo.InvariantCulture))),
+            strings.Format("scenario.finance", ("cash", Money(d.StartingCapital(ConstructionRules.Default))),
+                ("loan", Money(d.InitialMaximumLoan(FinanceRules.Default))), ("interest", annualRate)),
+            strings.Format("scenario.costs", ("running", d.RunningCostsPercent), ("build", d.ConstructionCostsPercent), ("growth", d.TownGrowthPercent)),
+            strings.Format("scenario.switches", ("breakdowns", Toggle(d.Breakdowns)), ("inflation", Toggle(finance.Inflation)), ("industries", Toggle(d.IndustryChanges))));
     }
 
     private string MapCode(Talt.Client.Localization.Strings strings)

@@ -262,7 +262,7 @@ internal static class RailDepotWindow
                 ("speed", model.SpeedKmh.ToString(CultureInfo.InvariantCulture)),
                 ("power", model.PowerKw.ToString("N0", s.Culture)),
                 ("mass", model.MassTonnes.ToString(CultureInfo.InvariantCulture)),
-                ("running", ui.Money(session.Simulation.Finance?.Inflate(model.RunningCostPerYear) ?? model.RunningCostPerYear, s)),
+                ("running", ui.Money(session.Simulation.Finance?.QuoteRunningCost(model.RunningCostPerYear) ?? model.RunningCostPerYear, s)),
                 ("life", model.LifeYears.ToString(CultureInfo.InvariantCulture)),
                 ("reliability", (model.Reliability / 10).ToString(CultureInfo.InvariantCulture))))) { Wrap = true, Width = 380 });
             var cargos = new List<DropdownChoice>();

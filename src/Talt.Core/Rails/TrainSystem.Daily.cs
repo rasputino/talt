@@ -36,6 +36,7 @@ public sealed partial class TrainSystem
                 }
             }
 
+            running = _finance?.ScaleRunningCost(running) ?? running;
             var decay = rules.ReliabilityDecayPerDay * (train.AgeDays > life * 365 ? rules.OldAgeFactor : 1);
             train.Reliability = Math.Max(rules.MinReliability, train.Reliability - decay);
             train.ProfitThisYear = Money.Add(train.ProfitThisYear, -(running / 365));
@@ -45,7 +46,7 @@ public sealed partial class TrainSystem
                 train.Orders |= VehicleOrders.ServiceDue;
             }
 
-            if (train.Mode == TrainMode.Running && train.Speed > 0 && !train.IsBrokenDown
+            if ((_finance?.Settings.EffectiveDifficulty.Breakdowns ?? true) && train.Mode == TrainMode.Running && train.Speed > 0 && !train.IsBrokenDown
                 && BreakdownRoll(train.Id, date.DayNumber) < (1000L - train.Reliability) * rules.BreakdownChanceScale)
             {
                 train.BreakdownTicks = rules.BreakdownDays * GameClock.TicksPerDay;

@@ -18,7 +18,8 @@ public class RoadVehicleReplayTests
     // Feature 013 changed it on purpose: passengers have destinations and travel by route (91E0F1189491671C before).
     // Feature 016 extends the hashed road model rules and sale windows (396343F72649C68E before).
     // Feature 017 includes attributed line accounts, dispatch clocks, road passages, and company, station and town histories.
-    private const string ExpectedAtTick4000 = "714275DFB5749C00";
+    // Feature 020 includes the first recorded arrival and monthly delivery records.
+    private const string ExpectedAtTick4000 = "614A8B39DCD36EC2";
 
     private static readonly ScenarioSettings Settings = new(
         Seed: 12,

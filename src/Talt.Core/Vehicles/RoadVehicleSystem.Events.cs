@@ -494,6 +494,8 @@ public sealed partial class RoadVehicleSystem
 
     // ----- Stops (research R5) -----
 
+    internal Action<int, int>? StationArrival { get; set; }
+
     private void Arrive(int slot)
     {
         PostDistance(slot); // The load may change at this stop.
@@ -510,6 +512,7 @@ public sealed partial class RoadVehicleSystem
             return;
         }
 
+        StationArrival?.Invoke(_owner[slot], _targetId[slot]);
         h.Flags |= RoadVehicleBits.AtStop;
         h.StillTicks = 0;
         var model = Rules.Models[_model[slot]];

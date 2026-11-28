@@ -278,6 +278,9 @@ public sealed partial class IndustryFleet : IStateHashable
         return true;
     }
 
+    /// <summary>Reports successful openings and closures once the news system is attached.</summary>
+    internal Action<int, string, bool>? LifecycleNews { get; set; }
+
     /// <summary>
     /// Tiles where no industry may open (feature 007: roads and other objects, bridges above); set by the
     /// simulation when the game has construction state. Not state: a pure query of construction state.
@@ -366,9 +369,15 @@ public sealed partial class IndustryFleet : IStateHashable
     /// Rotates monthly statistics and applies the lifecycle rules: drift, growth from deliveries,
     /// decline when neglected, seeded closings and openings. Called from the month event.
     /// </summary>
-    public void AdvanceMonth(GameDate date)
+    public void AdvanceMonth(GameDate date, bool industryChanges = true)
     {
         RotateMonthlyStatistics();
+        if (!industryChanges)
+        {
+            Array.Clear(_deliveredThisMonth, 0, _count);
+            return;
+        }
+
         var economy = _content.Economy;
         for (var slot = _count - 1; slot >= 0; slot--)
         {
@@ -607,6 +616,7 @@ public sealed partial class IndustryFleet : IStateHashable
         _slotById.Add(id, slot);
         _count++;
         _version++;
+        LifecycleNews?.Invoke(id, kind.NameKey, true);
         return slot;
     }
 
@@ -624,6 +634,7 @@ public sealed partial class IndustryFleet : IStateHashable
             }
         }
 
+        LifecycleNews?.Invoke(id, kind.NameKey, false);
         _slotById.Remove(id);
         _siteOccupied[siteIndex] = false;
         _freeSites[_freeCount++] = siteIndex;

@@ -445,6 +445,11 @@ public static class SaveGame
         // Other rule loaders resolve their own references during construction. Report removed basic
         // content by permanent ID before those loaders see a catalog that no longer contains it.
         var absent = ContentIdentity.MissingBasicContent(content, new SaveReader(contentSection.Payload, SaveSections.Content));
+        if (settings.ScenarioId is { } scenarioId && !Scenarios.ScenarioCatalog.Default.Scenarios.Any(s => s.Id == scenarioId))
+        {
+            absent.Add($"Scenario:{scenarioId}");
+        }
+
         if (absent.Count > 0)
         {
             return MissingContent(details, absent);
@@ -491,6 +496,7 @@ public static class SaveGame
             progress?.Report(0.5f + (0.5f * (i + 1) / all.Count));
         }
 
+        changed |= simulation.Goals?.CatalogChanged == true;
         var status = changed ? SaveLoadStatus.LoadedWithChangedData : SaveLoadStatus.Loaded;
         return new SaveLoadResult(status, simulation, details, changed ? "The installed game data differs from the save's." : null) { ExtraSections = extras };
     }

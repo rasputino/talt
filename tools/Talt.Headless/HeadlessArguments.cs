@@ -131,7 +131,7 @@ internal static class HeadlessArguments
                     case "--seed-trains": seedTrains = ParseInt(args, ref i); break;
                     case "--road-grid": roadGrid = ParseInt(args, ref i); break;
                     case "--check-overlaps": checkOverlaps = true; break;
-                    case "--sandbox": finance = finance with { Sandbox = true }; break;
+                    case "--sandbox": finance = finance with { Sandbox = true, InfiniteMoney = true }; break;
                     case "--inflation": finance = finance with { Inflation = true }; break;
                     case "--infinite-money": finance = finance with { InfiniteMoney = true }; break;
                     case "--station-service-pays": finance = finance with { DebugServicePays = true }; break;

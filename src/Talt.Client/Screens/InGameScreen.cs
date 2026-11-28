@@ -66,7 +66,7 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi
 
     // Line-building mode (feature 012, FR-036): clicked stations go to a line (existing, or new on Esc).
     private readonly List<int> _lineModeStations = [];
-    private int _catalogYear;
+    private long _newsCursor;
     private bool _lineMode;
     private int _lineModeLine = -1;
     private int _lineModeVehicle = -1;
@@ -87,7 +87,7 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi
             Stations = session.Simulation.Stations,
             Depots = session.Simulation.RoadVehicles?.Depots,
         };
-        _catalogYear = session.Simulation.Date.Year;
+        _newsCursor = session.Simulation.News?.Published ?? 0;
         _session.Message += ShowMessage;
         if (session.Simulation.Towns is { Count: > 0 } towns)
         {
@@ -208,7 +208,7 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi
 
         FollowTerrain(dt);
         DrainMoneyEvents();
-        AnnounceIntroductions();
+        ShowLatestNews();
         DrainVehicleNotices();
         ExpireMessages();
     }
@@ -1234,6 +1234,15 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi
         column.Add(new Button(TextRef.Of("pause.resume"), ClosePauseMenu) { Style = ButtonStyle.Menu, TextSize = TextSize.Title, ShortcutAction = "back", Tooltip = TextRef.Of("pause.resume.tooltip") });
         column.Add(new Button(TextRef.Of("pause.save"), _host.OpenSaveWindow) { Style = ButtonStyle.Menu, TextSize = TextSize.Title });
         column.Add(new Button(TextRef.Of("pause.load"), _host.OpenLoadWindow) { Style = ButtonStyle.Menu, TextSize = TextSize.Title });
+        if (_session.Simulation.News is { } news)
+        {
+            column.Add(new Button(TextRef.Of("news.title"), () =>
+            {
+                ClosePauseMenu();
+                _host.Ui.Windows.Open(NewsWindow.Create(news, _host));
+            }) { Style = ButtonStyle.Menu, TextSize = TextSize.Title });
+        }
+
         column.Add(new Button(TextRef.Of("pause.settings"), _host.OpenSettings) { Style = ButtonStyle.Menu, TextSize = TextSize.Title });
         column.Add(new Button(TextRef.Of("pause.mainMenu"), _host.ShowMainMenu) { Style = ButtonStyle.Menu, TextSize = TextSize.Title, Tooltip = TextRef.Of("pause.mainMenu.tooltip") });
         column.Add(new Button(TextRef.Of("pause.quit"), _host.Quit) { Style = ButtonStyle.Menu, TextSize = TextSize.Title });
@@ -1479,40 +1488,12 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi
         _lineModeStations.Clear();
     }
 
-    /// <summary>Announce releases crossed since the last frame, including during fast forward.</summary>
-    private void AnnounceIntroductions()
+    private void ShowLatestNews()
     {
-        var year = _session.Simulation.Date.Year;
-        if (year == _catalogYear)
+        if (_session.Simulation.News is { } news && NewsWindow.NextNotice(news, _host.Settings.NewsCategories, ref _newsCursor) is { } entry)
         {
-            return;
+            ShowMessage(TextRef.Dynamic(() => 0, s => NewsWindow.Format(s, entry)));
         }
-
-        void Announce(int firstYear, string nameKey)
-        {
-            if (firstYear > _catalogYear && firstYear <= year)
-            {
-                ShowMessage(TextRef.Dynamic(() => 0, s => s.Format("catalog.introduced", ("name", s.Get(nameKey)))));
-            }
-        }
-
-        if (_session.RoadVehicles is { } roads)
-        {
-            for (var i = 0; i < roads.Rules.Models.Count; i++)
-            {
-                var model = roads.Rules.Models[i];
-                Announce(model.FirstYear, model.NameKey);
-            }
-        }
-        if (_session.Simulation.Trains is { } trains)
-        {
-            for (var i = 0; i < trains.Rules.Models.Count; i++)
-            {
-                var model = trains.Rules.Models[i];
-                Announce(model.FirstYear, model.NameKey);
-            }
-        }
-        _catalogYear = year;
     }
 
     private void DrainVehicleNotices()

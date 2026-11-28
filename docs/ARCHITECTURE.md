@@ -1797,3 +1797,57 @@ To separate the changes from variation between BenchmarkDotNet processes, each s
 The small observed change from index reuse alone is within run-to-run variation. Adding the geometry and continuation cache reduced the two-run mean by 0.804 ms relative to index reuse alone. All six runs ended with the same full-state fingerprint at tick 4,800 (`5BF55B9EC4F1DF19`).
 
 The official Release road benchmark uses 40 ticks per iteration after warming the fleet. Its successive means were 7.632 ms before these changes, 4.149 ms with index reuse, and 6.829 ms with an initial geometry implementation that still read the shared continuation during look-ahead. Copying the continuation into the private vehicle cache on entry gave 3.514 ms. The final confirmation measured 3.921 ms (0.406 ms standard deviation, 7.62 KiB managed per tick including parallel scheduling). Both final means met the 4 ms average budget on this host. The confirmation has 0.079 ms of headroom. Neither the long-window timings nor the benchmark's iteration averages establish a worst-case per-tick bound.
+
+## Game modes, goals and settings (020)
+
+New free games map Sandbox to the existing irreversible infinite-money flag. Career uses the normal finance rules. Recorded games and 014 saves retain their original independent finance flags. The free-game controls scale starting capital, loan limit, loan interest, running costs, construction costs and town growth. Breakdowns, inflation and industry changes can be switched individually. `Finance/Data/difficulty.json` supplies the supported percentage choices. Preview, accounting and service statistics use the effective game settings.
+
+The two authored scenarios in `Scenarios/Data/scenarios.json` fix map parameters, seed, year and difficulty. Coal Corridor uses seed 2026 and a production-to-consumption delivery goal. Town Exchange uses seed 7. At month end, it counts distinct towns above the population threshold that actually received a passenger from another qualifying town in that month. A packed bit matrix preserves both endpoints so a population change before month end is accounted for. Road and rail final deliveries share the same hook. Transfers and debug station service earn no objective credit.
+
+Finance rotates the ledger before the monthly evaluator and annual assessor run. Each year the assessor adds cargo income, running costs and property maintenance to determine operating profit, and reads the volume delivered to final destinations. The data file sets each target and points cap. Each result records eligibility at the time it closes. Activating infinite money cannot alter earlier assessments. The finance window exposes the objective and assessment history.
+
+The optional GOAL v1 section stores effective scenario and rating rules, the open month, terminal status and annual assessments. NEWS v1 stores a 128-entry chronological ring, the publication count, the first recorded arrival flag and the delivery record. The older format initializes empty histories. Four player-level category filters control the archive and on-screen notifications. Priority selects which message to show when several events occur in one frame.
+
+### Integration with feature 021
+
+Preserve the additive section registrations, field manifest entries, finance hooks, locale keys and player-settings migration. Report new modes' final deliveries through the existing station/finance path and publish service arrivals and catalog introductions to the news feed. The two shipped scenarios require only road or rail. Feature 020 adds its own data resources and leaves the vehicle and rail catalog indices intact.
+
+The pinned road and rail replay fingerprints change because news becomes simulation state. In the road replay the first recorded service arrives at tick 56 and monthly records follow at ticks 1240 and 2360. The rail replay records its first arrival at tick 524. On the 014 rich saves the first post-load arrival is at tick 413. A diagnostic hash omitting only NEWS exactly reproduced the old road, rail and all three old save continuation fingerprints.
+
+### Feature 020 measurements
+
+Local Windows x64 Release BenchmarkDotNet ShortRun (three measured iterations). The populated service world is measured separately from the prototype fleet.
+
+| Operation | Mean | Managed allocation |
+| --- | ---: | ---: |
+| Observe a passenger arrival and evaluate the shipped town objective at month end | 37.34 ns | 0 B |
+| Publish and read a news item | 7.98 ns | 0 B |
+| Prototype tick, 50,000 vehicles, parallel | 1.059 ms | 3,218 B |
+| Prototype tick, 50,000 vehicles, sequential | 7.241 ms | 0 B |
+
+The matching pre-feature worktree at `bb4701d` measured 0.981 ms parallel and 7.084 ms sequential, differences of +7.9% and +2.2%. Both are within the 10% comparison threshold. The parallel prototype uses the existing parallel scheduler. The scenario and news measurement paths allocate zero bytes after warmup, independently checked with AllocationAssert.
+
+A separate 4096 × 4096 generated world used exactly 50,000 buses, 100 trains, 538 towns, 1,378 industries and 8,448 stations on both revisions. The 020 map stage took 5.562 s and Core creation another 1.905 s. Five independent loads each restored the expected fingerprint. Mean load time was 0.710 s, maximum 0.941 s. Peak working set with one populated game and a save snapshot was 1.19 GB. These measurements exclude the client's voxel build, GPU resources and background meshing.
+
+| Populated save, warmed | Pre-feature median | 020 median | 020 range |
+| --- | ---: | ---: | ---: |
+| Capture | 216 ms | 180 ms | 141–375 ms |
+| Write | 258 ms | 232 ms | 159–487 ms |
+| Capture and write | 494 ms | 417 ms | 300–752 ms |
+
+Twelve samples per revision alternated execution order in four blocks. The 020 save grew by 87 uncompressed section bytes. Total save and load stayed inside the 3 s and 5 s budgets. Capture alone exceeded the separate 100 ms autosave target on both revisions.
+
+For 2,400 ticks after 2,400 warmup ticks, 020 measured 8.560 ms mean, 35.096 ms p99 and 103.538 ms maximum. Bracketing pre-feature runs averaged 26.977 and 23.606 ms; their maxima were 203.188 and 324.022 ms. Concurrent machine load varied markedly, including a threefold change in the unmodified map-generation time. These runs exceeded the 4 ms mean and 8 ms worst-case budgets on both revisions. They establish neither an idle-machine speedup nor compliance with the tick budget.
+
+The native client loaded the same 401-tick reference save on the integrated AMD Radeon Vulkan adapter with the medium graphics preset. The interactive check recorded a median of 29 FPS at normal speed (15 one-second samples) and 19 FPS in fast forward (29 samples). Mean reported frame times were 36.85 ms and 59.65 ms. A separate automated run drove the existing in-game speed actions on the window thread; its medians were 19 FPS and 20 FPS respectively and process working set peaked at 2.60 GB. These runs missed the 16.6 ms frame and 30 FPS fast-forward budgets. They did not isolate a rendering regression against the parent revision. The automated native client and headless runner both reached tick 2401 with fingerprint `179A391D7A8B040B`, and the client exited normally.
+
+Two additional paired launches ran identical render probes in forward (014, 020) and reverse (020, 014) order. Each loaded its own revision’s generated save of the same world, with a stationary camera and no open UI windows. Values are median FPS across the client’s one-second reports. Both versions missed the normal 60 FPS target in both runs. The variation between launches limits attribution to the feature.
+
+| Revision | Run order | Normal FPS | Fast-forward FPS |
+| --- | --- | ---: | ---: |
+| 014 | Forward | 33 | 21 |
+| 014 | Reverse | 47.5 | 28 |
+| 020 | Forward | 28.5 | 18 |
+| 020 | Reverse | 45 | 27 |
+
+A subsequent comparison against updated main (`a1426b1`) loaded the exact same 014 reference save in both clients. The run order was main, 020, 020, main. All four selected normal speed at tick 401, selected fast forward at tick 641 and exited at tick 2401. Median normal FPS was 54 and 54 on main, and 55 and 54.5 on 020. All four fast-forward medians were 30 FPS. Under these conditions the normal-speed shortfall against 60 FPS was already present on main, with no observed FPS loss from 020.

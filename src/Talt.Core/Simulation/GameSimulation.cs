@@ -127,7 +127,7 @@ public sealed partial class GameSimulation : IStateHashable
             simulation.Industries.AdvanceDay(date, simulation.Stations);
             simulation.Stations?.AdvanceDay(date, simulation._parallelTick);
         });
-        Events.OnMonthEnded(simulation => Industries.AdvanceMonth(simulation.Date));
+        Events.OnMonthEnded(simulation => Industries.AdvanceMonth(simulation.Date, simulation.Settings.EffectiveFinance.EffectiveDifficulty.IndustryChanges));
         if (Towns is not null)
         {
             Events.OnMonthEnded(simulation => simulation.Towns!.AdvanceMonth(simulation.Date, simulation._parallelTick));
@@ -151,10 +151,18 @@ public sealed partial class GameSimulation : IStateHashable
 
         if (Finance is not null)
         {
+            Goals = new CompanyGoals(this);
+            if (Goals.Scenario is not null)
+            {
+                Finance.FinalDelivery = Goals.Observe;
+            }
+
             // After the stations, so a day's deliveries and debug pickups are paid before its costs (research R9).
             Events.OnDayEnded(simulation => simulation.Finance!.AdvanceDay(simulation.Date));
             Events.OnMonthEnded(simulation => simulation.Finance!.AdvanceMonth(simulation.Date));
             Events.OnYearEnded(simulation => simulation.Finance!.AdvanceYear(simulation.Date));
+            Events.OnMonthEnded(simulation => simulation.Goals!.CloseMonth(simulation.Date));
+            Events.OnYearEnded(simulation => simulation.Goals!.CloseYear());
         }
 
         if (RoadVehicles is not null)
@@ -168,6 +176,8 @@ public sealed partial class GameSimulation : IStateHashable
             Events.OnDayEnded(simulation => simulation.Trains!.AdvanceDay(simulation.Date));
             Events.OnYearEnded(simulation => simulation.Trains!.AdvanceYear(simulation.Date));
         }
+
+        InitializeNews();
     }
 
     /// <summary>Number of completed ticks since the game started (data-model.md GameSimulation.CurrentTick).</summary>
@@ -190,6 +200,9 @@ public sealed partial class GameSimulation : IStateHashable
 
     /// <summary>The company accounts of a game with a map (feature 011); null for map-less scenarios.</summary>
     public FinanceSystem? Finance { get; }
+
+    /// <summary>Scenario progress and annual company ratings for games with a map.</summary>
+    public CompanyGoals? Goals { get; }
 
     /// <summary>Road vehicles, depots and lines of a game with a map (feature 012); null for map-less scenarios.</summary>
     public RoadVehicleSystem? RoadVehicles { get; }
@@ -248,6 +261,10 @@ public sealed partial class GameSimulation : IStateHashable
     {
         ArgumentNullException.ThrowIfNull(settings);
         settings.Validate();
+        if (settings.ScenarioId is { } scenarioId)
+        {
+            ScenarioCatalog.Default.Find(scenarioId).CheckSettings(settings);
+        }
         if (map is not null && settings.Map is not null && map.Settings != settings.Map)
         {
             throw new ArgumentException("The map was not generated from the scenario's map settings.", nameof(map));
@@ -259,7 +276,7 @@ public sealed partial class GameSimulation : IStateHashable
         if (settings.Map is not null)
         {
             map ??= MapGenerator.Generate(settings.Map);
-            construction = new ConstructionState(rules ?? ConstructionRules.Default, map);
+            construction = new ConstructionState(rules ?? ConstructionRules.Default, map, difficulty: settings.EffectiveFinance.Difficulty);
         }
 
         return new GameSimulation(settings, network, fleet, content, map, construction);
@@ -275,7 +292,7 @@ public sealed partial class GameSimulation : IStateHashable
         ArgumentNullException.ThrowIfNull(settings);
         settings.Validate();
         var (network, fleet) = ScenarioBuilder.Build(settings);
-        var construction = map is null || settings.Map is null ? null : new ConstructionState(rules, map);
+        var construction = map is null || settings.Map is null ? null : new ConstructionState(rules, map, difficulty: settings.EffectiveFinance.Difficulty);
         return new GameSimulation(settings, network, fleet, content, map, construction, restoring: true);
     }
 
@@ -368,6 +385,8 @@ public sealed partial class GameSimulation : IStateHashable
             hasher.Append(Trains); // Appends nothing until a train was bought (feature 015, research R15).
         }
 
+        News?.AppendTo(hasher);
+        Goals?.AppendTo(hasher);
         Traffic?.AppendTo(hasher);
         if (Router is not null)
         {

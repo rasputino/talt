@@ -25,6 +25,18 @@ public class FinanceClientTests
     private static string Money(long amount, Talt.Client.Localization.Strings s) => amount.ToString(CultureInfo.InvariantCulture);
 
     [Fact]
+    public void FirstRatingShowsPracticeImmediatelyAfterInfiniteMoneyIsConfirmed()
+    {
+        var (screen, session, host) = Create();
+        var window = FinanceWindow.Create(session, Money, screen.RequestInfiniteMoney);
+        var text = Find<Label>(window, label => label.Text.Resolve(host.Ui) == host.Ui.Strings.Get("rating.pending"));
+        screen.RequestInfiniteMoney();
+        screen.ConfirmInfiniteMoney();
+        session.Simulation.Tick(parallel: false);
+        Assert.Equal(host.Ui.Strings.Get("rating.pendingPractice"), text.Text.Resolve(host.Ui));
+    }
+
+    [Fact]
     public void Window_ShowsTheLedgerByCategory_WithTotals()
     {
         var (_, session, host) = Create();
@@ -170,10 +182,8 @@ public class FinanceClientTests
         var defaults = source.Create(new Dictionary<string, int>());
         Assert.Null(defaults.Finance);
         var chosen = source.Create(new Dictionary<string, int> { [DefaultNewGameOptionsSource.Sandbox] = 1, [DefaultNewGameOptionsSource.Inflation] = 1 });
-        Assert.Equal(new FinanceSettings(Sandbox: true, Inflation: true), chosen.Finance);
+        Assert.Equal(new FinanceSettings(Sandbox: true, Inflation: true, InfiniteMoney: true), chosen.Finance);
         Assert.Equal(chosen.Finance, chosen.ToScenario().Finance);
-        var infinite = source.Create(new Dictionary<string, int> { [DefaultNewGameOptionsSource.InfiniteMoney] = 1 });
-        Assert.Equal(new FinanceSettings(InfiniteMoney: true), infinite.Finance);
     }
 
     private static T Find<T>(Widget root, Func<T, bool> match)

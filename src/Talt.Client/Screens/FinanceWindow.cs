@@ -7,6 +7,7 @@ using Talt.Client.Ui.Windows;
 using Talt.Core.Construction;
 using Talt.Core.Finance;
 using Talt.Core.Simulation;
+using Talt.Core.Scenarios;
 
 namespace Talt.Client.Screens;
 
@@ -39,6 +40,11 @@ internal static class FinanceWindow
 
         var window = new UiWindow(Kind, TextRef.Of("finance.title")) { SingleInstance = true };
         var content = new StackPanel(Orientation.Vertical) { Spacing = 6 };
+
+        if (simulation.Goals is { } goals)
+        {
+            AddGoals(content, simulation, goals, Version, money);
+        }
 
         var table = content.Add(new StackPanel(Orientation.Horizontal) { Spacing = 14 });
         table.Add(new Label(TextRef.Dynamic(Version, s => RowNames(s, simulation))) { Wrap = true, Width = 190 });
@@ -92,6 +98,45 @@ internal static class FinanceWindow
         HistoryCharts.AddCompany(content, simulation, company, money, Version);
         window.Content = new ScrollArea(content) { MaxHeight = 620 };
         return window;
+    }
+
+    private static void AddGoals(StackPanel content, GameSimulation simulation, CompanyGoals goals, Func<long> version, MoneyText money)
+    {
+        if (goals.Scenario is { } scenario)
+        {
+            content.Add(new Label(TextRef.Of(scenario.NameKey), TextSize.Title));
+            content.Add(new Label(TextRef.Dynamic(version, s => s.Format(
+                scenario.Kind == GoalKind.Cargo ? "scenario.goal.cargo" : "scenario.townExchange.goal",
+                ("cargo", s.Get(simulation.Content.Cargo(simulation.Content.CargoIndex(scenario.CargoId)).NameKey)),
+                ("target", scenario.Target), ("year", scenario.DeadlineYear.ToString(CultureInfo.InvariantCulture))))) { Wrap = true, Width = 540 });
+            content.Add(new Label(TextRef.Dynamic(version, s => s.Format("scenario.progress",
+                ("amount", goals.Progress), ("required", goals.Required),
+                ("status", s.Get(goals.Status switch
+                {
+                    GoalStatus.Succeeded => "scenario.succeeded",
+                    GoalStatus.Failed => "scenario.failed",
+                    _ => "scenario.active",
+                })), ("eligibility", s.Get(goals.Practice ? "rating.practice" : "rating.career"))))) { Wrap = true, Width = 540 });
+        }
+
+        var yearsBack = 0;
+        content.Add(new Label(TextRef.Of("rating.title"), TextSize.Title));
+        content.Add(new Label(TextRef.Dynamic(() => version() + yearsBack, s =>
+        {
+            if (goals.RatingCount == 0)
+            {
+                return s.Get(simulation.Construction!.Player.HasInfiniteMoney ? "rating.pendingPractice" : "rating.pending");
+            }
+
+            var rating = goals.RatingAt(goals.RatingCount - 1 - yearsBack);
+            return s.Format("rating.result", ("year", rating.Year.ToString(CultureInfo.InvariantCulture)),
+                ("score", rating.ProfitPoints + rating.ServicePoints), ("eligibility", s.Get(rating.Practice ? "rating.practice" : "rating.career")),
+                ("profit", money(rating.OperatingProfit, s)), ("profitPoints", rating.ProfitPoints),
+                ("volume", rating.DeliveredUnits), ("servicePoints", rating.ServicePoints));
+        })) { Wrap = true, Width = 540 });
+        var navigation = content.Add(new StackPanel(Orientation.Horizontal) { Spacing = 8, VisibleWhen = () => goals.RatingCount > 1 });
+        navigation.Add(new Button(TextRef.Of("rating.older"), () => yearsBack++) { VisibleWhen = () => yearsBack + 1 < goals.RatingCount });
+        navigation.Add(new Button(TextRef.Of("rating.newer"), () => yearsBack--) { VisibleWhen = () => yearsBack > 0 });
     }
 
     /// <summary>Hides the loan and infinite-money buttons once the mode is on (checked when the window is laid out).</summary>

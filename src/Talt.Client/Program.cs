@@ -33,7 +33,7 @@ using Talt.Core.Maps;
 //   --seed-vehicles <n>          debug: bus bays, depots, lines and up to n buses on them (turns infinite money on; feature 012)
 //   --check-overlaps             debug: check after every tick that no two road vehicles overlap and no two trains share a tile
 //   --seed-trains <n>            debug: racetrack loops with stations, signals, depots and up to n trains (infinite money; not with --seed-vehicles; feature 015)
-//   --sandbox                    the company never goes bankrupt (feature 011)
+//   --sandbox                    start in Sandbox with infinite money
 //   --inflation                  prices and payments rise over the years (feature 011)
 //   --infinite-money             the company has infinite money from the start (cannot be turned off; feature 011)
 //   --station-service-pays       debug: cargo collected by --station-service is paid as a delivery (feature 011)
@@ -126,7 +126,7 @@ for (var i = 0; i < args.Length; i++)
             checkOverlaps = true;
             break;
         case "--sandbox":
-            financeSettings = financeSettings with { Sandbox = true };
+            financeSettings = financeSettings with { Sandbox = true, InfiniteMoney = true };
             townOptionGiven = true;
             break;
         case "--inflation":
