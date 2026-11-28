@@ -74,6 +74,8 @@ pauses with a message, the headless runner stops with exit code 1). The headless
 In game: build a depot (J) beside a road, open it to buy a bus or truck, press "New line" in the vehicle window and
 click your stations in order (Esc ends); the vehicle starts. F4 opens the line and fleet directory. Sort lines by profit or load factor, open a line to set the departure interval, or select a fleet row to locate its vehicle. The Map layers button shows physical routes, station catchments and traffic from the last complete month. The heatmap first becomes available on February 1 in a new game.
 
+Ships and aircraft (feature 021, version 2): select a shore tile for a dock or a level area for an airport. Open the terminal to buy a vehicle, choose its cargo and assign a line through compatible terminals. Trace straight canals on level land. Drag from the low tile to the adjacent high tile to place a lock. Small airports have one short runway and one gate. Large airports support long-runway aircraft, two simultaneous runway operations and four gates.
+
 Railways (feature 015): `--seed-trains <n>` (debug: racetrack loops with two stations, one-way path signals, a depot
 and up to eight trains each, levelling sloping land under a loop first; turns infinite money on; cannot be combined with
 `--seed-vehicles`, since both predict station and line ids from the same unbuilt map). `--check-overlaps` also checks that no two trains share a tile.

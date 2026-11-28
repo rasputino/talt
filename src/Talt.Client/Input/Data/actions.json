@@ -60,6 +60,12 @@
     { "id": "demandOverlay", "label": "action.demandOverlay", "category": "game", "kind": "press", "keys": ["V"] },
     { "id": "quickSave", "label": "action.quickSave", "category": "game", "kind": "press", "keys": ["F5"] },
     { "id": "quickLoad", "label": "action.quickLoad", "category": "game", "kind": "press", "keys": ["F9"] },
+    { "id": "toolCanal", "label": "action.toolCanal", "category": "tools", "kind": "press", "keys": ["Number5"] },
+    { "id": "toolLock", "label": "action.toolLock", "category": "tools", "kind": "press", "keys": ["Shift+Number5"] },
+    { "id": "toolDock", "label": "action.toolDock", "category": "tools", "kind": "press", "keys": ["Number6"] },
+    { "id": "toolSmallAirport", "label": "action.toolSmallAirport", "category": "tools", "kind": "press", "keys": ["Number7"] },
+    { "id": "toolLargeAirport", "label": "action.toolLargeAirport", "category": "tools", "kind": "press", "keys": ["Shift+Number7"] },
+    { "id": "toolRemoveTerminal", "label": "action.toolRemoveTerminal", "category": "tools", "kind": "press", "keys": ["Shift+Number6"] },
     { "id": "statistics", "label": "action.statistics", "category": "debug", "kind": "press", "keys": ["F3"] }
   ]
 }

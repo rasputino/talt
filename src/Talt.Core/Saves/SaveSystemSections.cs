@@ -88,6 +88,8 @@ internal static class SaveSystemSections
             s.Stations!.History.ReadState(r);
             s.Traffic!.ReadState(r);
         }),
+        new("TERM", 1, s => s.Construction?.Terminals.Version > 0, (s, w) => s.Construction!.Terminals.WriteState(w), (s, r, _) => s.Construction!.Terminals.ReadState(r)),
+        new("IMFL", 1, s => s.Intermodal?.EverUsed == true, (s, w) => s.Intermodal!.WriteState(w), (s, r, _) => s.Intermodal!.ReadState(r)),
         new("DMND", 1, s => s.Router is not null, (s, w) => s.Router!.WriteState(w), (s, r, _) => s.Router!.ReadState(r)),
     ];
 }

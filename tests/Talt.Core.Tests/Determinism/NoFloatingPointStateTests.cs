@@ -21,6 +21,19 @@ public class NoFloatingPointStateTests
 {
     private static readonly Type[] SimulationStateTypes =
     [
+        typeof(Talt.Core.Water.WaterNetwork),
+        typeof(Talt.Core.Intermodal.IntermodalSystem),
+        typeof(Talt.Core.Intermodal.IntermodalVehicle),
+        typeof(Talt.Core.Intermodal.IntermodalMotion),
+        typeof(Talt.Core.Intermodal.AirportOperations),
+        typeof(Talt.Core.Intermodal.RunwayGrant),
+        typeof(Talt.Core.Intermodal.TerminalRegistry),
+        typeof(Talt.Core.Intermodal.TerminalFacility),
+        typeof(Talt.Core.Intermodal.BuildTerminalCommand),
+        typeof(Talt.Core.Intermodal.RemoveTerminalCommand),
+        typeof(Talt.Core.Intermodal.BuyIntermodalVehicleCommand),
+        typeof(Talt.Core.Intermodal.AssignIntermodalLineCommand),
+        typeof(Talt.Core.Intermodal.SellIntermodalVehicleCommand),
         typeof(GameSimulation),
         typeof(GameClock),
         typeof(MonthlyHistory<Talt.Core.Towns.TownMonth>),

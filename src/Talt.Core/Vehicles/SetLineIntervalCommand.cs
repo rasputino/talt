@@ -24,6 +24,7 @@ public sealed record SetLineIntervalCommand(int CompanyId, int LineId, int Days)
     {
         ArgumentNullException.ThrowIfNull(simulation);
         simulation.RoadVehicles!.Lines.SetIntervalDays(LineId, Days);
+        if (Days == 0) simulation.Intermodal?.ResetDispatch(LineId);
     }
 
     public void WriteProperties(Utf8JsonWriter writer)

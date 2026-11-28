@@ -284,6 +284,11 @@ public sealed partial class FinanceSystem : IStateHashable, IDeliveryListener, I
         }
 
         hasher.Append(Rules.Fingerprint);
+        if (_state.Terminals.Version != 0)
+        {
+            Rules.AppendTerminalMaintenance(hasher);
+        }
+
         hasher.Append((Settings.Sandbox ? 1 : 0) | (Settings.Inflation ? 2 : 0) | (Settings.DebugServicePays ? 4 : 0) | (Settings.InfiniteMoney ? 8 : 0));
         hasher.Append(CostLevel);
         hasher.Append(PaymentLevel);
@@ -365,12 +370,27 @@ public sealed partial class FinanceSystem : IStateHashable, IDeliveryListener, I
             CountStations(companyId);
             for (var i = 0; i < _pieceCounts.Length; i++)
             {
-                cost = Money.Add(cost, (long)_pieceCounts[i] * _stations.Rules.Pieces[i].Cost);
+                var piece = _stations.Rules.Pieces[i];
+                if (piece.Form != StationPieceForm.Terminal)
+                {
+                    cost = Money.Add(cost, (long)_pieceCounts[i] * piece.Cost);
+                }
             }
 
             for (var i = 0; i < _warehouseCounts.Length; i++)
             {
                 cost = Money.Add(cost, (long)_warehouseCounts[i] * _stations.Rules.Warehouses[i].Cost);
+            }
+        }
+
+        // A terminal price buys its whole footprint. Canals are registered one priced segment per tile.
+        var facilities = _state.Terminals.Facilities;
+        for (var i = 0; i < facilities.Count; i++)
+        {
+            var facility = facilities[i];
+            if (facility.Owner == companyId)
+            {
+                cost = Money.Add(cost, _state.Terminals.Rules.Facility(facility.Kind).Price);
             }
         }
 

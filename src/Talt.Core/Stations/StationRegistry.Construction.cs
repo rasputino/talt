@@ -79,7 +79,7 @@ public sealed partial class StationRegistry
             }
 
             var slot = SlotOf(piece.StationId);
-            if (_owner[slot] != companyId)
+            if (_owner[slot] != companyId || (StationKind)_kind[slot] is StationKind.Dock or StationKind.Airport)
             {
                 continue;
             }
@@ -219,7 +219,7 @@ public sealed partial class StationRegistry
 
         var slot = SlotOf(piece.StationId);
         UnregisterGrid(slot);
-        if (piece.Type == WarehousePiece)
+        if (piece.Type == WarehousePiece || (StationKind)_kind[slot] is StationKind.Dock or StationKind.Airport)
         {
             foreach (var t in _tiles[slot])
             {

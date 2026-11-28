@@ -10,6 +10,7 @@
     { "path": "tests/Talt.Core.Tests/Saves/Fixtures/rich-statistics.talt", "ticks": 1000, "loaded": "EBDA5D2A4160A76E", "continued": "DF319FA2DBA7386D" }
   ],
   "replays": [
-    { "name": "windows-reference", "session": "ci/sessions/windows-reference.json" }
+    { "name": "windows-reference", "session": "ci/sessions/windows-reference.json" },
+    { "name": "intermodal-reference", "session": "ci/sessions/intermodal-reference.json" }
   ]
 }

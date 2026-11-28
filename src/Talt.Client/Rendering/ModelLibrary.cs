@@ -195,7 +195,8 @@ internal sealed class ModelLibrary
                     cache[file] = loaded;
                 }
 
-                if (key.StartsWith("vehicle:", StringComparison.Ordinal) || key.StartsWith("train:", StringComparison.Ordinal))
+                if (key.StartsWith("vehicle:", StringComparison.Ordinal) || key.StartsWith("train:", StringComparison.Ordinal)
+                    || key.StartsWith("intermodal:", StringComparison.Ordinal))
                 {
                     preview ??= loaded.Model;
                 }

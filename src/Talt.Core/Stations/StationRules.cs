@@ -13,6 +13,8 @@ public enum StationPieceKind : byte
 
     /// <summary>A rail platform tile (feature 015).</summary>
     Rail = 2,
+    Dock = 3,
+    Airport = 4,
 }
 
 /// <summary>How a road station piece sits on the road (clarification Q1, research R2).</summary>
@@ -26,6 +28,7 @@ public enum StationPieceForm : byte
 
     /// <summary>A rail platform tile with straight track along the station's axis (feature 015, research R10).</summary>
     Platform = 2,
+    Terminal = 3,
 }
 
 /// <summary>One road station piece type from <c>stations.json</c> (data-model.md StationRules.pieces).</summary>
@@ -149,6 +152,19 @@ public sealed class StationRules
         DebugIntervalDays = debugIntervalDays;
         DebugSpeedKmh = debugSpeedKmh;
         Fingerprint = ComputeFingerprint();
+        var terminals = new StateHasher();
+        foreach (var piece in pieces)
+        {
+            if (piece.Form == StationPieceForm.Terminal)
+            {
+                terminals.Append(piece.Id);
+                terminals.Append((int)piece.Kind);
+                terminals.Append(piece.CategoryMask);
+                terminals.Append(piece.CatchmentRadius);
+            }
+        }
+
+        TerminalFingerprint = terminals.GetFingerprint();
     }
 
     /// <summary>The game's station rules from the embedded data file.</summary>
@@ -186,6 +202,8 @@ public sealed class StationRules
     public int DebugSpeedKmh { get; }
 
     public ulong Fingerprint { get; }
+
+    internal ulong TerminalFingerprint { get; }
 
     /// <summary>Index of a piece type id, or −1.</summary>
     public int FindPiece(string id)
@@ -270,18 +288,22 @@ public sealed class StationRules
                 "bus" => StationPieceKind.Bus,
                 "truck" => StationPieceKind.Truck,
                 "rail" => StationPieceKind.Rail,
-                var other => throw j.Invalid($"'{p}kind' must be bus, truck or rail (was '{other}')"),
+                "dock" => StationPieceKind.Dock,
+                "airport" => StationPieceKind.Airport,
+                var other => throw j.Invalid($"'{p}kind' must be bus, truck, rail, dock or airport (was '{other}')"),
             };
             var form = j.String(element, "form", p) switch
             {
                 "bay" => StationPieceForm.Bay,
                 "driveThrough" => StationPieceForm.DriveThrough,
                 "platform" => StationPieceForm.Platform,
-                var other => throw j.Invalid($"'{p}form' must be bay, driveThrough or platform (was '{other}')"),
+                "terminal" => StationPieceForm.Terminal,
+                var other => throw j.Invalid($"'{p}form' must be bay, driveThrough, platform or terminal (was '{other}')"),
             };
-            if ((kind == StationPieceKind.Rail) != (form == StationPieceForm.Platform))
+            if ((kind == StationPieceKind.Rail) != (form == StationPieceForm.Platform) ||
+                (kind is StationPieceKind.Dock or StationPieceKind.Airport) != (form == StationPieceForm.Terminal))
             {
-                throw j.Invalid($"'{p}form' must be platform exactly for rail pieces");
+                throw j.Invalid($"'{p}form' does not match the station piece kind");
             }
             var mask = 0;
             foreach (var category in j.ArrayOf(element, "categories", p).EnumerateArray())
@@ -421,9 +443,9 @@ public sealed class StationRules
         var h = new StateHasher();
         foreach (var piece in Pieces)
         {
-            if (piece.Kind == StationPieceKind.Rail)
+            if (piece.Kind is StationPieceKind.Rail or StationPieceKind.Dock or StationPieceKind.Airport)
             {
-                continue; // Feature 015 (research R15): hashed by the train system once rail exists.
+                continue; // Additional modes include their piece rules once their infrastructure exists.
             }
 
             h.Append(piece.Id);

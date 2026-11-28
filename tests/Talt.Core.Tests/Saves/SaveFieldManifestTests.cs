@@ -31,6 +31,9 @@ public class SaveFieldManifestTests
     internal static readonly Type[] SavedTypes =
     [
         typeof(TrafficHistory), typeof(MonthlyHistory<TownMonth>), typeof(StationHistory), typeof(StationHistory.Snapshot),
+        typeof(Talt.Core.Intermodal.TerminalRegistry), typeof(Talt.Core.Intermodal.TerminalFacility), typeof(global::Talt.Core.Water.WaterNetwork),
+        Nested(typeof(global::Talt.Core.Water.WaterNetwork), "Passage"), Nested(typeof(global::Talt.Core.Water.WaterNetwork), "WaitingShip"),
+        typeof(Talt.Core.Intermodal.IntermodalSystem), typeof(Talt.Core.Intermodal.IntermodalVehicle), typeof(Talt.Core.Intermodal.IntermodalMotion), typeof(Talt.Core.Intermodal.AirportOperations),
         typeof(GameSimulation), typeof(CommandInbox), typeof(VehicleFleet), typeof(TransportNetwork),
         typeof(MapData), typeof(ConstructionState), typeof(Company), typeof(ReplacementPolicy), typeof(TileObjects), typeof(UndoRecord), typeof(Ledger),
         typeof(RoadLayer), typeof(RoadNetwork), Nested(typeof(RoadNetwork), "Region"), typeof(RoadRouter),

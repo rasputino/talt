@@ -1,0 +1,216 @@
+{
+  "formatVersion": 1,
+  "gameVersion": "0.1.0",
+  "settings": {
+    "seed": 21,
+    "startYear": 1970,
+    "mapSizeTiles": 256,
+    "roadSpacing": 16,
+    "roadRemovalChancePerMille": 150,
+    "lineCount": 1,
+    "vehicleCount": 0,
+    "map": "T2-256x256-s21-r5-h12-w30-l5",
+    "towns": {
+      "names": "mixed",
+      "size": "normal",
+      "servicePercent": 0
+    },
+    "finance": {
+      "sandbox": true,
+      "inflation": false,
+      "servicePays": false,
+      "infiniteMoney": true
+    }
+  },
+  "entries": [
+    {
+      "tick": 0,
+      "outcome": "applied",
+      "command": {
+        "type": "buildTerminal",
+        "companyId": 0,
+        "kind": 2,
+        "x": 128,
+        "z": 121,
+        "endX": 128,
+        "endZ": 121
+      }
+    },
+    {
+      "tick": 1,
+      "outcome": "applied",
+      "command": {
+        "type": "buildTerminal",
+        "companyId": 0,
+        "kind": 2,
+        "x": 141,
+        "z": 118,
+        "endX": 141,
+        "endZ": 118
+      }
+    },
+    {
+      "tick": 2,
+      "outcome": "applied",
+      "command": {
+        "type": "buildTerminal",
+        "companyId": 0,
+        "kind": 4,
+        "x": 136,
+        "z": 126,
+        "endX": 136,
+        "endZ": 126
+      }
+    },
+    {
+      "tick": 3,
+      "outcome": "applied",
+      "command": {
+        "type": "buildTerminal",
+        "companyId": 0,
+        "kind": 3,
+        "x": 115,
+        "z": 115,
+        "endX": 115,
+        "endZ": 115
+      }
+    },
+    {
+      "tick": 4,
+      "outcome": "applied",
+      "command": {
+        "type": "createLine",
+        "companyId": 0,
+        "stations": [
+          1,
+          2
+        ],
+        "vehicleId": -1
+      }
+    },
+    {
+      "tick": 5,
+      "outcome": "applied",
+      "command": {
+        "type": "buyIntermodalVehicle",
+        "companyId": 0,
+        "stationId": 1,
+        "model": "estuary-ferry",
+        "cargo": ""
+      }
+    },
+    {
+      "tick": 6,
+      "outcome": "applied",
+      "command": {
+        "type": "assignIntermodalLine",
+        "companyId": 0,
+        "vehicleId": 1,
+        "lineId": 1
+      }
+    },
+    {
+      "tick": 7,
+      "outcome": "applied",
+      "command": {
+        "type": "buyIntermodalVehicle",
+        "companyId": 0,
+        "stationId": 2,
+        "model": "basin-freighter",
+        "cargo": ""
+      }
+    },
+    {
+      "tick": 8,
+      "outcome": "applied",
+      "command": {
+        "type": "assignIntermodalLine",
+        "companyId": 0,
+        "vehicleId": 2,
+        "lineId": 1
+      }
+    },
+    {
+      "tick": 9,
+      "outcome": "applied",
+      "command": {
+        "type": "createLine",
+        "companyId": 0,
+        "stations": [
+          3,
+          4
+        ],
+        "vehicleId": -1
+      }
+    },
+    {
+      "tick": 10,
+      "outcome": "applied",
+      "command": {
+        "type": "buyIntermodalVehicle",
+        "companyId": 0,
+        "stationId": 3,
+        "model": "swift-courier",
+        "cargo": ""
+      }
+    },
+    {
+      "tick": 11,
+      "outcome": "applied",
+      "command": {
+        "type": "assignIntermodalLine",
+        "companyId": 0,
+        "vehicleId": 3,
+        "lineId": 2
+      }
+    },
+    {
+      "tick": 12,
+      "outcome": "applied",
+      "command": {
+        "type": "buyIntermodalVehicle",
+        "companyId": 0,
+        "stationId": 4,
+        "model": "swift-courier",
+        "cargo": ""
+      }
+    },
+    {
+      "tick": 13,
+      "outcome": "applied",
+      "command": {
+        "type": "assignIntermodalLine",
+        "companyId": 0,
+        "vehicleId": 4,
+        "lineId": 2
+      }
+    },
+    {
+      "tick": 14,
+      "outcome": "applied",
+      "command": {
+        "type": "buyIntermodalVehicle",
+        "companyId": 0,
+        "stationId": 3,
+        "model": "swift-courier",
+        "cargo": ""
+      }
+    },
+    {
+      "tick": 15,
+      "outcome": "applied",
+      "command": {
+        "type": "assignIntermodalLine",
+        "companyId": 0,
+        "vehicleId": 5,
+        "lineId": 2
+      }
+    }
+  ],
+  "checkpoints": [
+    {
+      "tick": 1000,
+      "fingerprint": "D45C8F4894DB987D"
+    }
+  ]
+}

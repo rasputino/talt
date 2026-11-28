@@ -42,6 +42,8 @@ internal static class StationWindow
         var townName = towns is not null && (uint)town < (uint)towns.Count ? towns.NameOf(town) : s.Get("station.name.noTown");
         var key = kind switch
         {
+            StationNameKind.Dock => "station.name.dock",
+            StationNameKind.Airport => "station.name.airport",
             StationNameKind.BusStop => "station.name.busStop",
             StationNameKind.TruckStop => "station.name.truckStop",
             StationNameKind.RailStation => $"station.name.rail.{place.ToString().ToLowerInvariant()}",
@@ -94,7 +96,10 @@ internal static class StationWindow
             return;
         }
 
-        content.Add(new Label(TextRef.Dynamic(Version, s => Kind(s, stations, stationId))));
+        if (stations.KindAt(stations.SlotOf(stationId)) is not (StationKind.Dock or StationKind.Airport))
+        {
+            content.Add(new Label(TextRef.Dynamic(Version, s => Kind(s, stations, stationId))));
+        }
         content.Add(new Label(TextRef.Dynamic(Version, s => Group(s, stations, stationId))) { Color = TextColor.Muted });
         // One row per cargo; destination cargo opens with + to show where it wants to go (feature 013).
         content.Add(InfoRows.Section("info.station.section.cargo"));

@@ -1795,3 +1795,84 @@ To separate the changes from variation between BenchmarkDotNet processes, each s
 The small observed change from index reuse alone is within run-to-run variation. Adding the geometry and continuation cache reduced the two-run mean by 0.804 ms relative to index reuse alone. All six runs ended with the same full-state fingerprint at tick 4,800 (`5BF55B9EC4F1DF19`).
 
 The official Release road benchmark uses 40 ticks per iteration after warming the fleet. Its successive means were 7.632 ms before these changes, 4.149 ms with index reuse, and 6.829 ms with an initial geometry implementation that still read the shared continuation during look-ahead. Copying the continuation into the private vehicle cache on entry gave 3.514 ms. The final confirmation measured 3.921 ms (0.406 ms standard deviation, 7.62 KiB managed per tick including parallel scheduling). Both final means met the 4 ms average budget on this host. The confirmation has 0.079 ms of headroom. Neither the long-window timings nor the benchmark's iteration averages establish a worst-case per-tick bound.
+
+## Ships and aircraft (feature 021, version 2)
+
+Water and air services share the station registry, warehouse groups, ordered line stops, cargo holds, destination routing and accounts with road and rail. Dock and airport footprints each have one station ID. A terminal next to a road stop retains its identity. The existing warehouse grouping rule joins transfer stock across modes.
+
+`TerminalPlanner` supplies both construction previews and command validation. A canal drag occupies a straight run of level tiles. A lock drag identifies adjacent low and high ends; the player places each lock. `WaterNetwork` overlays those changes on the natural water flags. Navigation collapses fully navigable uniform sectors to coarse nodes and uses exact steps at mixed shorelines and along artificial waterways. A route includes both endpoints. The water cache is derived and drops entries after topology edits.
+
+`IntermodalSystem` stores integer motion in fleet slot order. Runway requests are collected before grants. Each runway alternates eligible landings and departures, ordering requests within each queue by tick and vehicle ID. A landing reserves a gate and a runway together. A take-off releases its gate when granted. Ships request exclusive lock use by arrival tick and ID. The client reads poses, station footprints and catalog data for presentation. Purchases, line assignments and construction enter the simulation command queue.
+
+The client keeps its water overlay search workspace separate from vehicle routing. Ships and aircraft share interpolated poses between model batching and ray picking. Airport presentation places aircraft on their assigned runway and gate. The airport window reads live runway usage and both queue lengths. The line and fleet directories distinguish road, rail, ship and aircraft IDs. Model meshes and purchase previews use the same four original voxel assets from `Talt.ModelGen`.
+
+**Persistence.** `TERM` holds facilities, waterways and active locks. `IMFL` holds fleet motion, cargo, runway and gate ownership, request times and dispatch clocks. The sections load after stations and lines and before destination routing. A 014 save starts with empty intermodal facilities and fleet. The catalog identity section now includes the intermodal model table. Existing scenario fingerprints omit unused water/air state.
+
+Finance values each built facility at its configured construction price. A canal contributes once per built tile. A dock or airport contributes once for its complete footprint. Annual maintenance uses the station-piece rate per occupied tile, so the 15-tile small airport costs 1,800 per year and the 54-tile large airport costs 6,480 at base prices. The terminal maintenance schedule enters the finance fingerprint after the first terminal construction.
+
+### Water navigation measurements
+
+BenchmarkDotNet 0.15.8 ShortRun, in-process, Windows x64, Ryzen 7 160, .NET 10.0.15, Release. On a 4096 × 4096 sea with three peninsulas and two islands, each invocation routes 256 seeded pairs at least 1,024 tiles apart. Both measurements include writing the full tile path to the caller's reused list.
+
+| Query | Mean | Standard deviation | Managed allocation |
+| --- | ---: | ---: | ---: |
+| Distinct pairs, route cache disabled | 898.3 µs | 18.9 µs | 0 B |
+| Warm route cache | 1.396 µs | 0.145 µs | 0 B |
+
+The distinct-pair mean meets the 2 ms road budget. A seeded test compares reachability with a tile flood fill, and allocation tests exercise both query paths. A client overlay owns its own search workspace and cache. The network revision invalidates both caches after a canal or lock edit.
+
+### Airport capacity
+
+BenchmarkDotNet ShortRun, Ryzen 7 160, Windows x64, .NET 10.0.15. Each invocation operates one airport for 100 game days under continuous mixed demand. The measurement includes runway occupancy and gate turnaround.
+
+| Footprint | Landings / 100 days | Take-offs / 100 days | Mean CPU time / 100 days | Standard deviation | Managed allocation |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Small, one runway and one gate | 47 | 46 | 41.25 µs | 0.44 µs | 0 B |
+| Large, two runways and four gates | 154 | 154 | 85.23 µs | 1.85 µs | 0 B |
+
+An integration test restores a live queue with simultaneous landing and take-off operations and compares 1,000 subsequent ticks. The ferry transfer test checks destination continuity and pays once at final delivery. The recorded command scenario in `ci/sessions/intermodal-reference.json` exercises both kinds of airport, two ports and five vehicles. The three original feature 014 save fixtures retain their established continuation fingerprints.
+
+### Reference generation and persistence budgets
+
+The 4096² procedural map benchmark workload (seed 2026, Release .NET 10.0.15) took 13.542 s for terrain and 3.662 s to build the voxel world, 17.204 s combined against 20 s. The peak process working set was 666,038,272 bytes. This sample covers generation through voxel construction.
+
+The existing SaveLoadBenchmarks fixture generated 538 towns, 1,378 industries, 8,448 stations, 50,000 buses and 100 trains. BenchmarkDotNet used the class's configured five measured iterations in separate Release processes. The 330,367,899-byte capture compressed to 35,131,377 bytes.
+
+| Operation | Mean | Standard deviation | Allocated per operation |
+| --- | ---: | ---: | ---: |
+| Capture simulation state | 143.601 ms | 17.284 ms | 0 B |
+| Write Deflate save and flush | 169.519 ms | 13.198 ms | 8,893,144 B |
+| Load and restore simulation | 377.724 ms | 42.667 ms | 665,852,720 B |
+
+Capture and write sum to 313.120 ms against the 3 s save budget. Restore from file is within the 5 s Core load budget. The reference fixture exercises road and rail at scale. The ship and aircraft continuation tests cover active locks, runway reservations and cargo across saves.
+
+The 50,000-bus parallel road benchmark (40 ticks per invocation, 15 iterations) measured 8.287 ms per tick, standard deviation 0.420 ms, and 6.38 KiB allocated per tick. This run overlapped a separate 4096² save-generation process and test hosts. To observe individual tick latency, a separate probe ran the same seeded world (7,722 lines, 8,422 depots), warmed it through tick 2,400, and timed each tick through tick 4,800. Each revision ran in its own Release process.
+
+| Final reference run | Mean per tick | Longest tick | Ticks above 8 ms | Peak process working set |
+| --- | ---: | ---: | ---: | ---: |
+| Main at bb4701d | 8.689 ms | 71.070 ms | 1,071 / 2,400 | 783,409,152 B |
+| Ships and aircraft | 5.489 ms | 21.858 ms | 136 / 2,400 | 1,005,207,552 B |
+
+Both exceed the 4 ms average and 8 ms worst-case tick budgets. The feature process stayed below 4 GB for this headless fixture. Two test hosts were present during baseline setup, and none were observed at the start of the feature run. Earlier reverse-order feature runs measured 9.634 and 5.989 ms per tick, while baseline runs measured 10.975 and 30.062 ms during concurrent tests or GPU reference runs. Timing varied substantially with machine load. These comparisons cannot resolve a 10% performance change between revisions.
+
+**Client frame preparation, 021.** BenchmarkDotNet ShortRun, Windows x64, Ryzen 7 160, .NET 10.0.15. `IntermodalFrameBenchmarks.PrepareAndPick` averaged **5.717 ms** (SD 0.071 ms, **0 B** managed per operation) with 25,000 ship and 25,000 aircraft poses distributed across a 256 × 256 map. The measured CPU work prepares poses and static instances, culls models, sorts model buckets and tests one mouse ray. GPU drawing, terrain rendering and simulation ticks are measured separately.
+
+### Full-client reference sample
+
+The Windows client loaded the populated 4096 x 4096 save above at tick 401. The probe kept the Medium preset, a 90-tile camera distance, the saved window size and VSync setting, and disabled audio. Each speed ran for 20 seconds of warmup followed by 15 seconds of frame intervals. It set the runner speed in the test process. The player's fast-forward setting was preserved.
+
+| Speed | Frames/s | Mean frame | Longest frame | Simulated ticks/s | Peak process working set |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Normal | 36.8 | 27.152 ms | 196.978 ms | 19.99 | 2,422,468,608 B |
+| Fast forward | 17.5 | 57.281 ms | 118.008 ms | 37.46 | 2,489,827,328 B |
+
+Normal simulation kept its 20 ticks/s rate. The reference client missed both the 16.6 ms normal frame budget and the 30 FPS fast-forward budget. Peak process working set stayed below 4 GB. GPU memory outside the process working set was not measured independently. The manually demonstrated 256 x 256 water/air scenario ran at 60 FPS in the normal-speed screenshot.
+
+A second comparison used one native 014 save at tick 401 with the same 50,000 road vehicles on both revisions. Each client started in a fresh process with the settings and sampling intervals above.
+
+| Revision | Normal FPS | Mean normal frame | Fast-forward FPS | Mean fast-forward frame | Fast-forward ticks/s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 014 base (03dbf99) | 49.0 | 20.419 ms | 26.8 | 37.347 ms | 93.99 |
+| 021 worktree | 58.3 | 17.141 ms | 25.8 | 38.716 ms | 95.18 |
+
+Both revisions missed the global frame budgets on this save. The variation between the two 021 samples limits performance comparisons from a single pair of runs.

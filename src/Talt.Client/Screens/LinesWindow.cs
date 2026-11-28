@@ -3,6 +3,7 @@ using Talt.Client.Ui;
 using Talt.Client.Ui.Widgets;
 using Talt.Client.Ui.Windows;
 using Talt.Core.Rails;
+using Talt.Core.Intermodal;
 using Talt.Core.Simulation;
 using Talt.Core.Vehicles;
 
@@ -13,11 +14,11 @@ internal static class LinesWindow
 {
     public const string Kind = "lines";
 
-    public static UiWindow Create(IVehicleUi ui, Action<bool, int> locate)
+    public static UiWindow Create(IVehicleUi ui, Action<bool, int> locate, Action<int>? locateIntermodal = null)
     {
         var tabs = new TabControl();
         tabs.AddTab(TextRef.Of("lines.title"), new LineDirectory(ui).Build());
-        tabs.AddTab(TextRef.Of("directory.fleet"), new FleetDirectory(ui, locate).Build());
+        tabs.AddTab(TextRef.Of("directory.fleet"), new FleetDirectory(ui, locate, locateIntermodal).Build());
         return new UiWindow(Kind, TextRef.Of("directory.title")) { Key = Kind, SingleInstance = true, Content = tabs };
     }
 
@@ -35,12 +36,13 @@ internal static class LinesWindow
             }
         }
 
-        return new FleetDirectory(ui, Inspect, lineId).Build();
+        Action<int>? inspectIntermodal = ui is IIntermodalUi terminalUi ? terminalUi.OpenIntermodalVehicle : null;
+        return new FleetDirectory(ui, Inspect, inspectIntermodal, lineId).Build();
     }
 
     private abstract class Directory(IVehicleUi ui)
     {
-        private (long Period, int Roads, int Trains, int Lines) _snapshot;
+        private (long Period, int Roads, int Trains, int Lines, int Intermodal) _snapshot;
         private bool _dirty = true;
         protected IVehicleUi Ui { get; } = ui;
         protected GameSession Session => Ui.Session;
@@ -75,7 +77,7 @@ internal static class LinesWindow
         }
 
         protected void ModeFilter(StackPanel controls) =>
-            Filter(controls, ["directory.allModes", "directory.road", "directory.rail"], i => Mode = i);
+            Filter(controls, ["directory.allModes", "directory.road", "directory.rail", "directory.ship", "directory.aircraft"], i => Mode = i);
 
         protected void Invalidate() => _dirty = true;
 
@@ -93,7 +95,7 @@ internal static class LinesWindow
 
         private int Refresh()
         {
-            var version = (Session.Simulation.CurrentTick / GameClock.TicksPerSecondAtNormalSpeed, Roads.Version, Trains.Version, Lines.Version);
+            var version = (Session.Simulation.CurrentTick / GameClock.TicksPerSecondAtNormalSpeed, Roads.Version, Trains.Version, Lines.Version, Session.Simulation.Intermodal?.Version ?? 0);
             if (_dirty || _snapshot != version)
             {
                 _snapshot = version;
@@ -106,9 +108,10 @@ internal static class LinesWindow
         }
     }
 
-    private sealed class FleetDirectory(IVehicleUi ui, Action<bool, int> locate, int? lineId = null) : Directory(ui)
+    private sealed class FleetDirectory(IVehicleUi ui, Action<bool, int> locate, Action<int>? locateIntermodal, int? lineId = null) : Directory(ui)
     {
         private const long RailBit = 1L << 32;
+        private const long IntermodalBit = 2L << 32;
         private readonly List<long> _ids = [];
         private readonly Dictionary<int, string> _stationNames = [];
         private (Strings? Language, int Stations) _nameVersion;
@@ -136,7 +139,7 @@ internal static class LinesWindow
         protected override void Collect()
         {
             _ids.Clear();
-            if (Mode != 2)
+            if (Mode is 0 or 1)
             {
                 for (var i = 0; i < Roads.Count; i++)
                 {
@@ -147,7 +150,7 @@ internal static class LinesWindow
                 }
             }
 
-            if (Mode != 1)
+            if (Mode is 0 or 2)
             {
                 for (var i = 0; i < Trains.Count; i++)
                 {
@@ -155,6 +158,21 @@ internal static class LinesWindow
                     if (t.Owner == Owner && (!lineId.HasValue || t.Line == lineId) && MatchesTrain(t))
                     {
                         _ids.Add(RailBit | (uint)t.Id);
+                    }
+                }
+            }
+            if (Mode is 0 or 3 or 4 && Session.Simulation.Intermodal is { } fleet)
+            {
+                for (var i = 0; i < fleet.Count; i++)
+                {
+                    var v = fleet.At(i);
+                    var model = Session.Construction.Terminals.Rules.Models[v.Model];
+                    if (v.Owner == Owner && (!lineId.HasValue || v.LineId == lineId) && (Mode == 0 || Mode == (model.IsAircraft ? 4 : 3))
+                        && (_condition == 0 || (_condition == 1 && v.Phase is IntermodalPhase.Cruising or IntermodalPhase.Sailing)
+                        || (_condition == 2 && v.Phase == IntermodalPhase.Servicing)
+                        || (_condition == 4 && v.ProfitThisYear < 0) || (_condition == 5 && v.AgeDays >= model.LifeYears * 365)))
+                    {
+                        _ids.Add(IntermodalBit | (uint)v.Id);
                     }
                 }
             }
@@ -184,12 +202,37 @@ internal static class LinesWindow
         private bool TrainOld(Train train) => train.Parts.Count > 0 && train.AgeDays >= Trains.ModelOf(train.Parts[0]).LifeYears * 365;
 
         protected override long KeyAt(int index) => _ids[index];
-        protected override void Select(long key) => locate((key & RailBit) != 0, (int)key);
+        protected override void Select(long key)
+        {
+            if ((key & IntermodalBit) != 0)
+            {
+                locateIntermodal?.Invoke((int)key);
+            }
+            else
+            {
+                locate((key & RailBit) != 0, (int)key);
+            }
+        }
 
         protected override TableCell Cell(Strings s, long key, int column)
         {
             var id = (int)key;
-            if ((key & RailBit) == 0 && Roads.SlotOf(id) is var slot && slot >= 0)
+            if ((key & IntermodalBit) != 0 && Session.Simulation.Intermodal?.Find(id) is { } v)
+            {
+                var model = Session.Construction.Terminals.Rules.Models[v.Model];
+                return column switch
+                {
+                    0 => id,
+                    1 => s.Get(model.NameKey),
+                    2 => s.Get(TerminalWindows.StatusKey(v.Phase)),
+                    3 => v.TargetStationId >= 0 ? StationName(s, v.TargetStationId) : string.Empty,
+                    4 when lineId.HasValue => TableCell.Gauge(InfoRows.Share(v.Hold.Total, model.Capacity), InfoRows.CargoColor(Session.Simulation.Content, v.Cargo)),
+                    4 => LineCell(s, v.LineId),
+                    _ => Alerts(s, v.ProfitThisYear < 0, v.AgeDays >= model.LifeYears * 365),
+                };
+            }
+
+            if ((key & (RailBit | IntermodalBit)) == 0 && Roads.SlotOf(id) is var slot && slot >= 0)
             {
                 return column switch
                 {
@@ -275,7 +318,7 @@ internal static class LinesWindow
     private sealed class LineDirectory(IVehicleUi ui) : Directory(ui)
     {
         private readonly List<int> _ids = [];
-        private readonly Dictionary<int, (int Road, int Rail)> _counts = [];
+        private readonly Dictionary<int, (int Road, int Rail, int Ship, int Air)> _counts = [];
         private readonly string[] _headers = ["directory.line", "directory.vehicles", "directory.thisYear",
             "directory.lastYear", "directory.passengers", "directory.freight", "directory.load"];
         private int _profitFilter;
@@ -317,7 +360,7 @@ internal static class LinesWindow
                 if (line >= 0)
                 {
                     var counts = _counts.GetValueOrDefault(line);
-                    _counts[line] = (counts.Road + 1, counts.Rail);
+                    _counts[line] = (counts.Road + 1, counts.Rail, counts.Ship, counts.Air);
                 }
             }
 
@@ -327,16 +370,37 @@ internal static class LinesWindow
                 if (line >= 0)
                 {
                     var counts = _counts.GetValueOrDefault(line);
-                    _counts[line] = (counts.Road, counts.Rail + 1);
+                    _counts[line] = (counts.Road, counts.Rail + 1, counts.Ship, counts.Air);
                 }
             }
 
+            if (Session.Simulation.Intermodal is { } fleet)
+            {
+                for (var i = 0; i < fleet.Count; i++)
+                {
+                    var v = fleet.At(i);
+                    if (v.LineId >= 0)
+                    {
+                        var counts = _counts.GetValueOrDefault(v.LineId);
+                        if (Session.Construction.Terminals.Rules.Models[v.Model].IsAircraft)
+                        {
+                            counts.Air++;
+                        }
+                        else
+                        {
+                            counts.Ship++;
+                        }
+                        _counts[v.LineId] = counts;
+                    }
+                }
+            }
             for (var i = 0; i < Lines.Count; i++)
             {
                 var id = Lines.IdAt(i);
                 var counts = _counts.GetValueOrDefault(id);
                 var profit = Lines.CurrentYear(id).Profit;
                 if (Lines.OwnerOf(id) == Owner && (Mode != 1 || counts.Road > 0) && (Mode != 2 || counts.Rail > 0)
+                    && (Mode != 3 || counts.Ship > 0) && (Mode != 4 || counts.Air > 0)
                     && (_profitFilter != 1 || profit > 0) && (_profitFilter != 2 || profit < 0))
                 {
                     _ids.Add(id);
@@ -365,7 +429,7 @@ internal static class LinesWindow
             var counts = _counts.GetValueOrDefault(id);
             return column switch
             {
-                1 => counts.Road + counts.Rail,
+                1 => counts.Road + counts.Rail + counts.Ship + counts.Air,
                 2 => stats.Profit,
                 3 => Lines.HasPreviousYear(id) ? Lines.PreviousYear(id).Profit : long.MinValue,
                 4 => stats.Passengers,

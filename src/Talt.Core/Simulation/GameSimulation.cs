@@ -110,6 +110,8 @@ public sealed partial class GameSimulation : IStateHashable
             RoadVehicles.Traffic = Traffic;
             Trains.Traffic = Traffic;
             Events.OnMonthEnded(simulation => simulation.Traffic!.CloseMonth(simulation.Date));
+            Intermodal = new Intermodal.IntermodalSystem(this);
+            construction.Terminals.Fleet = Intermodal;
             Router.AddSource(RoadVehicles);
             Router.AddSource(Trains); // Feature 015's trains carry destination cargo through the same stations.
             Stations.AttachDemand(demandRules, Destinations, Router);
@@ -166,6 +168,7 @@ public sealed partial class GameSimulation : IStateHashable
         if (Trains is not null)
         {
             Events.OnDayEnded(simulation => simulation.Trains!.AdvanceDay(simulation.Date));
+            Events.OnDayEnded(simulation => simulation.Intermodal!.AdvanceDay(simulation.Date));
             Events.OnYearEnded(simulation => simulation.Trains!.AdvanceYear(simulation.Date));
         }
     }
@@ -205,6 +208,9 @@ public sealed partial class GameSimulation : IStateHashable
 
     /// <summary>Trains and rail depots of a game with a map (feature 015); null for map-less scenarios.</summary>
     public TrainSystem? Trains { get; }
+
+    /// <summary>Water and air fleet for a mapped game.</summary>
+    public Intermodal.IntermodalSystem? Intermodal { get; }
 
     /// <summary>All industries of the world; empty when the game was created without a map.</summary>
     public IndustryFleet Industries { get; }
@@ -303,6 +309,7 @@ public sealed partial class GameSimulation : IStateHashable
         Vehicles.Tick(parallel);
         RoadVehicles?.Tick(CurrentTick, parallel);
         Trains?.Tick(CurrentTick, parallel);
+        Intermodal?.Tick(CurrentTick);
         Router?.Tick(CurrentTick, parallel);
         CurrentTick++;
 
@@ -369,6 +376,9 @@ public sealed partial class GameSimulation : IStateHashable
         }
 
         Traffic?.AppendTo(hasher);
+        Construction?.Terminals.AppendTo(hasher);
+        Intermodal?.AppendTo(hasher);
+
         if (Router is not null)
         {
             hasher.Append(Router); // Appends nothing until a line carried destination cargo (feature 013, FR-026).

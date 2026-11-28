@@ -49,6 +49,7 @@ internal enum PickKind
 
     /// <summary>A road depot (feature 012); <see cref="PickResult.StationId"/> holds the depot id.</summary>
     Depot,
+    IntermodalVehicle,
 }
 
 /// <summary>What is under the cursor (data-model.md Pick result).</summary>
@@ -72,6 +73,7 @@ internal readonly record struct PickResult(
     public string Key => Kind switch
     {
         PickKind.Vehicle => $"vehicle:{VehicleId}",
+        PickKind.IntermodalVehicle => $"intermodal:{VehicleId}",
         PickKind.Industry => $"industry:{IndustryId}",
         PickKind.Town => $"town:{TownId}",
         PickKind.Station => $"station:{StationId}",
@@ -83,7 +85,7 @@ internal readonly record struct PickResult(
 
     public bool SameObject(in PickResult other) => Kind switch
     {
-        PickKind.Vehicle => other.Kind == Kind && VehicleId == other.VehicleId,
+        PickKind.Vehicle or PickKind.IntermodalVehicle => other.Kind == Kind && VehicleId == other.VehicleId,
         PickKind.Industry => other.Kind == Kind && IndustryId == other.IndustryId,
         PickKind.Town => other.Kind == Kind && TownId == other.TownId && BoundsMin == other.BoundsMin,
         PickKind.Station or PickKind.Depot => other.Kind == Kind && StationId == other.StationId,
@@ -95,6 +97,8 @@ internal readonly record struct PickResult(
 /// <summary>Everything layers need to test a ray against this frame's world.</summary>
 internal sealed class PickContext
 {
+    public GameSession? Session { get; init; }
+
     public required Heightmap Heightmap { get; init; }
 
     public required VoxelWorld World { get; init; }
@@ -513,7 +517,7 @@ internal sealed class MapPicker
     /// <summary>A hit may be this far behind the terrain hit and still count (it stands on it).</summary>
     private const float OcclusionTolerance = 0.75f;
 
-    private readonly List<IPickLayer> _layers = [new TerrainPickLayer(), new RoadPickLayer(), new VehiclePickLayer(), new IndustryPickLayer(), new TownPickLayer(), new StationPickLayer(), new DepotPickLayer()];
+    private readonly List<IPickLayer> _layers = [new TerrainPickLayer(), new RoadPickLayer(), new VehiclePickLayer(), new IntermodalPickLayer(), new IndustryPickLayer(), new TownPickLayer(), new StationPickLayer(), new DepotPickLayer()];
 
     /// <summary>Adds a kind of pickable object (stations, buildings... in later features).</summary>
     public void Register(IPickLayer layer) => _layers.Add(layer ?? throw new ArgumentNullException(nameof(layer)));

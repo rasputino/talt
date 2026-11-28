@@ -26,7 +26,7 @@ internal sealed record SessionOptions(
 /// interpolated for drawing (feature 001 research R4). Player actions reach the simulation as commands
 /// (constitution III). Moved out of <see cref="GameWindow"/> so the window can show menus without a game.
 /// </summary>
-internal sealed class GameSession
+internal sealed partial class GameSession
 {
     private const float LaneOffset = 0.22f; // Vehicles drive on the right half of the road.
     private const int BatchSize = 4096;
@@ -231,6 +231,7 @@ internal sealed class GameSession
             BuildInstancesBatch(0);
         }
 
+        UpdateIntermodalPoses();
         BuildIndustryInstances();
         AppendBreakdownEffects();
     }
@@ -247,6 +248,20 @@ internal sealed class GameSession
     public void UseModels(ModelLibrary? library)
     {
         CatalogModels = library;
+        var intermodalModels = Construction.Terminals.Rules.Models;
+        _intermodalModels = new ModelEntry?[intermodalModels.Count];
+        _intermodalExtents = new Vector3[intermodalModels.Count];
+        for (var i = 0; i < intermodalModels.Count; i++)
+        {
+            if (library is not null && library.TryGet("intermodal:" + intermodalModels[i].Id, out var entry))
+            {
+                _intermodalModels[i] = entry;
+                if (entry.Preview is { } mesh)
+                {
+                    _intermodalExtents[i] = new Vector3(mesh.SizeX / 2f, mesh.SizeY, mesh.SizeZ / 2f) / ModelLibrary.VoxelsPerTile;
+                }
+            }
+        }
         _vehicleModel = library is not null && library.TryGet("vehicle", out var vehicle) ? vehicle : null;
         // Feature 012: a model per road vehicle model ("vehicle:<id>"), falling back to the generic one.
         var vehicleModels = Simulation.RoadVehicles?.Rules.Models;
@@ -466,6 +481,7 @@ internal sealed class GameSession
     /// </summary>
     private void PromoteCurrentToPrevious()
     {
+        CaptureIntermodalPoses();
         // Feature 015: train parts are interpolated the same way.
         if (_trainCapturedAtTick != Simulation.CurrentTick)
         {
@@ -609,14 +625,15 @@ internal sealed class GameSession
         var stations = Simulation.Stations;
         var version = ((uint)industries.Version | ((long)(stations?.Version ?? 0) << 32)) ^ ((long)(Simulation.RoadVehicles?.Depots.Version ?? 0) << 48)
             ^ ((long)Construction.RailDepots.Version << 40);
-        if (version == _industryVersion)
+        if (version == _industryVersion && _terminalVersion == Construction.Terminals.Version)
         {
             return;
         }
 
         _industryVersion = version;
+        _terminalVersion = Construction.Terminals.Version;
         var total = (stations is null ? 0 : StationPlaceholders.BoxCount(stations)) + DepotPlaceholders.BoxCount(Simulation.RoadVehicles?.Depots!)
-            + DepotPlaceholders.RailBoxCount(Construction.RailDepots);
+            + DepotPlaceholders.RailBoxCount(Construction.RailDepots) + TerminalGeometry.BoxCount(Construction.Terminals);
         for (var slot = 0; slot < industries.Count; slot++)
         {
             var kindIndex = industries.KindIndexAt(slot);
@@ -667,6 +684,7 @@ internal sealed class GameSession
 
         index = DepotPlaceholders.BuildRail(Construction.RailDepots, Game.Map, _industryInstances, index); // Feature 015.
 
+        index = TerminalGeometry.Build(Construction.Terminals, Game.Map, _industryInstances, index);
         _industryCount = index;
         _industryStaticCount = index;
     }

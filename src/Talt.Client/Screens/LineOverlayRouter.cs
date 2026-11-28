@@ -151,6 +151,32 @@ internal sealed class LineOverlayRouter(ConstructionState state, StationRegistry
         return path.Count != 0;
     }
 
+    private Func<int, int, List<int>, bool>? _waterQuery;
+
+    internal bool FindTerminalLeg(int from, int to, bool air, List<int> path)
+    {
+        path.Clear();
+        if (!state.Terminals.TryGetStation(from, out var first) || !state.Terminals.TryGetStation(to, out var last))
+        {
+            return false;
+        }
+
+        var dock = Talt.Core.Intermodal.TerminalKind.Dock;
+        if (air && first.Kind != dock && last.Kind != dock)
+        {
+            path.Add(first.AccessTile);
+            path.Add(last.AccessTile);
+            return true;
+        }
+
+        if (!air && first.Kind == dock && last.Kind == dock)
+        {
+            _waterQuery ??= state.Terminals.Water.CreateRouteQuery();
+            return _waterQuery(first.AccessTile, last.AccessTile, path);
+        }
+        return false;
+    }
+
     private bool HasKind(int tile, StationPieceKind kind) =>
         stations.TryGetPieceAt(tile, out _, out var type, out _) && type != StationRegistry.WarehousePiece && stations.Rules.Pieces[type].Kind == kind;
 }

@@ -3,6 +3,174 @@
   // character maps to an sRGB colour through the icon's palette.
   "size": 16,
   "icons": {
+    "canal": {
+      "palette": {
+        "w": "#379BB6",
+        "h": "#A1D5DF",
+        "g": "#658752",
+        "p": "#EBD8A0",
+        "d": "#475563",
+        "r": "#F26E60"
+      },
+      "rows": [
+        "................",
+        "................",
+        "................",
+        ".gggggggggggggg.",
+        ".gggggggggggggg.",
+        ".wwwwwwwwwwwwww.",
+        ".whhhhwwwwwwwww.",
+        ".wwwwwwwwwwwwww.",
+        ".wwwwwwwwwwwwww.",
+        ".wwwwwwwwhhhhww.",
+        ".wwwwwwwwwwwwww.",
+        ".gggggggggggggg.",
+        ".gggggggggggggg.",
+        "................",
+        "................",
+        "................"
+      ]
+    },
+    "lock": {
+      "palette": {
+        "w": "#379BB6",
+        "h": "#A1D5DF",
+        "g": "#658752",
+        "p": "#EBD8A0",
+        "d": "#475563",
+        "r": "#F26E60"
+      },
+      "rows": [
+        "................",
+        "................",
+        "................",
+        ".ggppppgggggggg.",
+        ".ggppppgggddggg.",
+        ".wwwddwwwwddwww.",
+        ".whhddwwwwddwww.",
+        ".wwwddwwwwddwww.",
+        ".wwwddwwwwddwww.",
+        ".wwwddwwwhddhww.",
+        ".wwwddwwwwddwww.",
+        ".gggddgggppppgg.",
+        ".ggggggggppppgg.",
+        "................",
+        "................",
+        "................"
+      ]
+    },
+    "dock": {
+      "palette": {
+        "w": "#379BB6",
+        "h": "#A1D5DF",
+        "g": "#658752",
+        "p": "#EBD8A0",
+        "d": "#475563",
+        "r": "#F26E60"
+      },
+      "rows": [
+        "................",
+        "................",
+        "....dd..........",
+        ".gggddggggggggg.",
+        ".gggddgggpppggg.",
+        ".wwwddwwwpppwww.",
+        ".whhddwwwwwwwww.",
+        ".wwwddwwwwwwwww.",
+        ".wwwddwwwwwwwww.",
+        ".wwpppppppphhww.",
+        ".wwppppppppwwww.",
+        ".gggggggggggggg.",
+        ".gggggggggggggg.",
+        "................",
+        "................",
+        "................"
+      ]
+    },
+    "smallAirport": {
+      "palette": {
+        "w": "#379BB6",
+        "h": "#A1D5DF",
+        "g": "#658752",
+        "p": "#EBD8A0",
+        "d": "#475563",
+        "r": "#F26E60"
+      },
+      "rows": [
+        "................",
+        "................",
+        "..ggggdddggggg..",
+        "..ggggdpdggggg..",
+        "..ggggdddggggg..",
+        "..ggggdddggggg..",
+        "..ggggdpdggggg..",
+        "..ggggdddggggg..",
+        "..ggggdddggggg..",
+        "..ggggdpdggggg..",
+        "..ggggdddggggg..",
+        "..wwwgdddggggg..",
+        "..wwwgdpdggggg..",
+        "..wwwgdddggggg..",
+        "................",
+        "................"
+      ]
+    },
+    "largeAirport": {
+      "palette": {
+        "w": "#379BB6",
+        "h": "#A1D5DF",
+        "g": "#658752",
+        "p": "#EBD8A0",
+        "d": "#475563",
+        "r": "#F26E60"
+      },
+      "rows": [
+        "................",
+        "................",
+        "..gdddgggdddgg..",
+        "..gdpdgggdpdgg..",
+        "..gdddgggdddgg..",
+        "..gdddgggdddgg..",
+        "..gdpdgggdpdgg..",
+        "..gdddgggdddgg..",
+        "..gdddgggdddgg..",
+        "..gdpdgggdpdgg..",
+        "..gdddgggdddgg..",
+        "..wwwdgggdddgg..",
+        "..wwwdgggdpdgg..",
+        "..wwwdgggdddgg..",
+        "................",
+        "................"
+      ]
+    },
+    "removeTerminal": {
+      "palette": {
+        "w": "#379BB6",
+        "h": "#A1D5DF",
+        "g": "#658752",
+        "p": "#EBD8A0",
+        "d": "#475563",
+        "r": "#F26E60"
+      },
+      "rows": [
+        "................",
+        "................",
+        "................",
+        "...rr.......rr..",
+        "....rr.....rr...",
+        ".....rr...rr....",
+        "......rr.rr.....",
+        ".......rrr......",
+        ".wwwwwwrrrwwwww.",
+        ".wwwwwrrwrrwwww.",
+        ".wwwwrrwwwrrwww.",
+        ".wwwrrwwwwwrrww.",
+        "...rr.......rr..",
+        "................",
+        "................",
+        "................"
+      ]
+    },
     "pause": {
       "palette": { "#": "#F1F4F7", "+": "#A9B6C3" },
       "rows": [

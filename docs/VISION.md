@@ -136,6 +136,7 @@ The game is developed mostly through AI-assisted coding. To keep the project man
 | 2026-11-28 | The traffic heatmap colours road and rail segments by actual vehicle passages in the last complete calendar month. Each train counts once per traversal. Line routes follow traversable roads and railways between stops and indicate disconnected legs. | specs/017 clarifications |
 | 2026-11-28 | Company charts cover the latest 24 months including the current month and every game year. Income, expenses and deliveries are period totals. Company value is measured at period end, or to date for the open period. | specs/017 clarifications |
 | 2026-11-28 | Line load factor is occupied unit-distance divided by offered capacity-distance over the reporting period. A line has one target departure interval, enforced independently for road and rail at the first stop. | specs/017 clarifications |
+| 2026-11-28 | Version 2 launches bulk ships, passenger/mail ferries and aircraft. Players trace level canals and place one lock per elevation step. One ship crosses at a time in arrival order, with the lower ID first on a tie. Small airports have one short runway and one gate. Large airports have two independent long runways and four gates. Each runway alternates ready landings and departures in queue order. | specs/021 clarifications |
 
 ## Next steps
 

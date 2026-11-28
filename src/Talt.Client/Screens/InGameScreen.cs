@@ -18,7 +18,7 @@ namespace Talt.Client.Screens;
 /// The game: top bar (money, date, speed controls), toolbar, notifications, pause menu, map picking
 /// with hover and selection highlights, object information windows and camera control (US1, US2).
 /// </summary>
-internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi
+internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodalUi
 {
     private const float KeyboardPanSpeed = 1.2f;    // Fraction of the camera distance per second.
     private const float KeyboardRotateSpeed = 1.5f; // Radians per second.
@@ -70,6 +70,7 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi
     private bool _lineMode;
     private int _lineModeLine = -1;
     private int _lineModeVehicle = -1;
+    private int _lineModeIntermodalVehicle = -1;
 
     public InGameScreen(IScreenHost host, GameSession session, OrbitCamera camera, Func<Key, bool> isKeyDown)
     {
@@ -85,6 +86,7 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi
             Roads = session.Construction.Roads,
             Towns = session.Simulation.Towns,
             Stations = session.Simulation.Stations,
+            Session = session,
             Depots = session.Simulation.RoadVehicles?.Depots,
         };
         _catalogYear = session.Simulation.Date.Year;
@@ -290,6 +292,12 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi
             case "toolElectrify":
             case "toolSignal":
             case "toolRailStation":
+            case "toolCanal":
+            case "toolLock":
+            case "toolDock":
+            case "toolSmallAirport":
+            case "toolLargeAirport":
+            case "toolRemoveTerminal":
             case "toolRailDepot":
             case "toolRemoveRailDepot":
                 ToggleTool(actionId);
@@ -475,6 +483,12 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi
             return;
         }
 
+        if (pick.Kind == PickKind.IntermodalVehicle)
+        {
+            OpenIntermodalVehicle(pick.VehicleId);
+            return;
+        }
+
         if (pick.Kind == PickKind.Vehicle && _session.RoadVehicles is not null)
         {
             OpenVehicle(pick.VehicleId); // Feature 012: road vehicles have their own window.
@@ -506,7 +520,7 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi
             return;
         }
 
-        var window = ObjectInfoWindow.Create(pick, _session);
+        var window = ObjectInfoWindow.Create(pick, _session, this);
         var opened = _host.Ui.Windows.Open(window);
         if (opened == window)
         {
@@ -667,6 +681,19 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi
 
     private void FollowSelectedVehicle()
     {
+        if (_selected.Kind == PickKind.IntermodalVehicle)
+        {
+            foreach (var pose in _session.IntermodalPoses)
+            {
+                if (pose.Id == _selected.VehicleId)
+                {
+                    var (min, max) = IntermodalPickLayer.Bounds(_session, pose);
+                    _selected = _selected with { BoundsMin = min, BoundsMax = max };
+                    return;
+                }
+            }
+            _selected = PickResult.None;
+        }
         if (_selected.Kind != PickKind.Vehicle)
         {
             return;
@@ -904,11 +931,17 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi
             Padding = new Thickness(4),
         });
         var railTools = railToolbar.Add(new StackPanel(Orientation.Vertical) { Spacing = 4 });
+        var terminalTools = root.Add(new Panel
+        {
+            Style = PanelStyle.Panel, HorizontalAlignment = Alignment.Start, VerticalAlignment = Alignment.Start,
+            Width = theme.ToolbarWidth, Margin = new Thickness(30 + (4 * theme.ToolbarWidth), theme.TopBarHeight + 8, 0, 0),
+            Padding = new Thickness(4),
+        }).Add(new StackPanel(Orientation.Vertical) { Spacing = 4 });
         foreach (var tool in ConstructionTool.All)
         {
             var button = ToolButton(tool.Id, () => ToggleTool(tool.ActionId), $"tool.{tool.Id}.tooltip", tool.ActionId);
             button.IsSelected = () => _tools.Active == tool;
-            var column = tool.IsRail ? railTools : tool.IsStation || tool.IsDepot ? stationTools : tool.Shape == DragShape.Area || tool == ConstructionTool.Clear ? tools : roadTools;
+            var column = tool.IsTerminal ? terminalTools : tool.IsRail ? railTools : tool.IsStation || tool.IsDepot ? stationTools : tool.Shape == DragShape.Area || tool == ConstructionTool.Clear ? tools : roadTools;
             HudButtons.Add(column.Add(button));
         }
 
@@ -1270,6 +1303,21 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi
     }
 
     /// <summary>Opens (or focuses) a train's window (feature 015).</summary>
+    public void OpenIntermodalVehicle(int vehicleId)
+    {
+        if (_session.Simulation.Intermodal?.Find(vehicleId) is not null)
+        {
+            var window = _host.Ui.Windows.Open(TerminalWindows.Vehicle(this, vehicleId));
+            window.Closed += _ =>
+            {
+                if (_selected.Kind == PickKind.IntermodalVehicle && _selected.VehicleId == vehicleId)
+                {
+                    _selected = PickResult.None;
+                }
+            };
+        }
+    }
+
     public void OpenTrain(int trainId)
     {
         if (_session.Simulation.Trains is not null)
@@ -1311,6 +1359,15 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi
         if (_session.RoadVehicles is not null)
         {
             _host.Ui.Windows.Open(LineWindow.Create(this, lineId));
+        }
+    }
+
+    private void LocateIntermodal(int id)
+    {
+        if (_session.Simulation.Intermodal?.Find(id) is { } vehicle)
+        {
+            _camera.Target = new Vector3(vehicle.X / 65536f, vehicle.Altitude / 65536f, vehicle.Z / 65536f);
+            OpenIntermodalVehicle(id);
         }
     }
 
@@ -1365,7 +1422,7 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi
     {
         if (_session.RoadVehicles is not null)
         {
-            _host.Ui.Windows.Open(LinesWindow.Create(this, LocateFleetVehicle));
+            _host.Ui.Windows.Open(LinesWindow.Create(this, LocateFleetVehicle, LocateIntermodal));
         }
     }
 
@@ -1420,6 +1477,7 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi
         _lineMode = true;
         _lineModeLine = lineId;
         _lineModeVehicle = vehicleId;
+        _lineModeIntermodalVehicle = -1;
         _lineModeStations.Clear();
         var stations = _session.Simulation.Stations;
         var owned = false;
@@ -1432,6 +1490,12 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi
         {
             ShowMessage(TextRef.Of("lineMode.noStations")); // Found in the hand test: the hint alone did not say stops must exist.
         }
+    }
+
+    public void StartIntermodalLine(int vehicleId)
+    {
+        StartLineMode(-1, -1);
+        _lineModeIntermodalVehicle = vehicleId;
     }
 
     /// <summary>A click in line mode: a station of the company is appended (to the line at once, or to the new one).</summary>
@@ -1469,7 +1533,7 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi
         _lineMode = false;
         if (_lineModeLine < 0 && _lineModeStations.Count > 0)
         {
-            _session.Submit(new Talt.Core.Vehicles.CreateLineCommand(_session.Construction.Player.Id, [.. _lineModeStations], _lineModeVehicle));
+            _session.Submit(new Talt.Core.Vehicles.CreateLineCommand(_session.Construction.Player.Id, [.. _lineModeStations], _lineModeVehicle, _lineModeIntermodalVehicle));
         }
         else if (_lineModeLine < 0)
         {
@@ -1511,6 +1575,10 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi
                 var model = trains.Rules.Models[i];
                 Announce(model.FirstYear, model.NameKey);
             }
+        }
+        foreach (var model in _session.Construction.Terminals.Rules.Models)
+        {
+            Announce(model.Introduced, model.NameKey);
         }
         _catalogYear = year;
     }
