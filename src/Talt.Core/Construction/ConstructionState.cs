@@ -27,7 +27,7 @@ public sealed partial class ConstructionState : IStateHashable
     // Feature 015: track tiles owned by each company, by track type (derived from tiles, not hashed).
     private int[] _ownedRails = new int[8];
 
-    public ConstructionState(ConstructionRules rules, MapData map, RoadRules? roadRules = null)
+    public ConstructionState(ConstructionRules rules, MapData map, RoadRules? roadRules = null, Finance.DifficultySettings? difficulty = null)
     {
         Rules = rules ?? throw new ArgumentNullException(nameof(rules));
         Map = map ?? throw new ArgumentNullException(nameof(map));
@@ -43,13 +43,17 @@ public sealed partial class ConstructionState : IStateHashable
         }
 
         Network.SetTypeSpeeds(speeds);
-        Player = new Company(Company.PlayerId, rules.StartingBalance);
+        Difficulty = difficulty ?? Finance.DifficultySettings.Default;
+        Player = new Company(Company.PlayerId, Difficulty.StartingCapital(rules));
         _companies.Add(Player);
         _ownedRoads = new int[RoadRules.Types.Count];
         Plan.EnsureCapacity(Math.Min(rules.MaxTilesPerAction, 4096));
     }
 
     public ConstructionRules Rules { get; }
+
+    /// <summary>Difficulty used by construction and town growth, restored from the scenario settings.</summary>
+    public Finance.DifficultySettings Difficulty { get; }
 
     /// <summary>Road types, costs and limits (feature 007).</summary>
     public RoadRules RoadRules { get; }
@@ -100,7 +104,11 @@ public sealed partial class ConstructionState : IStateHashable
     public long CostLevel { get; internal set; } = Finance.PaymentCalculator.LevelOne;
 
     /// <summary>A planned cost at today's price level (rounded down).</summary>
-    public long Inflate(long cost) => CostLevel == Finance.PaymentCalculator.LevelOne ? cost : Finance.Money.MulDiv(cost, CostLevel, Finance.PaymentCalculator.LevelOne);
+    public long Inflate(long cost)
+    {
+        var scaled = Finance.DifficultySettings.Scale(cost, Difficulty.ConstructionCostsPercent);
+        return CostLevel == Finance.PaymentCalculator.LevelOne ? scaled : Finance.Money.MulDiv(scaled, CostLevel, Finance.PaymentCalculator.LevelOne);
+    }
 
     /// <summary>Road tiles owned by the company with this road type (incremental, research R5).</summary>
     public int OwnedRoadTiles(int companyId, int roadType)

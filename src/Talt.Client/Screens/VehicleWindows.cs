@@ -278,7 +278,7 @@ internal static class DepotWindow
                 ("price", ui.Money(session.Simulation.Finance?.Inflate(model.Price) ?? model.Price, s)),
                 ("capacity", model.Capacity.ToString(CultureInfo.InvariantCulture)),
                 ("speed", model.SpeedKmh.ToString(CultureInfo.InvariantCulture)),
-                ("running", ui.Money(session.Simulation.Finance?.Inflate(model.RunningCostPerYear) ?? model.RunningCostPerYear, s)),
+                ("running", ui.Money(session.Simulation.Finance?.QuoteRunningCost(model.RunningCostPerYear) ?? model.RunningCostPerYear, s)),
                 ("life", model.LifeYears.ToString(CultureInfo.InvariantCulture)),
                 ("reliability", (model.Reliability / 10).ToString(CultureInfo.InvariantCulture))))) { Wrap = true, Width = 360 });
             var cargos = new List<DropdownChoice>();

@@ -19,6 +19,7 @@ namespace Talt.Core.Scenarios;
 /// </param>
 /// <param name="Towns">Town options of a game with a map (feature 008); null means the defaults.</param>
 /// <param name="Stations">Station options of a game with a map (feature 010); null means the defaults.</param>
+/// <param name="ScenarioId">Stable authored scenario id, or null for a free game.</param>
 /// <param name="Finance">Finance options of a game with a map (feature 011); null means the defaults.</param>
 public sealed record ScenarioSettings(
     int Seed = 2026,
@@ -31,7 +32,8 @@ public sealed record ScenarioSettings(
     MapSettings? Map = null,
     Talt.Core.Towns.TownSettings? Towns = null,
     Talt.Core.Stations.StationSettings? Stations = null,
-    Talt.Core.Finance.FinanceSettings? Finance = null)
+    Talt.Core.Finance.FinanceSettings? Finance = null,
+    string? ScenarioId = null)
 {
     /// <summary>The finance options in effect (<see cref="Finance"/> or the defaults).</summary>
     public Talt.Core.Finance.FinanceSettings EffectiveFinance => Finance ?? Talt.Core.Finance.FinanceSettings.Default;
@@ -81,8 +83,14 @@ public sealed record ScenarioSettings(
             throw new ArgumentException($"Line count must be at least 1 when given (was {LineCount}).");
         }
 
+        if (ScenarioId is not null && (string.IsNullOrWhiteSpace(ScenarioId) || Map is null))
+        {
+            throw new ArgumentException("An authored scenario requires a stable id and a map.");
+        }
+
         Towns?.Validate();
         Stations?.Validate();
+        Finance?.Difficulty?.Validate();
         if (Map is not null)
         {
             Map.Validate();

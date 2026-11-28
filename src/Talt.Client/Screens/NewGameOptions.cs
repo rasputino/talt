@@ -1,4 +1,6 @@
+using Talt.Core.Finance;
 using Talt.Core.Maps;
+using Talt.Core.Scenarios;
 using Talt.Core.Towns;
 using Talt.Core.Voxels;
 
@@ -80,7 +82,29 @@ internal sealed class DefaultNewGameOptionsSource : INewGameOptionsSource
     public const string TownSize = "townSize";
     public const string Sandbox = "sandbox";
     public const string Inflation = "inflation";
-    public const string InfiniteMoney = "infiniteMoney";
+    public const string Scenario = "scenario";
+    private const string StartingMoney = "startingMoney";
+    private const string MaximumLoan = "maximumLoan";
+    private const string Interest = "interest";
+    private const string RunningCosts = "runningCosts";
+    private const string ConstructionCosts = "constructionCosts";
+    private const string Growth = "growth";
+    private const string Breakdowns = "breakdowns";
+    private const string IndustryChanges = "industryChanges";
+
+    private static NewGameOptionDescriptor Percent(string id) =>
+        new(id, "difficulty." + id, NewGameOptionKind.Choice,
+            DifficultySettings.PercentChoices.Select(v => new NewGameChoice(v, "difficulty.percent")).ToArray(), 100);
+
+    private static NewGameOptionDescriptor Toggle(string id) =>
+        new(id, "difficulty." + id, NewGameOptionKind.Choice, [new(0, "newGame.off"), new(1, "newGame.on")], 1);
+
+    internal static ScenarioDefinition? SelectedScenario(IReadOnlyDictionary<string, int> values)
+    {
+        var scenarios = ScenarioCatalog.Default.Scenarios;
+        return values.TryGetValue(Scenario, out var index) && index > 0 && index <= scenarios.Count
+            ? scenarios[index - 1] : null;
+    }
 
     private static readonly MapSettings Defaults = new(Width: 512, Depth: 512, Seed: 2026);
 
@@ -92,6 +116,10 @@ internal sealed class DefaultNewGameOptionsSource : INewGameOptionsSource
 
     public IReadOnlyList<NewGameOptionDescriptor> Options { get; } =
     [
+        new(Scenario, "newGame.scenario", NewGameOptionKind.Choice,
+            [new(0, "newGame.freeGame"), .. ScenarioCatalog.Default.Scenarios.Select((s, i) => new NewGameChoice(i + 1, s.NameKey))], 0),
+        new(Sandbox, "newGame.mode", NewGameOptionKind.Choice,
+            [new(0, "newGame.career"), new(1, "newGame.sandboxMode")], 0, "newGame.mode.tooltip"),
         new(Width, "newGame.width", NewGameOptionKind.Choice, Sizes, Defaults.Width, "newGame.mapSize.tooltip"),
         new(Depth, "newGame.depth", NewGameOptionKind.Choice, Sizes, Defaults.Depth, "newGame.mapSize.tooltip"),
         new(Roughness, "newGame.roughness", NewGameOptionKind.Slider, [], Defaults.Roughness, "newGame.roughness.tooltip", Minimum: 0, Maximum: 100, Step: 5),
@@ -117,10 +145,9 @@ internal sealed class DefaultNewGameOptionsSource : INewGameOptionsSource
             [new((int)Talt.Core.Towns.TownSize.Small, "newGame.townSize.small"), new((int)Talt.Core.Towns.TownSize.Normal, "newGame.townSize.normal"),
              new((int)Talt.Core.Towns.TownSize.Large, "newGame.townSize.large")],
             (int)Talt.Core.Towns.TownSize.Normal, "newGame.townSize.tooltip"),
-        // Feature 011: sandbox (no bankruptcy) and inflation, both off by default.
-        new(Sandbox, "newGame.sandbox", NewGameOptionKind.Choice, [new(0, "newGame.off"), new(1, "newGame.on")], 0, "newGame.sandbox.tooltip"),
         new(Inflation, "newGame.inflation", NewGameOptionKind.Choice, [new(0, "newGame.off"), new(1, "newGame.on")], 0, "newGame.inflation.tooltip"),
-        new(InfiniteMoney, "newGame.infiniteMoney", NewGameOptionKind.Choice, [new(0, "newGame.off"), new(1, "newGame.on")], 0, "newGame.infiniteMoney.tooltip"),
+        Percent(StartingMoney), Percent(MaximumLoan), Percent(Interest), Percent(RunningCosts),
+        Percent(ConstructionCosts), Percent(Growth), Toggle(Breakdowns), Toggle(IndustryChanges),
     ];
 
     /// <summary>The sea must stay at least 2 voxels below the highest terrain (<see cref="MapSettings.Validate"/>).</summary>
@@ -142,6 +169,20 @@ internal sealed class DefaultNewGameOptionsSource : INewGameOptionsSource
             return values.TryGetValue(id, out var v) && option.Accepts(v) ? v : option.Default;
         }
 
+        if (SelectedScenario(values) is { } scenario)
+        {
+            var fixedSettings = scenario.CreateSettings();
+            return new NewGameOptions(fixedSettings.MapSizeTiles / Chunk.Size, fixedSettings.VehicleCount,
+                fixedSettings.Seed, fixedSettings.StartYear, fixedSettings.Map, Towns: fixedSettings.Towns,
+                Stations: fixedSettings.Stations, Finance: fixedSettings.Finance, ScenarioId: scenario.Id);
+        }
+
+        var sandbox = Value(Sandbox) == 1;
+        var difficulty = new DifficultySettings(StartingMoneyPercent: Value(StartingMoney), MaximumLoanPercent: Value(MaximumLoan),
+            InterestPercent: Value(Interest), RunningCostsPercent: Value(RunningCosts), ConstructionCostsPercent: Value(ConstructionCosts),
+            TownGrowthPercent: Value(Growth), Breakdowns: Value(Breakdowns) == 1, IndustryChanges: Value(IndustryChanges) == 1);
+        var finance = new FinanceSettings(Sandbox: sandbox, InfiniteMoney: sandbox, Inflation: Value(Inflation) == 1,
+            Difficulty: difficulty == DifficultySettings.Default ? null : difficulty);
         var maxHeight = Value(MaxHeight);
         var map = new MapSettings(
             Width: Value(Width),
@@ -161,8 +202,6 @@ internal sealed class DefaultNewGameOptionsSource : INewGameOptionsSource
             StartYear: Value(StartYear),
             Map: map,
             Towns: new TownSettings((TownNameStyle)Value(TownNames), (Talt.Core.Towns.TownSize)Value(TownSize)),
-            Finance: Value(Sandbox) == 0 && Value(Inflation) == 0 && Value(InfiniteMoney) == 0
-                ? null
-                : new Talt.Core.Finance.FinanceSettings(Sandbox: Value(Sandbox) == 1, Inflation: Value(Inflation) == 1, InfiniteMoney: Value(InfiniteMoney) == 1));
+            Finance: finance == FinanceSettings.Default ? null : finance);
     }
 }

@@ -409,7 +409,7 @@ public sealed partial class TownRegistry : IStateHashable
         if (service > 0)
         {
             var actions = 1 + (int)((long)_buildingCount[town] * Rules.Growth.GrowthPerMilleOfBuildings / 1000);
-            _growthPoints[town] = (int)Math.Min(MaxActionsPerMonth * 1000L, _growthPoints[town] + ((long)actions * service));
+            _growthPoints[town] = (int)Math.Min(MaxActionsPerMonth * 1000L, _growthPoints[town] + ((long)actions * service * _state.Difficulty.TownGrowthPercent / 100));
         }
     }
 

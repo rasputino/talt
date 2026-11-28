@@ -88,6 +88,8 @@ internal static class SaveSystemSections
             s.Stations!.History.ReadState(r);
             s.Traffic!.ReadState(r);
         }),
+        new("NEWS", 1, s => s.News is not null, (s, w) => s.News!.WriteState(w), (s, r, _) => s.News!.ReadState(r)),
+        new("GOAL", 1, s => s.Goals is not null, (s, w) => s.Goals!.WriteState(w), (s, r, _) => s.Goals!.ReadState(r)),
         new("DMND", 1, s => s.Router is not null, (s, w) => s.Router!.WriteState(w), (s, r, _) => s.Router!.ReadState(r)),
     ];
 }

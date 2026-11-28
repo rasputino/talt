@@ -518,6 +518,8 @@ public sealed partial class TrainSystem
 
     // ----- Arrivals, loading and depots (research R11) -----
 
+    internal Action<int, int>? StationArrival { get; set; }
+
     private void Arrive(Train train)
     {
         if (train.TargetKind is RouteGoalKind.Depot or RouteGoalKind.AnyDepot)
@@ -534,6 +536,7 @@ public sealed partial class TrainSystem
         var pulled = (train.Flags & TrainBits.PullingForward) != 0;
         if (train.TargetKind == RouteGoalKind.Station && !pulled)
         {
+            StationArrival?.Invoke(train.Owner, train.TargetId);
             train.ServedMask = 0;
             train.Flags &= ~TrainBits.ShortNotified;
         }

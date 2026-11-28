@@ -119,14 +119,16 @@ public sealed partial class FinanceSystem : IStateHashable, IDeliveryListener, I
     }
 
     /// <summary>Largest loan at today's prices (a whole number of loan steps).</summary>
-    public long MaxLoan
-    {
-        get
-        {
-            var step = LoanStep;
-            return Inflate(Rules.MaxLoan) / step * step;
-        }
-    }
+    public long MaxLoan => Settings.EffectiveDifficulty.MaximumLoanAt(Rules, CostLevel, LoanStep);
+
+    /// <summary>Annual interest rate after the scenario's percentage adjustment.</summary>
+    public int InterestPerMille => Settings.EffectiveDifficulty.AnnualInterestPerMille(Rules);
+
+    /// <summary>Annual running cost at the game's difficulty, before inflation.</summary>
+    public long ScaleRunningCost(long yearly) => DifficultySettings.Scale(yearly, Settings.EffectiveDifficulty.RunningCostsPercent);
+
+    /// <summary>Annual operating cost shown to the player and charged through the company ledger.</summary>
+    public long QuoteRunningCost(long yearly) => Inflate(ScaleRunningCost(yearly));
 
     /// <summary>A cost at today's price level.</summary>
     public long Inflate(long cost) => CostLevel == PaymentCalculator.LevelOne ? cost : Money.MulDiv(cost, CostLevel, PaymentCalculator.LevelOne);
@@ -142,7 +144,7 @@ public sealed partial class FinanceSystem : IStateHashable, IDeliveryListener, I
         var company = _state.FindCompany(companyId);
         return company is null
             ? default
-            : new CompanyFinance(company.Balance, company.Loan, MaxLoan, LoanStep, Rules.InterestPerMille, company.Value,
+            : new CompanyFinance(company.Balance, company.Loan, MaxLoan, LoanStep, InterestPerMille, company.Value,
                 company.BankruptMonths, Rules.WarningMonths, Rules.GameOverMonths, company.IsGameOver);
     }
 
@@ -161,6 +163,10 @@ public sealed partial class FinanceSystem : IStateHashable, IDeliveryListener, I
     /// <summary>Feature 010's report of an accepted delivery: pays it.</summary>
     public void OnDelivered(in CargoDelivery delivery) => Pay(delivery);
 
+    internal delegate void DeliveryObserver(in CargoDelivery delivery);
+
+    internal DeliveryObserver? FinalDelivery { get; set; }
+
     /// <summary>Prices a delivery and books it as income of its cargo (FR-005 – FR-009); returns the money paid.</summary>
     public long Pay(in CargoDelivery delivery)
     {
@@ -173,6 +179,7 @@ public sealed partial class FinanceSystem : IStateHashable, IDeliveryListener, I
         if (delivery.ConsumerKind != DeliveryConsumer.DebugService)
         {
             company.Ledger!.AddDelivered(delivery.Cargo, delivery.Amount);
+            FinalDelivery?.Invoke(delivery);
             _active = true;
         }
 
@@ -225,7 +232,7 @@ public sealed partial class FinanceSystem : IStateHashable, IDeliveryListener, I
                 continue;
             }
 
-            var accrued = Money.Add(company.RunningCarry, Inflate(yearly));
+            var accrued = Money.Add(company.RunningCarry, QuoteRunningCost(yearly));
             company.RunningCarry = accrued % days;
             var charge = accrued / days;
             if (charge != 0)
@@ -285,6 +292,11 @@ public sealed partial class FinanceSystem : IStateHashable, IDeliveryListener, I
 
         hasher.Append(Rules.Fingerprint);
         hasher.Append((Settings.Sandbox ? 1 : 0) | (Settings.Inflation ? 2 : 0) | (Settings.DebugServicePays ? 4 : 0) | (Settings.InfiniteMoney ? 8 : 0));
+        if (Settings.Difficulty is { } difficulty && difficulty != DifficultySettings.Default)
+        {
+            difficulty.AppendTo(hasher);
+        }
+
         hasher.Append(CostLevel);
         hasher.Append(PaymentLevel);
         hasher.Append(InflationMonths);
@@ -374,7 +386,7 @@ public sealed partial class FinanceSystem : IStateHashable, IDeliveryListener, I
             }
         }
 
-        var property = Inflate(Money.MulDiv(cost, Rules.PropertyValuePercent, 100));
+        var property = _state.Inflate(Money.MulDiv(cost, Rules.PropertyValuePercent, 100));
         return Money.Add(property, RunningCosts.ValueTotal(companyId));
     }
 
@@ -409,7 +421,7 @@ public sealed partial class FinanceSystem : IStateHashable, IDeliveryListener, I
             return;
         }
 
-        var accrued = Money.Add(company.InterestCarry, Money.MulDiv(company.Loan, Rules.InterestPerMille, 1));
+        var accrued = Money.Add(company.InterestCarry, Money.MulDiv(company.Loan, InterestPerMille, 1));
         company.InterestCarry = accrued % 12_000;
         var charge = accrued / 12_000;
         if (charge != 0)

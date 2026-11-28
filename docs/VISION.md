@@ -153,3 +153,9 @@ The game is developed mostly through AI-assisted coding. To keep the project man
 - Multiplayer: in scope or not?
 - Modding support.
 - Final game UI technology.
+
+## Game modes and goals (020)
+
+Free games offer Career and Sandbox with customizable difficulty. Sandbox begins with infinite money. Activating infinite money in Career keeps all existing results valid. Subsequent objectives and annual assessments are marked as practice, permanently.
+
+Each scenario fixes its difficulty, map generator parameters and seed. Monthly town objectives count actual final passenger arrivals from a different qualifying town in the same month. Cargo goals count final deliveries. Annual company ratings show separate contributions from operating profit and delivered volume.

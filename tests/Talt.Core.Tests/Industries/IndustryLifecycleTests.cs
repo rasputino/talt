@@ -2,6 +2,7 @@ using Talt.Core.Content;
 using Talt.Core.Determinism;
 using Talt.Core.Industries;
 using Talt.Core.Maps;
+using Talt.Core.Simulation;
 
 namespace Talt.Core.Tests.Industries;
 
@@ -25,8 +26,16 @@ public class IndustryLifecycleTests
             """;
         var (_, fleet) = OneIndustry(economy, siteCount: 1);
         Assert.Equal(1, fleet.Count);
+        var day = IndustryTestData.FirstDay(1950, 2);
+        var news = new NewsHistory();
+        var closedId = fleet.IdAt(0);
+        var nameKey = fleet.Content.IndustryKind(fleet.KindIndexAt(0)).NameKey;
+        fleet.LifecycleNews = (id, key, opened) => news.IndustryChanged(day.DayNumber, id, key, opened);
 
-        fleet.AdvanceMonth(IndustryTestData.FirstDay(1950, 2));
+        fleet.AdvanceMonth(day);
+
+        Assert.Equal(1, news.Count);
+        Assert.Equal(new NewsEntry(NewsKind.IndustryClosed, day.DayNumber, closedId, nameKey), news.At(0));
 
         Assert.Equal(0, fleet.Count);
         Assert.Equal(1, fleet.FreeSiteCount);
@@ -98,8 +107,18 @@ public class IndustryLifecycleTests
             """;
         var (_, fleet) = OneIndustry(economy, siteCount: 3, occupancyPerMille: 0);
         Assert.Equal(0, fleet.Count);
+        var day = IndustryTestData.FirstDay(1950, 2);
+        var news = new NewsHistory();
+        fleet.LifecycleNews = (id, key, opened) => news.IndustryChanged(day.DayNumber, id, key, opened);
 
-        fleet.AdvanceMonth(IndustryTestData.FirstDay(1950, 2));
+        fleet.AdvanceMonth(day);
+
+        Assert.Equal(2, news.Count);
+        for (var i = 0; i < news.Count; i++)
+        {
+            Assert.Equal(new NewsEntry(NewsKind.IndustryOpened, day.DayNumber, fleet.IdAt(i),
+                fleet.Content.IndustryKind(fleet.KindIndexAt(i)).NameKey), news.At(i));
+        }
 
         Assert.Equal(2, fleet.Count);
         Assert.Equal(1, fleet.FreeSiteCount);

@@ -9,9 +9,9 @@ namespace Talt.Core.Tests.Rails;
 public sealed class TrainMovementTests
 {
     /// <summary>Track x 5–50 on z 20, stations at x 10–14 and 40–44, a depot at x 4 facing east.</summary>
-    internal static (RailKit Kit, int A, int B, int Depot) Corridor()
+    internal static (RailKit Kit, int A, int B, int Depot) Corridor(Talt.Core.Finance.FinanceSettings? finance = null)
     {
-        var kit = new RailKit();
+        var kit = new RailKit(finance: finance);
         Assert.True(kit.Track(5, 20, 50, 20).Succeeded, kit.Last.ReasonCode);
         var a = kit.Station(10, 20, 0, 1, 5);
         var b = kit.Station(40, 20, 0, 1, 5);

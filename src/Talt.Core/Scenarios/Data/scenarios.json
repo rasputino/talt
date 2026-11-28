@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "rating": {
+    "profitTarget": 500000, "profitPoints": 500,
+    "serviceTarget": 10000, "servicePoints": 500
+  },
+  "scenarios": [
+    {
+      "id": "coal-corridor", "nameKey": "scenario.coalCorridor.name", "goalKey": "scenario.coalCorridor.goal",
+      "kind": "cargo", "cargoId": "coal", "target": 10000,
+      "startYear": 1950, "deadlineYear": 1970,
+      "map": { "width": 512, "depth": 512, "seed": 2026, "roughness": 20, "maxHeight": 24, "waterAmount": 10, "seaLevel": 4 },
+      "townSize": "normal", "inflation": false,
+      "difficulty": {
+        "startingMoneyPercent": 100, "maximumLoanPercent": 100, "interestPercent": 100,
+        "runningCostsPercent": 100, "constructionCostsPercent": 100, "townGrowthPercent": 100,
+        "breakdowns": true, "industryChanges": true
+      }
+    },
+    {
+      "id": "town-exchange", "nameKey": "scenario.townExchange.name", "goalKey": "scenario.townExchange.goal",
+      "kind": "townArrivals", "cargoId": "passengers", "target": 2000,
+      "startYear": 1950, "deadlineYear": 1970,
+      "map": { "width": 512, "depth": 512, "seed": 7, "roughness": 20, "maxHeight": 24, "waterAmount": 10, "seaLevel": 4 },
+      "townSize": "large", "inflation": false,
+      "difficulty": {
+        "startingMoneyPercent": 100, "maximumLoanPercent": 100, "interestPercent": 100,
+        "runningCostsPercent": 100, "constructionCostsPercent": 100, "townGrowthPercent": 100,
+        "breakdowns": true, "industryChanges": true
+      }
+    }
+  ]
+}

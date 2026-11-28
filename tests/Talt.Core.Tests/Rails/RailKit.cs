@@ -10,12 +10,12 @@ namespace Talt.Core.Tests.Rails;
 /// <summary>Rail test helpers: a game on a hand-made map, commands applied at once, ticks with the safety invariant.</summary>
 internal sealed class RailKit
 {
-    public RailKit(TestMap? map = null, int startYear = 1950, long balance = 1_000_000_000)
+    public RailKit(TestMap? map = null, int startYear = 1950, long balance = 1_000_000_000, Talt.Core.Finance.FinanceSettings? finance = null)
     {
         map ??= new TestMap();
         var data = map.Build();
         var settings = new ScenarioSettings(Seed: 3, StartYear: startYear, MapSizeTiles: 64, RoadSpacing: 16,
-            RoadRemovalChancePerMille: 0, VehicleCount: 0, LineCount: 1, Map: data.Settings);
+            RoadRemovalChancePerMille: 0, VehicleCount: 0, LineCount: 1, Map: data.Settings, Finance: finance);
         Simulation = GameSimulation.Create(settings, data, rules: TestMap.Rules with { StartingBalance = balance });
         Simulation.CommandProcessed += processed => Last = processed.Result;
     }

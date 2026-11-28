@@ -47,14 +47,27 @@ public class CompatibilityTests
             result.Simulation.Tick();
         }
 
-        Assert.Equal(0x9A9C94B230A2DFACUL, result.Simulation.ComputeFingerprint());
+        Assert.Equal(0x44AFD9B5F9C91C3AUL, result.Simulation.ComputeFingerprint());
+    }
+
+    [Fact]
+    public void Statistics_fixture_loads_with_empty_news_and_no_invented_ratings()
+    {
+        var result = SaveGame.Load(Fixture("rich-statistics.talt"));
+        Assert.True(result.Succeeded, result.Problem);
+        var simulation = result.Simulation!;
+        Assert.Equal(0, simulation.News!.Count);
+        Assert.Equal(0, simulation.Goals!.RatingCount);
+        Assert.Null(simulation.Goals.Scenario);
+        Assert.True(simulation.Construction!.Player.HasInfiniteMoney);
+        RoundTrip.AssertContinuesIdentically(simulation, RoundTrip.SaveAndLoad(simulation), 1000);
     }
 
     [Fact]
     public void Current_fixture_matches_its_original_and_continues()
     {
         var original = SaveTestGames.Rich();
-        var path = Fixture("rich-statistics.talt");
+        var path = Fixture("rich-modes.talt");
         if (Environment.GetEnvironmentVariable("TALT_GENERATE_SAVE_FIXTURE") is { Length: > 0 } destination)
         {
             Assert.True(SaveGame.Save(original, destination, RoundTrip.Details with { IncludeFingerprint = true }).Succeeded);

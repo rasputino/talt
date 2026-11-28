@@ -21,8 +21,10 @@ public class NoFloatingPointStateTests
 {
     private static readonly Type[] SimulationStateTypes =
     [
-        typeof(GameSimulation),
+        typeof(NewsHistory), typeof(NewsEntry), typeof(GameSimulation),
         typeof(GameClock),
+        typeof(CompanyGoals),
+        typeof(AnnualRating),
         typeof(MonthlyHistory<Talt.Core.Towns.TownMonth>),
         typeof(Talt.Core.Stations.StationHistory),
         typeof(Talt.Core.Stations.StationHistory.Snapshot),
@@ -150,6 +152,7 @@ public class NoFloatingPointStateTests
         typeof(Talt.Core.Finance.FinanceSystem),
         typeof(Talt.Core.Finance.FinanceRules),
         typeof(Talt.Core.Finance.FinanceSettings),
+        typeof(Talt.Core.Finance.DifficultySettings),
         typeof(Talt.Core.Finance.CargoPayment),
         typeof(Talt.Core.Finance.Ledger),
         typeof(Talt.Core.Finance.RunningCosts),

@@ -51,6 +51,11 @@ public sealed class RecordedSession
             writer.WriteString("gameVersion", GameVersion);
 
             writer.WriteStartObject("settings");
+            if (Settings.ScenarioId is { } scenarioId)
+            {
+                writer.WriteString("scenario", scenarioId);
+            }
+
             writer.WriteNumber("seed", Settings.Seed);
             writer.WriteNumber("startYear", Settings.StartYear);
             writer.WriteNumber("mapSizeTiles", Settings.MapSizeTiles);
@@ -83,6 +88,11 @@ public sealed class RecordedSession
                     writer.WriteBoolean("inflation", finance.Inflation);
                     writer.WriteBoolean("servicePays", finance.DebugServicePays);
                     writer.WriteBoolean("infiniteMoney", finance.InfiniteMoney);
+                    if (finance.Difficulty is { } difficulty)
+                    {
+                        writer.WritePropertyName("difficulty");
+                        JsonSerializer.Serialize(writer, difficulty);
+                    }
                     writer.WriteEndObject();
                 }
             }
@@ -179,7 +189,10 @@ public sealed class RecordedSession
                 financeElement.GetProperty("sandbox").GetBoolean(),
                 financeElement.GetProperty("inflation").GetBoolean(),
                 financeElement.GetProperty("servicePays").GetBoolean(),
-                financeElement.TryGetProperty("infiniteMoney", out var infinite) && infinite.GetBoolean());
+                financeElement.TryGetProperty("infiniteMoney", out var infinite) && infinite.GetBoolean(),
+                financeElement.TryGetProperty("difficulty", out var difficulty)
+                    ? difficulty.Deserialize<Finance.DifficultySettings>() ?? throw new JsonException("Missing difficulty settings.")
+                    : null);
             if (financeSettings == Finance.FinanceSettings.Default)
             {
                 financeSettings = null;
@@ -194,6 +207,7 @@ public sealed class RecordedSession
             RoadRemovalChancePerMille: s.GetProperty("roadRemovalChancePerMille").GetInt32(),
             VehicleCount: s.GetProperty("vehicleCount").GetInt32(),
             LineCount: s.GetProperty("lineCount").GetInt32(),
+            ScenarioId: s.TryGetProperty("scenario", out var scenarioElement) ? scenarioElement.GetString() : null,
             Map: map,
             Towns: townSettings,
             Stations: stationSettings,

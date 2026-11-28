@@ -23,6 +23,7 @@ public class PlayerSettingsTests
                 EffectsVolume = 0.9f,
                 AmbientVolume = 0.3f,
                 Muted = true,
+                NewsCategories = 5,
             };
             settings.KeyBindings["pause"] = ["P", ""];
             settings.Save(path);
@@ -41,6 +42,7 @@ public class PlayerSettingsTests
             Assert.Equal(0.9f, loaded.EffectsVolume);
             Assert.Equal(0.3f, loaded.AmbientVolume);
             Assert.True(loaded.Muted);
+            Assert.Equal(5, loaded.NewsCategories);
             Assert.Equal(["P", ""], loaded.KeyBindings["pause"]);
             Assert.False(File.Exists(path + ".tmp"));
         }
