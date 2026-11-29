@@ -10,5 +10,6 @@
 - [X] T008 Integrate tick, replay codec, 014 save sections and manifest under src/Talt.Core and tests/Talt.Core.Tests/Saves. Verify continuation, fingerprints and allocation.
 - [X] T009 Measure distinct/cached water routes and saturated airports under benchmarks/Talt.Benchmarks, verify budgets and document findings in docs/ARCHITECTURE.md.
 - [X] T010 Run build, full tests, fingerprint gate and playable client demonstration. Record shared data changes for 020 in contracts/integration.md.
+- [X] T011 Review follow-up: lock drags in either direction with a one-level reason, protect dock access waterways, refuse line stops the fleet cannot use, harden TERM/IMFL loading, add ship lock allocation checks, IntermodalMotion layout check and the rich-intermodal save fixture with its CI continuation.
 
 Performance acceptance remains open for the reference tick and full-client frame budgets. See the measurements in docs/ARCHITECTURE.md.

@@ -1072,5 +1072,8 @@
   "intermodal.traffic": "Pistas en uso {busy}/{total} · En espera de aterrizaje {arrivals} · En espera de despegue {departures}",
   "intermodal.noCargo": "Este modelo carece de carga compatible en esta partida.",
   "construction.reason.intermodal-needs-stops": "Elige al menos dos terminales compatibles diferentes para esta línea.",
-  "construction.reason.runway-too-short": "Este avión necesita una pista larga en todos los aeropuertos de su línea."
+  "construction.reason.runway-too-short": "Este avión necesita una pista larga en todos los aeropuertos de su línea.",
+  "construction.reason.lock-one-level": "Una esclusa une dos casillas contiguas con exactamente un nivel de diferencia.",
+  "construction.reason.dock-access": "Un muelle usa esta vía navegable como acceso.",
+  "construction.reason.stop-incompatible": "Los barcos o aviones de esta línea no pueden usar esta parada."
 }

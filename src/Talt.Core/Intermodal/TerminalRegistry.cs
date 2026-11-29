@@ -56,7 +56,8 @@ public sealed class TerminalRegistry : IStateHashable
             var station = -1;
             if (kind == TerminalKind.Lock)
             {
-                access = _map.Index(command.EndX, command.EndZ);
+                // The planner accepted the drag in either direction; store the low end as the facility tile.
+                TerminalPlanner.TryLockEnds(state, command.X, command.Z, command.EndX, command.EndZ, out tile, out access);
                 Water.SetLock(tile, access, true);
             }
             else
@@ -170,6 +171,15 @@ public sealed class TerminalRegistry : IStateHashable
             }
             else if (f.Width != type.Width || f.Depth != type.Depth)
                 throw reader.Fail("invalid facility dimensions");
+            for (var dz = 0; dz < f.Depth; dz++)
+            {
+                for (var dx = 0; dx < f.Width; dx++)
+                {
+                    if (_byTile.ContainsKey(start + dz * _map.Width + dx))
+                        throw reader.Fail("overlapping terminal footprints");
+                }
+            }
+
             Register(f);
         }
 

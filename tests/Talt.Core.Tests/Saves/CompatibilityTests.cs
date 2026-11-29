@@ -64,10 +64,23 @@ public class CompatibilityTests
     }
 
     [Fact]
+    public void Modes_fixture_loads_without_water_or_air_and_continues()
+    {
+        var result = SaveGame.Load(Fixture("rich-modes.talt"));
+        // The 020 fixture predates the intermodal model and terminal tables.
+        Assert.True(result.Status == SaveLoadStatus.LoadedWithChangedData, result.Problem);
+        var simulation = result.Simulation!;
+        Assert.Equal(result.Details!.Fingerprint, simulation.ComputeFingerprint());
+        Assert.Empty(simulation.Construction!.Terminals.Facilities);
+        Assert.Equal(0, simulation.Intermodal!.Count);
+        RoundTrip.AssertContinuesIdentically(simulation, RoundTrip.SaveAndLoad(simulation), 1000);
+    }
+
+    [Fact]
     public void Current_fixture_matches_its_original_and_continues()
     {
         var original = SaveTestGames.Rich();
-        var path = Fixture("rich-modes.talt");
+        var path = Fixture("rich-intermodal.talt");
         if (Environment.GetEnvironmentVariable("TALT_GENERATE_SAVE_FIXTURE") is { Length: > 0 } destination)
         {
             Assert.True(SaveGame.Save(original, destination, RoundTrip.Details with { IncludeFingerprint = true }).Succeeded);
@@ -75,11 +88,14 @@ public class CompatibilityTests
         }
 
         var result = SaveGame.Load(path);
-        // The original 020 fixture predates the intermodal model and terminal tables.
-        var expectedStatus = path == Fixture("rich-modes.talt") ? SaveLoadStatus.LoadedWithChangedData : SaveLoadStatus.Loaded;
-        Assert.True(result.Status == expectedStatus, result.Problem);
+        Assert.True(result.Status == SaveLoadStatus.Loaded, result.Problem);
         Assert.Equal(result.Details!.Fingerprint, result.Simulation!.ComputeFingerprint());
         Assert.NotEmpty(result.Simulation.Construction!.Player.RoadReplacements.Rules);
+        Assert.Equal(4, result.Simulation.Intermodal!.Count);
+        var phases = Enumerable.Range(0, 4).Select(i => result.Simulation.Intermodal.At(i).Phase).ToArray();
+        Assert.Contains(phases, p => p is Talt.Core.Intermodal.IntermodalPhase.Sailing);
+        Assert.Contains(phases, p => p is not (Talt.Core.Intermodal.IntermodalPhase.Parked or Talt.Core.Intermodal.IntermodalPhase.Sailing));
+        Assert.Equal(6, result.Simulation.Construction.Terminals.Facilities.Count);
         RoundTrip.AssertContinuesIdentically(original, result.Simulation, 1000);
     }
 

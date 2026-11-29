@@ -175,6 +175,21 @@ public sealed partial class IntermodalSystem : IStateHashable, ILinkSource
         return hasDifferentStations ? null : ConstructionReasons.IntermodalNeedsStops;
     }
 
+    /// <summary>Why <paramref name="station"/> cannot be added to a line that ships or aircraft serve, or null.</summary>
+    internal string? CheckAddedStop(int line, int station)
+    {
+        foreach (var v in _vehicles)
+        {
+            if (v.LineId != line) continue;
+            if (!Terminals.TryGetStation(station, out var facility) || facility.Owner != v.Owner)
+                return ConstructionReasons.StopIncompatible;
+            if (Incompatibility(Rules.Models[v.Model], facility) is { } problem)
+                return problem == ConstructionReasons.WrongKind ? ConstructionReasons.StopIncompatible : problem;
+        }
+
+        return null;
+    }
+
     private bool ValidStops(IntermodalVehicle v, int line) => StopProblem(v, line) is null;
 
     private string? StopProblem(IntermodalVehicle v, int line)

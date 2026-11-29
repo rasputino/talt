@@ -280,6 +280,54 @@ public sealed class IntermodalServiceTests
         AllocationAssert.NoSteadyStateAllocations(() => kit.Simulation.Intermodal!.Tick(++tick), 2000, "air service ticks");
     }
 
+    [Fact]
+    public void ShipTicksThroughALockAllocateNothingAfterWarmup()
+    {
+        var map = new TestMap();
+        for (var x = 5; x <= 24; x++) map.Water(x, 6, 9, x <= 14 ? 10 : 11);
+        var kit = StationKit.Flat(map);
+        Apply(kit, new BuildTerminalCommand(Company.PlayerId, TerminalKind.Lock, 14, 6, 15, 6));
+        Apply(kit, new BuildTerminalCommand(Company.PlayerId, TerminalKind.Dock, 5, 5, 5, 5));
+        Apply(kit, new BuildTerminalCommand(Company.PlayerId, TerminalKind.Dock, 24, 5, 24, 5));
+        var a = kit.StationAt(5, 5);
+        var b = kit.StationAt(24, 5);
+        var line = Start(kit, a, b, "estuary-ferry", "passengers");
+        Apply(kit, new BuyIntermodalVehicleCommand(Company.PlayerId, b, "estuary-ferry"));
+        var fleet = kit.Simulation.Intermodal!;
+        Apply(kit, new AssignIntermodalLineCommand(Company.PlayerId, fleet.At(1).Id, line));
+        var tick = kit.Simulation.CurrentTick;
+        var locked = 0;
+        AllocationAssert.NoSteadyStateAllocations(() =>
+        {
+            fleet.Tick(++tick);
+            if (fleet.At(0).Phase == IntermodalPhase.WaitingForLock) locked++;
+        }, 3000, "ship service ticks through a lock");
+        Assert.True(locked > 0, "the measured ticks include lock maneuvers");
+    }
+
+    [Fact]
+    public void AddingAStopTheFleetCannotUseIsRejected()
+    {
+        var (kit, a, _) = Terminals(air: false);
+        var line = Start(kit, a, kit.StationAt(25, 5), "estuary-ferry", "passengers");
+        Assert.True(kit.Road(10, 20, 30, 20).Succeeded);
+        Assert.True(kit.Build("bus-bay", 15, 21).Succeeded);
+        Apply(kit, new BuildTerminalCommand(Company.PlayerId, TerminalKind.SmallAirport, 40, 30, 40, 30));
+        var lines = kit.Simulation.RoadVehicles!.Lines;
+        var version = lines.Version;
+        foreach (var station in new[] { kit.StationAt(15, 21), kit.StationAt(40, 30) })
+        {
+            var result = kit.Run(new EditLineStopsCommand(Company.PlayerId, line, LineStopEdit.Add, 2, station));
+            Assert.Equal(ConstructionReasons.StopIncompatible, result.ReasonCode);
+        }
+
+        Assert.Equal(version, lines.Version);
+        Assert.Equal(2, lines.StopCount(line));
+        Apply(kit, new BuildTerminalCommand(Company.PlayerId, TerminalKind.Dock, 15, 5, 15, 5));
+        Apply(kit, new EditLineStopsCommand(Company.PlayerId, line, LineStopEdit.Add, 2, kit.StationAt(15, 5)));
+        Assert.Equal(3, lines.StopCount(line));
+    }
+
     private static int Start(StationKit kit, int a, int b, string model, string cargo)
     {
         var lines = kit.Simulation.RoadVehicles!.Lines;

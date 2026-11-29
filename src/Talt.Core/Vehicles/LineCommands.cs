@@ -233,7 +233,8 @@ public sealed record EditLineStopsCommand(int CompanyId, int LineId, LineStopEdi
             {
                 LineStopEdit.Add => Index < 0 || Index > count ? ConstructionReasons.InvalidIndex
                     : count >= LineRegistry.MaxStops ? ConstructionReasons.TooManyStops
-                    : LineCommand.OwnStation(simulation, CompanyId, StationId),
+                    : LineCommand.OwnStation(simulation, CompanyId, StationId)
+                        ?? simulation.Intermodal?.CheckAddedStop(LineId, StationId), // Feature 021: keep ship and air lines usable.
                 LineStopEdit.Remove => Index < 0 || Index >= count ? ConstructionReasons.InvalidIndex
                     : count == 1 ? ConstructionReasons.LastStop : null,
                 LineStopEdit.Move => Index < 0 || Index >= count || To < 0 || To >= count ? ConstructionReasons.InvalidIndex : null,

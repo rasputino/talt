@@ -34,9 +34,8 @@ public static class TerminalPlanner
         var origin = map.Index(x, z);
         if (waterway && area.Width > 1 && area.Depth > 1)
             plan.Reason = ConstructionReasons.NotStraight;
-        else if (kind == TerminalKind.Lock && (area.TileCount != 2 ||
-            state.Terminals.Water.SurfaceLevel(map.Index(endX, endZ)) != state.Terminals.Water.SurfaceLevel(origin) + 1))
-            plan.Reason = ConstructionReasons.TooSteep;
+        else if (kind == TerminalKind.Lock && !TryLockEnds(state, x, z, endX, endZ, out _, out _))
+            plan.Reason = ConstructionReasons.LockOneLevel;
         else if (kind == TerminalKind.Dock && DockAccess(state, origin) < 0)
             plan.Reason = ConstructionReasons.NoPath;
         if (plan.Reason is not null)
@@ -78,6 +77,41 @@ public static class TerminalPlanner
 
         if (plan.Cost > state.Rules.MaxActionCost)
             plan.Reason = ConstructionReasons.TooLarge;
+    }
+
+    /// <summary>
+    /// Orders the two tiles of a lock drag as low and high end, in whichever direction the player dragged.
+    /// False unless the tiles are adjacent and their water surfaces are exactly one level apart.
+    /// </summary>
+    internal static bool TryLockEnds(ConstructionState state, int x, int z, int endX, int endZ, out int low, out int high)
+    {
+        var map = state.Map;
+        low = map.Index(x, z);
+        high = map.Index(endX, endZ);
+        if (Math.Abs(endX - x) + Math.Abs(endZ - z) != 1)
+            return false;
+        var water = state.Terminals.Water;
+        var fromLevel = water.SurfaceLevel(low);
+        var toLevel = water.SurfaceLevel(high);
+        if (toLevel == fromLevel + 1)
+            return true;
+        if (fromLevel != toLevel + 1)
+            return false;
+        (low, high) = (high, low);
+        return true;
+    }
+
+    /// <summary>True when a dock reaches the water through <paramref name="tile"/>, so the waterway there must stay.</summary>
+    internal static bool IsDockAccess(ConstructionState state, int tile)
+    {
+        var facilities = state.Terminals.Facilities;
+        for (var i = 0; i < facilities.Count; i++)
+        {
+            if (facilities[i].Kind == TerminalKind.Dock && facilities[i].AccessTile == tile)
+                return true;
+        }
+
+        return false;
     }
 
     internal static int DockAccess(ConstructionState state, int tile)
@@ -125,6 +159,13 @@ public static class TerminalPlanner
                 if (facility.StationId < 0 && state.Terminals.Fleet?.BlocksWaterTile(tile) == true)
                 {
                     plan.AddProblem(tile, ConstructionReasons.VehicleInTheWay);
+                    continue;
+                }
+
+                // Natural water stays navigable after a lock is removed; a built waterway does not.
+                if (facility.StationId < 0 && !map.IsWater(tile) && IsDockAccess(state, tile))
+                {
+                    plan.AddProblem(tile, ConstructionReasons.DockAccess);
                     continue;
                 }
 
