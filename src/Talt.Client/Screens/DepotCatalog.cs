@@ -7,13 +7,13 @@ namespace Talt.Client.Screens;
 /// <summary>A compact selector for purchasing current models and maintaining rules for retired ones.</summary>
 internal static class DepotCatalog
 {
-    private sealed record Entry(string Id, string NameKey, int First, int Last, int Kind, ulong Cargo, int Color);
+    private sealed record Entry(string Id, string NameKey, int First, int Last, int Color);
 
     public static void Add(StackPanel parent, GameSession session, bool rail, Action<StackPanel, int> purchase)
     {
         var models = rail
-            ? session.Simulation.Trains!.Rules.Models.Select(m => new Entry(m.Id, m.NameKey, m.FirstYear, m.LastYear, (int)m.Kind, m.CargoMask, m.Color)).ToArray()
-            : session.RoadVehicles!.Rules.Models.Select(m => new Entry(m.Id, m.NameKey, m.FirstYear, m.LastYear, (int)m.Kind, m.CargoMask, m.Color)).ToArray();
+            ? session.Simulation.Trains!.Rules.Models.Select(m => new Entry(m.Id, m.NameKey, m.FirstYear, m.LastYear, m.Color)).ToArray()
+            : session.RoadVehicles!.Rules.Models.Select(m => new Entry(m.Id, m.NameKey, m.FirstYear, m.LastYear, m.Color)).ToArray();
         var company = session.Construction.Player;
         var policy = rail ? company.RailReplacements : company.RoadReplacements;
         parent.Add(new RebuildingPanel(() => session.Simulation.Date.Year, panel =>
@@ -32,23 +32,23 @@ internal static class DepotCatalog
             panel.Add(new RebuildingPanel(() => selected, detail =>
             {
                 var model = (Entry)choices[selected].Value;
+                var index = Array.IndexOf(models, model);
                 if (session.CatalogModels is { } library && library.TryGet((rail ? "train:" : "vehicle:") + model.Id, out var entry) && entry.Preview is { } preview)
                 {
                     detail.Add(new CatalogPreview(preview, model.Color));
                 }
                 if (model.Last >= year)
                 {
-                    purchase(detail, Array.IndexOf(models, model));
+                    purchase(detail, index);
                 }
 
                 var targets = new List<DropdownChoice> { new(TextRef.Of("catalog.noReplacement"), "") };
-                foreach (var target in models)
+                var targetModels = rail
+                    ? ReplacementCompatibility.Targets(session.Simulation.Trains!.Rules, session.Simulation.Trains.Rules.Models[index], year).Select(m => (m.Id, m.NameKey))
+                    : ReplacementCompatibility.Targets(session.RoadVehicles!.Rules, session.RoadVehicles.Rules.Models[index], year).Select(m => (m.Id, m.NameKey));
+                foreach (var (id, nameKey) in targetModels)
                 {
-                    if (target.First > model.First && target.First <= year && target.Last >= year && target.Kind == model.Kind &&
-                        (target.Cargo == model.Cargo || (target.Cargo & model.Cargo) != 0))
-                    {
-                        targets.Add(new(TextRef.Of(target.NameKey), target.Id));
-                    }
+                    targets.Add(new(TextRef.Of(nameKey), id));
                 }
 
                 ReplacementRule Current() => policy.TryGet(model.Id, out var r) ? r : new("", false, false);

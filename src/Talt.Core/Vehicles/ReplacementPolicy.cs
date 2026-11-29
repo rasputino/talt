@@ -67,9 +67,8 @@ public sealed record SetReplacementCommand(int CompanyId, bool Rail, string Sour
             var rules = trains.Rules;
             var source = rules.FindModel(Source);
             var target = rules.FindModel(Target);
-            if (source >= 0 && (Target.Length == 0 || (target >= 0 && rules.Models[source].Kind == rules.Models[target].Kind &&
-                (rules.Models[source].CargoMask == rules.Models[target].CargoMask || (rules.Models[source].CargoMask & rules.Models[target].CargoMask) != 0) &&
-                rules.Models[source].FirstYear < rules.Models[target].FirstYear && rules.Models[target].AvailableIn(simulation.Date.Year))))
+            if (source >= 0 && (Target.Length == 0 || (target >= 0 &&
+                ReplacementCompatibility.CanReplace(rules.Models[source], rules.Models[target], simulation.Date.Year))))
             {
                 return CommandResult.Success;
             }
@@ -79,8 +78,8 @@ public sealed record SetReplacementCommand(int CompanyId, bool Rail, string Sour
             var rules = vehicles.Rules;
             var source = rules.FindModel(Source);
             var target = rules.FindModel(Target);
-            if (source >= 0 && (Target.Length == 0 || (target >= 0 && rules.Models[source].CargoCategory == rules.Models[target].CargoCategory &&
-                rules.Models[source].FirstYear < rules.Models[target].FirstYear && rules.Models[target].AvailableIn(simulation.Date.Year))))
+            if (source >= 0 && (Target.Length == 0 || (target >= 0 &&
+                ReplacementCompatibility.CanReplace(rules.Models[source], rules.Models[target], simulation.Date.Year))))
             {
                 return CommandResult.Success;
             }
