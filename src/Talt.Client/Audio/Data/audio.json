@@ -47,6 +47,72 @@
       "stream": true
     }
   },
+  "engines": {
+    "roadPetrol": {
+      "file": "effects/engine-road-petrol.flac",
+      "bus": "effects",
+      "gain": 0.5,
+      "priority": 1,
+      "loop": true,
+      "stream": true
+    },
+    "roadDiesel": {
+      "file": "effects/engine-road-diesel.flac",
+      "bus": "effects",
+      "gain": 0.55,
+      "priority": 1,
+      "loop": true,
+      "stream": true
+    },
+    "roadHeavy": {
+      "file": "effects/engine-road-heavy.flac",
+      "bus": "effects",
+      "gain": 0.6,
+      "priority": 1,
+      "loop": true,
+      "stream": true
+    },
+    "roadElectric": {
+      "file": "effects/engine-road-electric.flac",
+      "bus": "effects",
+      "gain": 0.45,
+      "priority": 1,
+      "loop": true,
+      "stream": true
+    },
+    "railSteam": {
+      "file": "effects/engine-rail-steam.flac",
+      "bus": "effects",
+      "gain": 0.65,
+      "priority": 1,
+      "loop": true,
+      "stream": true
+    },
+    "railDiesel": {
+      "file": "effects/engine-rail-diesel.flac",
+      "bus": "effects",
+      "gain": 0.65,
+      "priority": 1,
+      "loop": true,
+      "stream": true
+    },
+    "railElectric": {
+      "file": "effects/engine-rail-electric.flac",
+      "bus": "effects",
+      "gain": 0.55,
+      "priority": 1,
+      "loop": true,
+      "stream": true
+    },
+    "railcarDiesel": {
+      "file": "effects/engine-railcar-diesel.flac",
+      "bus": "effects",
+      "gain": 0.55,
+      "priority": 1,
+      "loop": true,
+      "stream": true
+    }
+  },
   "ambient": {
     "country": {
       "file": "ambient/country.flac",

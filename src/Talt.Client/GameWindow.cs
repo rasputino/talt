@@ -829,6 +829,7 @@ internal sealed class GameWindow : IDisposable, IScreenHost, ISaveHost
         var hovered = screen is not null && screen.Hovered.Kind == PickKind.Vehicle ? screen.Hovered.VehicleId : -1;
         var vehicles = _session is null ? default : _session.Instances;
         var ids = _session is null ? default : _session.InstanceIds;
+        var trains = _session is null ? default : _session.TrainSounds;
         var scene = new AudioScene
         {
             InGame = _session is not null,
@@ -840,6 +841,7 @@ internal sealed class GameWindow : IDisposable, IScreenHost, ISaveHost
             CameraDistance = _camera.Distance,
             Vehicles = vehicles,
             VehicleIds = ids,
+            Trains = trains,
             RoadVehicles = _session?.RoadVehicles,
             SelectedVehicleId = selected,
             HoveredVehicleId = hovered,

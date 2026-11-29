@@ -325,6 +325,42 @@ internal sealed partial class GameSession
     private int _trainCurrentCount;
     private long _trainCapturedAtTick = -1;
     private ModelEntry?[] _trainModels = [];
+    private TrainAudioSource[] _trainSounds = new TrainAudioSource[16];
+    private int _trainSoundCount;
+    private long _trainSoundsTick = -1;
+
+    /// <summary>
+    /// One engine sound source per train on track, rebuilt once per simulation tick (feature 016
+    /// follow-up). Allocates only when the number of train parts outgrows the buffer.
+    /// </summary>
+    public ReadOnlySpan<TrainAudioSource> TrainSounds
+    {
+        get
+        {
+            if (Simulation.Trains is not { } trains)
+            {
+                return default;
+            }
+
+            if (_trainSoundsTick != Simulation.CurrentTick)
+            {
+                if (_trainCapturedAtTick != Simulation.CurrentTick)
+                {
+                    CaptureTrainPoses();
+                }
+
+                if (_trainSounds.Length < _trainCurrentCount)
+                {
+                    _trainSounds = new TrainAudioSource[Math.Max(_trainCurrentCount, _trainSounds.Length * 2)];
+                }
+
+                _trainSoundCount = TrainAudioSources.Build(_trainCurrent.AsSpan(0, _trainCurrentCount), trains.Rules.Models, _trainSounds);
+                _trainSoundsTick = Simulation.CurrentTick;
+            }
+
+            return _trainSounds.AsSpan(0, _trainSoundCount);
+        }
+    }
 
     private void CaptureTrainPoses()
     {

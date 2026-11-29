@@ -66,6 +66,9 @@ internal sealed class AudioDefinition
 {
     public const int CurrentVersion = 1;
 
+    /// <summary>The <c>soundId</c> of a vehicle model that makes no engine sound of its own (wagons).</summary>
+    public const string NoSound = "none";
+
     public int Version { get; set; } = CurrentVersion;
 
     public int VoiceBudget { get; set; } = 8;
@@ -79,6 +82,12 @@ internal sealed class AudioDefinition
     public float HysteresisTiles { get; set; } = 4f;
 
     public Dictionary<string, SoundDefinition> Cues { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Engine loops that vehicle models reference by their <c>soundId</c> (ids match exactly). The
+    /// <see cref="AudioCue.VehicleEngine"/> cue stays the generic engine for vehicles without a model.
+    /// </summary>
+    public Dictionary<string, SoundDefinition> Engines { get; set; } = new(StringComparer.Ordinal);
 
     public Dictionary<string, SoundDefinition> Ambient { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
@@ -101,6 +110,13 @@ internal sealed class AudioDefinition
     public SoundDefinition Cue(AudioCue cue) => CueByIndex[(int)cue];
 
     public SoundDefinition AmbientBed(AudioEnvironment environment) => AmbientByIndex[(int)environment];
+
+    /// <summary>
+    /// The engine loop a vehicle model's <c>soundId</c> names; null for <see cref="NoSound"/> or an id
+    /// this definition does not know. Allocation-free (one dictionary lookup).
+    /// </summary>
+    public SoundDefinition? Engine(string soundId) =>
+        Engines.TryGetValue(soundId, out var engine) ? engine : null;
 
     /// <summary>Loads and validates the embedded definition against the audio assets on disk.</summary>
     public static AudioDefinition Load(string audioRoot)
@@ -146,18 +162,22 @@ internal sealed class AudioDefinition
             throw Invalid("hysteresisTiles must be between 0 and 20");
         }
 
-        if (Cues is null || Ambient is null)
+        if (Cues is null || Ambient is null || Engines is null)
         {
-            throw Invalid("cues and ambient must be objects");
+            throw Invalid("cues, engines and ambient must be objects");
         }
 
+        ValidateEngines(fileExists);
         foreach (var model in Talt.Core.Vehicles.VehicleRules.Default.Models)
         {
-            Require(Cues.ContainsKey(model.SoundId), $"road model {model.Id} references unknown sound {model.SoundId}");
+            ValidateSoundId(model.SoundId, $"road model {model.Id}");
         }
+
         foreach (var model in Talt.Core.Rails.RailRules.Default.Models)
         {
-            Require(Cues.ContainsKey(model.SoundId), $"rail model {model.Id} references unknown sound {model.SoundId}");
+            ValidateSoundId(model.SoundId, $"rail model {model.Id}");
+            Require(model.Kind != Talt.Core.Rails.RollingStockKind.Locomotive || model.SoundId != NoSound,
+                $"rail model {model.Id} is a locomotive and must reference an engine sound, not '{NoSound}'");
         }
 
         ValidateVehicle(Vehicle);
@@ -213,6 +233,36 @@ internal sealed class AudioDefinition
                 throw Invalid($"ambient has unknown environment '{key}'");
             }
         }
+    }
+
+    private void ValidateEngines(Func<string, bool> fileExists)
+    {
+        // JSON deserialization replaces the dictionary, so rebuild it with ordinal keys.
+        if (Engines.Comparer != StringComparer.Ordinal)
+        {
+            Engines = new Dictionary<string, SoundDefinition>(Engines, StringComparer.Ordinal);
+        }
+
+        foreach (var (id, sound) in Engines)
+        {
+            Require(!string.IsNullOrWhiteSpace(id), "engines must not have an empty id");
+            Require(id != NoSound, $"engines must not define '{NoSound}', which means no engine sound");
+            Require(sound is not null, $"engines.{id} must be an object");
+            ValidateSound(sound!, $"engines.{id}", fileExists);
+            Require(sound!.Loop && sound.Stream, $"engines.{id} must be a streamed loop");
+            Require(sound.Bus == AudioBus.Effects, $"engines.{id} must use the effects bus");
+        }
+    }
+
+    private void ValidateSoundId(string soundId, string owner)
+    {
+        if (soundId == NoSound)
+        {
+            return;
+        }
+
+        Require(Engines.ContainsKey(soundId),
+            $"{owner} references unknown engine sound '{soundId}' (use an id from engines or '{NoSound}')");
     }
 
     private static void ValidateVehicle(VehicleMixDefinition vehicle)

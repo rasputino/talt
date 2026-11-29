@@ -8,16 +8,19 @@ namespace Talt.Benchmarks;
 
 /// <summary>
 /// Cost of the audio mixer for the reference vehicle count (feature 019 SC-002: under 0.5 ms per
-/// frame and zero allocations after warm-up).
+/// frame and zero allocations after warm-up), and with a thousand trains sharing the voice budget
+/// (feature 016 follow-up: trains use their locomotive's engine sound).
 /// </summary>
 [MemoryDiagnoser]
 public class AudioBenchmarks
 {
     private const int VehicleCount = 50_000;
+    private const int TrainCount = 1_000;
 
     private AudioMixer _mixer = null!;
     private VehicleInstance[] _vehicles = null!;
     private int[] _ids = null!;
+    private TrainAudioSource[] _trains = null!;
 
     [GlobalSetup]
     public void Setup()
@@ -42,6 +45,23 @@ public class AudioBenchmarks
                 Priority = 1,
                 Loop = engine,
                 Stream = engine,
+            };
+        }
+
+        var soundIds = Talt.Core.Vehicles.VehicleRules.Default.Models.Select(m => m.SoundId)
+            .Concat(Talt.Core.Rails.RailRules.Default.Models.Select(m => m.SoundId))
+            .Where(id => id != AudioDefinition.NoSound)
+            .Distinct(StringComparer.Ordinal);
+        foreach (var soundId in soundIds)
+        {
+            definition.Engines[soundId] = new SoundDefinition
+            {
+                File = $"effects/{soundId}.flac",
+                Bus = AudioBus.Effects,
+                Gain = 1f,
+                Priority = 1,
+                Loop = true,
+                Stream = true,
             };
         }
 
@@ -71,16 +91,35 @@ public class AudioBenchmarks
             _ids[i] = i;
         }
 
+        _trains = new TrainAudioSource[TrainCount];
+        for (var i = 0; i < TrainCount; i++)
+        {
+            _trains[i] = new TrainAudioSource(i, new Vector3((i % 40) * 12f, 0f, (i / 40) * 12f), "railDiesel");
+        }
+
         for (var i = 0; i < 100; i++)
         {
-            _mixer.UpdateVehicles(Scene());
+            _mixer.UpdateVehicles(Scene(default));
+            _mixer.UpdateVehicles(Scene(_trains));
         }
     }
 
     [Benchmark(Baseline = true)]
     public int UpdateVehicles()
     {
-        _mixer.UpdateVehicles(Scene());
+        _mixer.UpdateVehicles(Scene(default));
+        return CountActive();
+    }
+
+    [Benchmark]
+    public int UpdateVehiclesAndTrains()
+    {
+        _mixer.UpdateVehicles(Scene(_trains));
+        return CountActive();
+    }
+
+    private int CountActive()
+    {
         var active = 0;
         foreach (var slot in _mixer.VehicleSlots)
         {
@@ -93,7 +132,7 @@ public class AudioBenchmarks
         return active;
     }
 
-    private AudioScene Scene() => new()
+    private AudioScene Scene(ReadOnlySpan<TrainAudioSource> trains) => new()
     {
         InGame = true,
         CameraTarget = new Vector3(250f, 0f, 100f),
@@ -102,6 +141,7 @@ public class AudioBenchmarks
         CameraDistance = 400f,
         Vehicles = _vehicles,
         VehicleIds = _ids,
+        Trains = trains,
         SelectedVehicleId = 123,
         HoveredVehicleId = 321,
         DeltaSeconds = 1f / 60f,

@@ -29,6 +29,9 @@ internal readonly ref struct AudioScene
 
     public ReadOnlySpan<int> VehicleIds { get; init; }
 
+    /// <summary>One entry per train on track, at its leading part that has an engine sound.</summary>
+    public ReadOnlySpan<TrainAudioSource> Trains { get; init; }
+
     public int SelectedVehicleId { get; init; }
 
     public int HoveredVehicleId { get; init; }
@@ -37,3 +40,9 @@ internal readonly ref struct AudioScene
 
     public float DeltaSeconds { get; init; }
 }
+
+/// <summary>
+/// Where a train is heard from and which engine loop it plays: the leading part (in travel order)
+/// whose rolling-stock <c>soundId</c> is not <see cref="AudioDefinition.NoSound"/>.
+/// </summary>
+internal readonly record struct TrainAudioSource(int TrainId, Vector3 Position, string SoundId);

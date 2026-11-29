@@ -50,63 +50,63 @@
   },
   "rollingStock": [
     {
-      "id": "loco-ironhorse", "nameKey": "rail.model.loco-ironhorse", "soundId": "vehicleEngine", "kind": "locomotive", "power": "steam",
+      "id": "loco-ironhorse", "nameKey": "rail.model.loco-ironhorse", "soundId": "railSteam", "kind": "locomotive", "power": "steam",
       "powerKw": 750, "tractiveEffortKn": 130, "massTonnes": 95, "lengthMilliTiles": 950, "speedKmh": 100,
       "price": 42000, "runningCostPerYear": 4200, "lifeYears": 30, "reliabilityPerMille": 760,
       "firstYear": 1850, "lastYear": 1990, "color": "#2F3A33"
     },
     {
-      "id": "loco-meridian", "nameKey": "rail.model.loco-meridian", "soundId": "vehicleEngine", "kind": "locomotive", "power": "diesel",
+      "id": "loco-meridian", "nameKey": "rail.model.loco-meridian", "soundId": "railDiesel", "kind": "locomotive", "power": "diesel",
       "powerKw": 1600, "tractiveEffortKn": 260, "massTonnes": 110, "lengthMilliTiles": 1000, "speedKmh": 130,
       "price": 92000, "runningCostPerYear": 7800, "lifeYears": 28, "reliabilityPerMille": 840,
       "firstYear": 1945, "lastYear": 1998, "color": "#C8402E"
     },
     {
-      "id": "loco-aurora", "nameKey": "rail.model.loco-aurora", "soundId": "vehicleEngine", "kind": "locomotive", "power": "electric",
+      "id": "loco-aurora", "nameKey": "rail.model.loco-aurora", "soundId": "railElectric", "kind": "locomotive", "power": "electric",
       "powerKw": 4200, "tractiveEffortKn": 300, "massTonnes": 85, "lengthMilliTiles": 1000, "speedKmh": 190,
       "price": 145000, "runningCostPerYear": 9000, "lifeYears": 30, "reliabilityPerMille": 900,
       "firstYear": 1960, "lastYear": 2023, "color": "#2E77C8"
     },
     {
-      "id": "railcar-swift", "nameKey": "rail.model.railcar-swift", "soundId": "vehicleEngine", "kind": "locomotive", "power": "diesel",
+      "id": "railcar-swift", "nameKey": "rail.model.railcar-swift", "soundId": "railcarDiesel", "kind": "locomotive", "power": "diesel",
       "powerKw": 450, "tractiveEffortKn": 70, "massTonnes": 42, "lengthMilliTiles": 900, "speedKmh": 110,
       "category": "passengers", "capacity": 60, "loadPerStep": 8,
       "price": 38000, "runningCostPerYear": 3200, "lifeYears": 25, "reliabilityPerMille": 850,
       "firstYear": 1930, "lastYear": 1989, "color": "#D8A32B"
     },
     {
-      "id": "wagon-coach", "nameKey": "rail.model.wagon-coach", "soundId": "vehicleEngine", "kind": "wagon", "category": "passengers",
+      "id": "wagon-coach", "nameKey": "rail.model.wagon-coach", "soundId": "none", "kind": "wagon", "category": "passengers",
       "capacity": 45, "massTonnes": 32, "lengthMilliTiles": 800, "speedKmh": 200, "loadPerStep": 8,
       "price": 9000, "runningCostPerYear": 500, "lifeYears": 30, "reliabilityPerMille": 950,
       "firstYear": 1850, "lastYear": 2100, "color": "#7A2E2E"
     },
     {
-      "id": "wagon-mailvan", "nameKey": "rail.model.wagon-mailvan", "soundId": "vehicleEngine", "kind": "wagon", "category": "mail",
+      "id": "wagon-mailvan", "nameKey": "rail.model.wagon-mailvan", "soundId": "none", "kind": "wagon", "category": "mail",
       "capacity": 30, "massTonnes": 26, "lengthMilliTiles": 700, "speedKmh": 200, "loadPerStep": 6,
       "price": 8000, "runningCostPerYear": 450, "lifeYears": 30, "reliabilityPerMille": 950,
       "firstYear": 1850, "lastYear": 2100, "color": "#B8B04A"
     },
     {
-      "id": "wagon-hopper", "nameKey": "rail.model.wagon-hopper", "soundId": "vehicleEngine", "kind": "wagon", "category": "bulk",
+      "id": "wagon-hopper", "nameKey": "rail.model.wagon-hopper", "soundId": "none", "kind": "wagon", "category": "bulk",
       "capacity": 40, "massTonnes": 22, "lengthMilliTiles": 650, "speedKmh": 140, "loadPerStep": 8,
       "price": 7000, "runningCostPerYear": 400, "lifeYears": 30, "reliabilityPerMille": 950,
       "firstYear": 1850, "lastYear": 2100, "color": "#4A4038"
     },
     {
-      "id": "wagon-tank", "nameKey": "rail.model.wagon-tank", "soundId": "vehicleEngine", "kind": "wagon", "category": "tanker",
+      "id": "wagon-tank", "nameKey": "rail.model.wagon-tank", "soundId": "none", "kind": "wagon", "category": "tanker",
       "capacity": 36, "massTonnes": 24, "lengthMilliTiles": 650, "speedKmh": 140, "loadPerStep": 8,
       "price": 8000, "runningCostPerYear": 420, "lifeYears": 30, "reliabilityPerMille": 950,
       "firstYear": 1850, "lastYear": 2100, "color": "#2A2A2A"
     },
     {
-      "id": "wagon-boxcar", "nameKey": "rail.model.wagon-boxcar", "soundId": "vehicleEngine", "kind": "wagon", "category": "box",
+      "id": "wagon-boxcar", "nameKey": "rail.model.wagon-boxcar", "soundId": "none", "kind": "wagon", "category": "box",
       "capacity": 32, "massTonnes": 24, "lengthMilliTiles": 700, "speedKmh": 160, "loadPerStep": 6,
       "price": 7500, "runningCostPerYear": 420, "lifeYears": 30, "reliabilityPerMille": 950,
       "firstYear": 1850, "lastYear": 2100, "color": "#6B4E2E"
     },
     {
       "id": "loco-fellward",
-      "nameKey": "rail.model.loco-fellward", "soundId": "vehicleEngine",
+      "nameKey": "rail.model.loco-fellward", "soundId": "railDiesel",
       "kind": "locomotive",
       "power": "diesel",
       "powerKw": 1850,
@@ -124,7 +124,7 @@
     },
     {
       "id": "railcar-finchmere",
-      "nameKey": "rail.model.railcar-finchmere", "soundId": "vehicleEngine",
+      "nameKey": "rail.model.railcar-finchmere", "soundId": "railcarDiesel",
       "kind": "locomotive",
       "power": "diesel",
       "powerKw": 720,
@@ -145,7 +145,7 @@
     },
     {
       "id": "loco-ridgeforge",
-      "nameKey": "rail.model.loco-ridgeforge", "soundId": "vehicleEngine",
+      "nameKey": "rail.model.loco-ridgeforge", "soundId": "railDiesel",
       "kind": "locomotive",
       "power": "diesel",
       "powerKw": 2900,
@@ -163,7 +163,7 @@
     },
     {
       "id": "loco-sunspoke",
-      "nameKey": "rail.model.loco-sunspoke", "soundId": "vehicleEngine",
+      "nameKey": "rail.model.loco-sunspoke", "soundId": "railElectric",
       "kind": "locomotive",
       "power": "electric",
       "powerKw": 4800,
@@ -181,7 +181,7 @@
     },
     {
       "id": "railcar-silverfen",
-      "nameKey": "rail.model.railcar-silverfen", "soundId": "vehicleEngine",
+      "nameKey": "rail.model.railcar-silverfen", "soundId": "railcarDiesel",
       "kind": "locomotive",
       "power": "diesel",
       "powerKw": 1100,
@@ -202,7 +202,7 @@
     },
     {
       "id": "loco-velarium",
-      "nameKey": "rail.model.loco-velarium", "soundId": "vehicleEngine",
+      "nameKey": "rail.model.loco-velarium", "soundId": "railElectric",
       "kind": "locomotive",
       "power": "electric",
       "powerKw": 5600,
@@ -220,7 +220,7 @@
     },
     {
       "id": "loco-stonewake",
-      "nameKey": "rail.model.loco-stonewake", "soundId": "vehicleEngine",
+      "nameKey": "rail.model.loco-stonewake", "soundId": "railDiesel",
       "kind": "locomotive",
       "power": "diesel",
       "powerKw": 3850,
@@ -238,7 +238,7 @@
     },
     {
       "id": "loco-lightwell",
-      "nameKey": "rail.model.loco-lightwell", "soundId": "vehicleEngine",
+      "nameKey": "rail.model.loco-lightwell", "soundId": "railElectric",
       "kind": "locomotive",
       "power": "electric",
       "powerKw": 6500,
@@ -256,7 +256,7 @@
     },
     {
       "id": "wagon-deepwell",
-      "nameKey": "rail.model.wagon-deepwell", "soundId": "vehicleEngine",
+      "nameKey": "rail.model.wagon-deepwell", "soundId": "none",
       "kind": "wagon",
       "category": "bulk",
       "capacity": 56,
@@ -274,7 +274,7 @@
     },
     {
       "id": "wagon-clearview",
-      "nameKey": "rail.model.wagon-clearview", "soundId": "vehicleEngine",
+      "nameKey": "rail.model.wagon-clearview", "soundId": "none",
       "kind": "wagon",
       "category": "passengers",
       "capacity": 72,

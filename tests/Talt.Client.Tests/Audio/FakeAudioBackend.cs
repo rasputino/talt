@@ -140,6 +140,11 @@ internal static class AudioTestData
             };
         }
 
+        foreach (var soundId in ModelSoundIds())
+        {
+            definition.Engines[soundId] = Engine(soundId);
+        }
+
         foreach (var environment in Enum.GetValues<AudioEnvironment>())
         {
             definition.Ambient[environment.ToString()] = new SoundDefinition
@@ -158,4 +163,22 @@ internal static class AudioTestData
         definition.Validate("audio", _ => true);
         return definition;
     }
+
+    /// <summary>A streamed engine loop whose file is <c>effects/&lt;id&gt;.flac</c>.</summary>
+    public static SoundDefinition Engine(string id) => new()
+    {
+        File = $"effects/{id}.flac",
+        Bus = AudioBus.Effects,
+        Gain = 1f,
+        Priority = 1,
+        Loop = true,
+        Stream = true,
+    };
+
+    /// <summary>Every engine id the shipped road and rail catalogs reference.</summary>
+    public static IEnumerable<string> ModelSoundIds() =>
+        Talt.Core.Vehicles.VehicleRules.Default.Models.Select(m => m.SoundId)
+            .Concat(Talt.Core.Rails.RailRules.Default.Models.Select(m => m.SoundId))
+            .Where(id => id != AudioDefinition.NoSound)
+            .Distinct(StringComparer.Ordinal);
 }
