@@ -1493,6 +1493,21 @@ or state crosses back into the simulation.
   sounds, the three ambient beds, the music playlist, four bus assignments, gains, priorities, the
   eight-voice budget and the distance/zoom/pan curves. Invalid data logs one clear error and starts
   the game silently instead of stopping it.
+- **Engine sounds per model** (feature 016 follow-up): `audio.json` has an `engines` table of
+  streamed loops on the effects bus, and every road model (`vehicles.json`) and rolling-stock
+  entry (`rail.json`) names one by `soundId` (exact, case-sensitive id). Eight original loops
+  cover the catalog by power and size: `roadPetrol` (early buses and trucks), `roadDiesel`
+  (diesel bus), `roadHeavy` (later heavy trucks), `roadElectric` (electric buses), `railSteam`,
+  `railDiesel`, `railElectric` and `railcarDiesel`. The reserved id `none` means no engine of its
+  own and is what every wagon uses; validation rejects an unknown id, an `engines.none` entry, a
+  locomotive with `none`, and engines that are not streamed effects loops. The `vehicleEngine`
+  cue stays the generic engine for fleets without a model catalog. Trains are heard too: once per
+  simulation tick `GameSession.TrainSounds` reduces the captured train part poses
+  (`TrainAudioSources.Build`) to one source per train at its leading part with a sound, so a
+  consist plays its front locomotive and wagons never take a voice. Trains share the eight-voice
+  budget with road vehicles through voice keys (`AudioMixer.TrainKey`: road ids are ≥ 0, train
+  keys ≤ −2, so the empty slot id −1 never clashes). Sound ids are client data only: the
+  simulation, saves and fingerprints are unchanged.
 - **Native boundary**: `MiniAudioBackend` is the only file that uses `JAJ.Packages.MiniAudioEx`
   (miniaudio 0.11.26). It creates one engine and four `MaSoundGroup` buses (master → music,
   effects, ambient), a fixed pool of voices, and streams the FLAC music tracks. The wrapper is
@@ -1525,7 +1540,10 @@ or state crosses back into the simulation.
 - **Cost**: `AudioBenchmarks` (50 000 vehicles, 8 voices, short job, Windows, AMD Ryzen 7 160,
   2026-11-23) takes **0.285 ms** per update and allocates **0 B**; the in-client F3 title shows the
   live audio milliseconds and active voice count. The allocation test runs 1 000 updates after
-  warm-up and asserts zero managed bytes.
+  warm-up and asserts zero managed bytes. After per-model engines and train voices (2026-11-29,
+  same machine): `UpdateVehicles` **0.315 ms**, `UpdateVehiclesAndTrains` (plus 1 000 trains)
+  **0.320 ms**, both **0 B**; `EngineSoundTests` also asserts zero allocations for the mixer with
+  trains and for `TrainAudioSources.Build`.
 - **Hand test (developer, Windows, 2026-11-23)**: music and clicks in the menu, music continues in
   the game, ambience and engines follow the camera, construction and all four volume controls plus
   mute work. The first version crackled when vehicle ranks changed; each vehicle now keeps its

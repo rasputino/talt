@@ -92,8 +92,8 @@ internal sealed class AudioMixer
         bus == AudioBus.Master ? MasterGain : MasterGain * BusGain(bus);
 
     /// <summary>
-    /// Chooses up to <see cref="AudioDefinition.VoiceBudget"/> vehicles within earshot. Selected and
-    /// hovered vehicles win; active vehicles get a small hysteresis bonus so the mix does not churn.
+    /// Chooses up to <see cref="AudioDefinition.VoiceBudget"/> road vehicles and trains within earshot.
+    /// Selected and hovered vehicles win; active vehicles get a small hysteresis bonus so the mix does not churn.
     /// </summary>
     public void UpdateVehicles(in AudioScene scene)
     {
@@ -106,8 +106,6 @@ internal sealed class AudioMixer
         var vehicles = scene.Vehicles;
         var ids = scene.VehicleIds;
         var count = Math.Min(vehicles.Length, ids.Length);
-        var maxDistance = _definition.MaxVehicleDistanceTiles;
-        var maxDistanceSquared = maxDistance * maxDistance;
         var candidateCount = 0;
         var budget = _vehicleSlots.Length;
         var vehicle = _definition.Vehicle;
@@ -115,56 +113,14 @@ internal sealed class AudioMixer
         for (var i = 0; i < count; i++)
         {
             var position = vehicles[i].Position;
-            var dx = position.X - scene.CameraTarget.X;
-            var dz = position.Z - scene.CameraTarget.Z;
-            var distanceSquared = dx * dx + dz * dz;
-            if (distanceSquared > maxDistanceSquared)
-            {
-                continue;
-            }
+            Consider(ids[i], position.X, position.Z, scene, ref candidateCount);
+        }
 
-            var id = ids[i];
-            var distance = MathF.Sqrt(distanceSquared);
-            var score = distance;
-            if (id == scene.SelectedVehicleId)
-            {
-                score -= 1_000_000f;
-            }
-            else if (id == scene.HoveredVehicleId)
-            {
-                score -= 500_000f;
-            }
-
-            if (IsActiveVehicle(id))
-            {
-                score -= _definition.HysteresisTiles;
-            }
-
-            var positionInCandidates = candidateCount < budget ? candidateCount : budget - 1;
-            if (candidateCount == budget && score >= _candidateScores[budget - 1])
-            {
-                continue;
-            }
-
-            while (positionInCandidates > 0 && score < _candidateScores[positionInCandidates - 1])
-            {
-                _candidateIds[positionInCandidates] = _candidateIds[positionInCandidates - 1];
-                _candidateDistances[positionInCandidates] = _candidateDistances[positionInCandidates - 1];
-                _candidateX[positionInCandidates] = _candidateX[positionInCandidates - 1];
-                _candidateZ[positionInCandidates] = _candidateZ[positionInCandidates - 1];
-                _candidateScores[positionInCandidates] = _candidateScores[positionInCandidates - 1];
-                positionInCandidates--;
-            }
-
-            _candidateIds[positionInCandidates] = id;
-            _candidateDistances[positionInCandidates] = distance;
-            _candidateX[positionInCandidates] = dx;
-            _candidateZ[positionInCandidates] = dz;
-            _candidateScores[positionInCandidates] = score;
-            if (candidateCount < budget)
-            {
-                candidateCount++;
-            }
+        // One voice per train, at its leading sounding part (feature 016 follow-up).
+        var trains = scene.Trains;
+        for (var i = 0; i < trains.Length; i++)
+        {
+            Consider(TrainKey(trains[i].TrainId), trains[i].Position.X, trains[i].Position.Z, scene, ref candidateCount);
         }
 
         var forward = Flatten(scene.CameraForward);
@@ -242,6 +198,71 @@ internal sealed class AudioMixer
         for (var i = 0; i < budget; i++)
         {
             _vehicleSlots[i] = _nextVehicleSlots[i];
+        }
+    }
+
+    /// <summary>Voice key of a train: road vehicle ids are zero or more, train keys are -2 or less.</summary>
+    public static int TrainKey(int trainId) => -2 - trainId;
+
+    /// <summary>Whether a voice key belongs to a train (<see cref="TrainKey"/>).</summary>
+    public static bool IsTrainKey(int key) => key <= -2;
+
+    /// <summary>The train id of a train voice key.</summary>
+    public static int TrainIdOf(int key) => -2 - key;
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    private void Consider(int id, float x, float z, in AudioScene scene, ref int candidateCount)
+    {
+        var dx = x - scene.CameraTarget.X;
+        var dz = z - scene.CameraTarget.Z;
+        var distanceSquared = dx * dx + dz * dz;
+        var maxDistance = _definition.MaxVehicleDistanceTiles;
+        if (distanceSquared > maxDistance * maxDistance)
+        {
+            return;
+        }
+
+        var budget = _vehicleSlots.Length;
+        var distance = MathF.Sqrt(distanceSquared);
+        var score = distance;
+        if (id == scene.SelectedVehicleId)
+        {
+            score -= 1_000_000f;
+        }
+        else if (id == scene.HoveredVehicleId)
+        {
+            score -= 500_000f;
+        }
+
+        if (IsActiveVehicle(id))
+        {
+            score -= _definition.HysteresisTiles;
+        }
+
+        var positionInCandidates = candidateCount < budget ? candidateCount : budget - 1;
+        if (candidateCount == budget && score >= _candidateScores[budget - 1])
+        {
+            return;
+        }
+
+        while (positionInCandidates > 0 && score < _candidateScores[positionInCandidates - 1])
+        {
+            _candidateIds[positionInCandidates] = _candidateIds[positionInCandidates - 1];
+            _candidateDistances[positionInCandidates] = _candidateDistances[positionInCandidates - 1];
+            _candidateX[positionInCandidates] = _candidateX[positionInCandidates - 1];
+            _candidateZ[positionInCandidates] = _candidateZ[positionInCandidates - 1];
+            _candidateScores[positionInCandidates] = _candidateScores[positionInCandidates - 1];
+            positionInCandidates--;
+        }
+
+        _candidateIds[positionInCandidates] = id;
+        _candidateDistances[positionInCandidates] = distance;
+        _candidateX[positionInCandidates] = dx;
+        _candidateZ[positionInCandidates] = dz;
+        _candidateScores[positionInCandidates] = score;
+        if (candidateCount < budget)
+        {
+            candidateCount++;
         }
     }
 

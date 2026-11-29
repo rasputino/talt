@@ -1,7 +1,8 @@
 #:package EggEncoder@4.114.5
 #:property ManagePackageVersionsCentrally=false
 
-// Generates every original sound and music track shipped with TALT (feature 019).
+// Generates every original sound and music track shipped with TALT (feature 019; the per-model engine
+// loops were added after feature 016's review so vehicle models sound different).
 // Run from the repository root: dotnet run tools/audio/generate-audio.cs
 // The output is deterministic; the WAV/OGG files are committed so the game does not need this tool.
 
@@ -18,6 +19,14 @@ WriteWav(Path.Combine(root, "effects", "command-applied.wav"), Applied());
 WriteWav(Path.Combine(root, "effects", "command-rejected.wav"), Rejected());
 WriteWav(Path.Combine(root, "effects", "construction.wav"), Construction());
 WriteFlac(Path.Combine(root, "effects", "vehicle-engine.flac"), Engine());
+WriteFlac(Path.Combine(root, "effects", "engine-road-petrol.flac"), RoadPetrol());
+WriteFlac(Path.Combine(root, "effects", "engine-road-diesel.flac"), RoadDiesel());
+WriteFlac(Path.Combine(root, "effects", "engine-road-heavy.flac"), RoadHeavy());
+WriteFlac(Path.Combine(root, "effects", "engine-road-electric.flac"), RoadElectric());
+WriteFlac(Path.Combine(root, "effects", "engine-rail-steam.flac"), RailSteam());
+WriteFlac(Path.Combine(root, "effects", "engine-rail-diesel.flac"), RailDiesel());
+WriteFlac(Path.Combine(root, "effects", "engine-rail-electric.flac"), RailElectric());
+WriteFlac(Path.Combine(root, "effects", "engine-railcar-diesel.flac"), RailcarDiesel());
 WriteFlac(Path.Combine(root, "ambient", "country.flac"), Country());
 WriteFlac(Path.Combine(root, "ambient", "water.flac"), Water());
 WriteFlac(Path.Combine(root, "ambient", "town.flac"), Town());
@@ -184,6 +193,155 @@ static float[][] Engine()
 
     buffer = CrossfadeLoop(buffer, SampleRate);
     Normalize(buffer, 0.6f);
+    return buffer;
+}
+
+// Per-model engine loops. Each is 3 s before the 1 s loop cross-fade, so rhythms that repeat every
+// 0.5 s (chuffs, rail joints) line up on both sides of the seam.
+static float[][] RoadPetrol()
+{
+    // A small early petrol engine: a quick, slightly uneven putter with a bright top.
+    var buffer = Hum(3.0, 38f, [0.20f, 0.14f, 0.09f, 0.06f, 0.03f], wobbleHz: 9f, wobble: 0.25f, noise: 0.03f, lowpass: 0.25f, seed: 0x5EED0001u);
+    Pulses(buffer, 3.0, 19.0, 0.012, 0.05f, 0.35f, 0x5EED0011u);
+    return Finish(buffer, 0.6f);
+}
+
+static float[][] RoadDiesel()
+{
+    // A mid-century diesel bus: a lower rumble with the knock of each combustion stroke.
+    var buffer = Hum(3.0, 46f, [0.22f, 0.12f, 0.07f, 0.03f], wobbleHz: 4f, wobble: 0.12f, noise: 0.02f, lowpass: 0.12f, seed: 0x5EED0002u);
+    Pulses(buffer, 3.0, 23.0, 0.008, 0.07f, 0.20f, 0x5EED0012u);
+    return Finish(buffer, 0.6f);
+}
+
+static float[][] RoadHeavy()
+{
+    // A heavy truck: a deep, strong-harmonic diesel and a faint turbo whine.
+    var buffer = Hum(3.0, 31f, [0.26f, 0.18f, 0.12f, 0.08f, 0.05f, 0.03f], wobbleHz: 3f, wobble: 0.10f, noise: 0.025f, lowpass: 0.08f, seed: 0x5EED0003u);
+    Tone(buffer, 1760f, 0.012f, 0.4f);
+    Pulses(buffer, 3.0, 15.5, 0.010, 0.05f, 0.12f, 0x5EED0013u);
+    return Finish(buffer, 0.62f);
+}
+
+static float[][] RoadElectric()
+{
+    // An electric bus: a soft motor whine over tyre noise, almost no throb.
+    var buffer = Hum(3.0, 420f, [0.05f, 0.025f, 0.01f], wobbleHz: 0.5f, wobble: 0.04f, noise: 0.06f, lowpass: 0.04f, seed: 0x5EED0004u);
+    Tone(buffer, 100f, 0.03f, 0.6f);
+    return Finish(buffer, 0.5f);
+}
+
+static float[][] RailSteam()
+{
+    // A steam locomotive: four exhaust chuffs a second over a low firebox roar and rail joints.
+    var buffer = Hum(3.0, 24f, [0.06f, 0.03f], wobbleHz: 0.5f, wobble: 0.05f, noise: 0.05f, lowpass: 0.02f, seed: 0x5EED0005u);
+    for (var chuff = 0; chuff < 12; chuff++)
+    {
+        var accent = chuff % 4 == 0 ? 0.34f : 0.24f;
+        NoiseNote(buffer, chuff * 0.25, 0.16, accent, chuff % 2 == 0 ? -0.08f : 0.08f, 500 + (chuff % 4), 0.10f);
+    }
+
+    RailJoints(buffer, 3.0, 0.05f);
+    return Finish(buffer, 0.62f);
+}
+
+static float[][] RailDiesel()
+{
+    // A diesel locomotive: a very deep, slow rumble with rail joints.
+    var buffer = Hum(3.0, 27f, [0.25f, 0.16f, 0.11f, 0.07f, 0.04f], wobbleHz: 2f, wobble: 0.10f, noise: 0.03f, lowpass: 0.05f, seed: 0x5EED0006u);
+    RailJoints(buffer, 3.0, 0.07f);
+    return Finish(buffer, 0.62f);
+}
+
+static float[][] RailElectric()
+{
+    // An electric locomotive: transformer hum, a rising traction-motor whine and rolling noise.
+    var buffer = Hum(3.0, 100f, [0.07f, 0.04f, 0.02f], wobbleHz: 0.5f, wobble: 0.03f, noise: 0.06f, lowpass: 0.05f, seed: 0x5EED0007u);
+    Tone(buffer, 660f, 0.03f, 0.5f);
+    Tone(buffer, 990f, 0.012f, 0.7f);
+    RailJoints(buffer, 3.0, 0.07f);
+    return Finish(buffer, 0.55f);
+}
+
+static float[][] RailcarDiesel()
+{
+    // A diesel railcar: an underfloor engine, lighter and higher than a locomotive, with rail joints.
+    var buffer = Hum(3.0, 41f, [0.18f, 0.12f, 0.08f, 0.04f], wobbleHz: 5f, wobble: 0.12f, noise: 0.03f, lowpass: 0.08f, seed: 0x5EED0008u);
+    Pulses(buffer, 3.0, 20.5, 0.008, 0.04f, 0.15f, 0x5EED0018u);
+    RailJoints(buffer, 3.0, 0.06f);
+    return Finish(buffer, 0.6f);
+}
+
+// A harmonic engine tone with a slow amplitude wobble and filtered noise.
+static float[][] Hum(double seconds, float fundamental, float[] harmonics, float wobbleHz, float wobble, float noise, float lowpass, uint seed)
+{
+    var buffer = Stereo(Samples(seconds));
+    var length = buffer[0].Length;
+    var state = seed;
+    var filtered = 0f;
+    for (var i = 0; i < length; i++)
+    {
+        var t = i / (float)SampleRate;
+        var value = 0f;
+        for (var h = 0; h < harmonics.Length; h++)
+        {
+            value += MathF.Sin(t * MathF.Tau * fundamental * (h + 1)) * harmonics[h];
+        }
+
+        var modulation = 1f - wobble + (wobble * MathF.Sin(t * MathF.Tau * wobbleHz));
+        state = (state * 1664525u) + 1013904223u;
+        var white = ((state >> 8) & 0xFFFF) / 32768f - 1f;
+        filtered += (white - filtered) * lowpass;
+        value = (value * modulation) + (filtered * noise / MathF.Sqrt(lowpass));
+        buffer[0][i] = value;
+        buffer[1][i] = value * 0.93f;
+    }
+
+    return buffer;
+}
+
+// A steady sine partial with a slow shimmer, for whines and hums.
+static void Tone(float[][] buffer, float frequency, float amplitude, float shimmerHz)
+{
+    var length = buffer[0].Length;
+    for (var i = 0; i < length; i++)
+    {
+        var t = i / (float)SampleRate;
+        var value = MathF.Sin(t * MathF.Tau * frequency) * amplitude * (0.8f + (0.2f * MathF.Sin(t * MathF.Tau * shimmerHz)));
+        buffer[0][i] += value;
+        buffer[1][i] += value;
+    }
+}
+
+// Short noise knocks at a fixed rate, each a little different (combustion strokes).
+static void Pulses(float[][] buffer, double seconds, double rate, double duration, float amplitude, float lowpass, uint seed)
+{
+    var count = (int)(seconds * rate);
+    var state = seed;
+    for (var k = 0; k < count; k++)
+    {
+        state = (state * 1664525u) + 1013904223u;
+        var jitter = (((state >> 8) & 0xFF) / 255f) * 0.3f;
+        NoiseNote(buffer, k / rate, duration, amplitude * (0.85f + jitter), 0f, (int)(seed + (uint)k), lowpass);
+    }
+}
+
+// Two wheel sets crossing a rail joint every half second: "clack-clack".
+static void RailJoints(float[][] buffer, double seconds, float amplitude)
+{
+    for (var joint = 0; joint < (int)(seconds * 2); joint++)
+    {
+        var start = joint * 0.5;
+        NoiseNote(buffer, start, 0.03, amplitude, -0.1f, 900 + (joint % 2), 0.35f);
+        NoiseNote(buffer, start + 0.11, 0.03, amplitude * 0.8f, 0.1f, 910 + (joint % 2), 0.35f);
+        Kick(buffer, start, amplitude * 0.6f);
+    }
+}
+
+static float[][] Finish(float[][] buffer, float peak)
+{
+    buffer = CrossfadeLoop(buffer, SampleRate);
+    Normalize(buffer, peak);
     return buffer;
 }
 

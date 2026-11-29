@@ -230,7 +230,7 @@ internal sealed class AudioSystem : IDisposable
         var start = Stopwatch.GetTimestamp();
         var delta = float.IsFinite(scene.DeltaSeconds) ? Math.Clamp(scene.DeltaSeconds, 0f, 0.1f) : 0f;
         _mixer.UpdateVehicles(scene);
-        UpdateVehicles(delta, scene.RoadVehicles);
+        UpdateVehicles(delta, scene.RoadVehicles, scene.Trains);
         UpdateOneShots(delta);
         UpdateAmbience(scene, delta);
         UpdateMusic(delta);
@@ -286,7 +286,7 @@ internal sealed class AudioSystem : IDisposable
         voice.SetPitch(1f);
     }
 
-    private void UpdateVehicles(float delta, Talt.Core.Vehicles.RoadVehicleSystem? vehicles)
+    private void UpdateVehicles(float delta, Talt.Core.Vehicles.RoadVehicleSystem? vehicles, ReadOnlySpan<TrainAudioSource> trains)
     {
         if (_mixer is null || _definition is null || _vehicleSoundFailed)
         {
@@ -295,7 +295,6 @@ internal sealed class AudioSystem : IDisposable
 
         const float FadeInSeconds = 0.03f;
         const float FadeOutSeconds = 0.08f;
-        var defaultEngine = _definition.Cue(AudioCue.VehicleEngine);
         var slots = _mixer.VehicleSlots;
         for (var i = 0; i < slots.Length; i++)
         {
@@ -306,7 +305,8 @@ internal sealed class AudioSystem : IDisposable
             }
 
             var slot = slots[i];
-            if (!slot.Active)
+            var engine = slot.Active ? EngineFor(slot.VehicleId, vehicles, trains) : null;
+            if (engine is null)
             {
                 if (voice.IsPlaying)
                 {
@@ -326,8 +326,6 @@ internal sealed class AudioSystem : IDisposable
                 continue;
             }
 
-            var vehicleSlot = vehicles?.SlotOf(slot.VehicleId) ?? -1;
-            var engine = vehicleSlot >= 0 ? _definition.Cues[vehicles!.ModelAt(vehicleSlot).SoundId] : defaultEngine;
             if (_vehicleVoiceId[i] != slot.VehicleId || _vehicleSound[i] != engine)
             {
                 if (voice.IsPlaying)
@@ -346,7 +344,7 @@ internal sealed class AudioSystem : IDisposable
                 if (!voice.Play(engine.FullPath, true, true))
                 {
                     _vehicleSoundFailed = true;
-                    Console.Error.WriteLine("Audio: could not play the vehicle engine sound. Vehicles will stay silent.");
+                    Console.Error.WriteLine($"Audio: could not play the engine sound '{engine.File}'. Vehicles will stay silent.");
                     return;
                 }
 
@@ -360,8 +358,32 @@ internal sealed class AudioSystem : IDisposable
             _vehiclePan[i] = MoveTowards(_vehiclePan[i], slot.Pan, delta / 0.05f);
             voice.SetVolume(_vehicleGain[i]);
             voice.SetPan(_vehiclePan[i]);
-            voice.SetPitch(1f + ((slot.VehicleId % 7) * 0.015f));
+            voice.SetPitch(1f + (((slot.VehicleId & int.MaxValue) % 7) * 0.015f));
         }
+    }
+
+    /// <summary>
+    /// The engine loop of a voice key: a road vehicle's model sound (the generic engine when the
+    /// vehicle has no model), or a train's leading sound. Null means silent.
+    /// </summary>
+    private SoundDefinition? EngineFor(int key, Talt.Core.Vehicles.RoadVehicleSystem? vehicles, ReadOnlySpan<TrainAudioSource> trains)
+    {
+        if (AudioMixer.IsTrainKey(key))
+        {
+            var trainId = AudioMixer.TrainIdOf(key);
+            foreach (var train in trains)
+            {
+                if (train.TrainId == trainId)
+                {
+                    return _definition!.Engine(train.SoundId);
+                }
+            }
+
+            return null;
+        }
+
+        var vehicleSlot = vehicles?.SlotOf(key) ?? -1;
+        return vehicleSlot >= 0 ? _definition!.Engine(vehicles!.ModelAt(vehicleSlot).SoundId) : _definition!.Cue(AudioCue.VehicleEngine);
     }
 
     private void UpdateOneShots(float delta)
