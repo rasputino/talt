@@ -27,12 +27,15 @@ public sealed partial class CompanyGoals : IStateHashable
     private ulong _catalogFingerprint;
     private readonly List<AnnualRating> _ratings = new(32);
     private bool _practiceAtClose;
+    private readonly bool _sandbox;
 
     internal CompanyGoals(GameSimulation game)
     {
         _player = game.Construction!.Player;
         _towns = game.Towns!;
         _content = game.Content;
+        // Recordings and saves before feature 020 can use the no-bankruptcy Sandbox with finite money.
+        _sandbox = game.Settings.EffectiveFinance.Sandbox;
         var catalog = ScenarioCatalog.Default;
         _rating = catalog.Rating;
         _catalogFingerprint = catalog.Fingerprint;
@@ -84,7 +87,10 @@ public sealed partial class CompanyGoals : IStateHashable
     public GoalStatus Status { get; private set; }
     public long Progress { get; private set; }
     public long Required { get; private set; }
-    public bool Practice => Status == GoalStatus.Active ? _player.HasInfiniteMoney : _practiceAtClose;
+    public bool Practice => Status == GoalStatus.Active ? PracticeCompany : _practiceAtClose;
+
+    /// <summary>Sandbox games and companies that used infinite money only earn practice results.</summary>
+    public bool PracticeCompany => _sandbox || _player.HasInfiniteMoney;
     public int RatingCount => _ratings.Count;
     public AnnualRating? LatestRating => _ratings.Count == 0 ? null : _ratings[^1];
 
@@ -133,7 +139,7 @@ public sealed partial class CompanyGoals : IStateHashable
 
         if (Status != GoalStatus.Active)
         {
-            _practiceAtClose = _player.HasInfiniteMoney;
+            _practiceAtClose = PracticeCompany;
         }
     }
 
@@ -194,7 +200,7 @@ public sealed partial class CompanyGoals : IStateHashable
 
         var rules = _rating;
         _ratings.Add(new AnnualRating(year, profit, volume, Points(profit, rules.ProfitTarget, rules.ProfitPoints),
-            Points(volume, rules.ServiceTarget, rules.ServicePoints), _player.HasInfiniteMoney));
+            Points(volume, rules.ServiceTarget, rules.ServicePoints), PracticeCompany));
     }
 
     private static int Points(long value, int target, int maximum) => (int)(Math.Clamp(value, 0, target) * maximum / target);

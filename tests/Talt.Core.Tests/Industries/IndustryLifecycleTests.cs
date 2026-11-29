@@ -125,6 +125,51 @@ public class IndustryLifecycleTests
     }
 
     [Fact]
+    public void DisabledIndustryChangesKeepRatesOpeningsAndClosuresFixed()
+    {
+        var closing = """
+            {
+              "driftPerMille": 0,
+              "growthPerMille": 0,
+              "declineAfterMonths": 0,
+              "declinePerMille": 100,
+              "closeAfterMonths": 1,
+              "closeChancePerMille": 1000,
+              "closeAtRatePerMille": 3000,
+              "openingChancePerMillePerSite": 0,
+              "maxOpeningsPerMonth": 0
+            }
+            """;
+        var (_, stable) = OneIndustry(closing, siteCount: 1);
+        var rate = stable.RatePerMilleAt(0);
+        var news = new NewsHistory();
+        stable.LifecycleNews = (id, key, opened) => news.IndustryChanged(0, id, key, opened);
+        for (var month = 2; month <= 4; month++)
+        {
+            stable.AdvanceMonth(IndustryTestData.FirstDay(1950, month), industryChanges: false);
+        }
+
+        Assert.Equal(1, stable.Count);
+        Assert.Equal(rate, stable.RatePerMilleAt(0));
+        Assert.Equal(0, stable.MonthsNeglectedAt(0));
+
+        var opening = """
+            {
+              "initialOccupancyPercent": 0,
+              "driftPerMille": 0,
+              "openingChancePerMillePerSite": 1000,
+              "maxOpeningsPerMonth": 2
+            }
+            """;
+        var (_, empty) = OneIndustry(opening, siteCount: 3, occupancyPerMille: 0);
+        empty.LifecycleNews = (id, key, opened) => news.IndustryChanged(0, id, key, opened);
+        empty.AdvanceMonth(IndustryTestData.FirstDay(1950, 2), industryChanges: false);
+
+        Assert.Equal(0, empty.Count);
+        Assert.Equal(0, news.Count);
+    }
+
+    [Fact]
     public void IndustryOutsideItsEraDoesNotOpen()
     {
         var economy = """

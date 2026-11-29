@@ -125,7 +125,7 @@ internal static class FinanceWindow
         {
             if (goals.RatingCount == 0)
             {
-                return s.Get(simulation.Construction!.Player.HasInfiniteMoney ? "rating.pendingPractice" : "rating.pending");
+                return s.Get(goals.PracticeCompany ? "rating.pendingPractice" : "rating.pending");
             }
 
             var rating = goals.RatingAt(goals.RatingCount - 1 - yearsBack);
