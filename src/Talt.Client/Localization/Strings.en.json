@@ -1072,5 +1072,8 @@
   "intermodal.traffic": "Runways in use {busy}/{total} · Waiting to land {arrivals} · Waiting to take off {departures}",
   "intermodal.noCargo": "This model has no compatible cargo in this game.",
   "construction.reason.intermodal-needs-stops": "Choose at least two different compatible terminals for this line.",
-  "construction.reason.runway-too-short": "This aircraft needs a long runway at every airport on its line."
+  "construction.reason.runway-too-short": "This aircraft needs a long runway at every airport on its line.",
+  "construction.reason.lock-one-level": "A lock joins two adjacent tiles exactly one level apart.",
+  "construction.reason.dock-access": "A dock uses this waterway as its access.",
+  "construction.reason.stop-incompatible": "Ships or aircraft on this line cannot use this stop."
 }

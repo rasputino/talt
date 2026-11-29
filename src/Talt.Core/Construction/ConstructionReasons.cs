@@ -97,6 +97,9 @@ public static class ConstructionReasons
     public const string UnknownStationType = "unknown-station-type";
     public const string IntermodalNeedsStops = "intermodal-needs-stops";
     public const string RunwayTooShort = "runway-too-short";
+    public const string LockOneLevel = "lock-one-level";
+    public const string DockAccess = "dock-access";
+    public const string StopIncompatible = "stop-incompatible";
 
     /// <summary>An English description for logs and recorded sessions (players see localized texts).</summary>
     public static string Describe(string code) => code switch
@@ -151,6 +154,9 @@ public static class ConstructionReasons
         UnknownStationType => "The station type does not exist.",
         IntermodalNeedsStops => "The line needs at least two distinct terminals.",
         RunwayTooShort => "This aircraft requires a long runway.",
+        LockOneLevel => "A lock joins two adjacent tiles exactly one level apart.",
+        DockAccess => "A dock uses this waterway as its access.",
+        StopIncompatible => "Ships or aircraft on this line cannot use this stop.",
         NoDepot => "There is no depot of the company here.",
         UnknownModel => "The vehicle model does not exist.",
         ModelNotAvailable => "The vehicle model is not available this year.",
@@ -192,7 +198,7 @@ public static class ConstructionReasons
         TunnelNoExit, TunnelTooLong, TunnelBlocked, NotStraight, MotorwayJunction, NotARoad, TownNeedsRoad,
         UseRoadRemoval, NotACarriageway, TownRefuses,
         NoRoad, NotStraightRoad, NotFlat, AdjacentTwoStations, StationTooSpread, NoStation, StationRoad, UseStationTool,
-        NameTooLong, UnknownStationType,
+        NameTooLong, UnknownStationType, IntermodalNeedsStops, RunwayTooShort, LockOneLevel, DockAccess, StopIncompatible,
         NoDepot, UnknownModel, ModelNotAvailable, CargoNotAllowed, NoVehicle, NotInDepot, NoDepotReachable, HoldNotEmpty,
         NoLine, InvalidIndex, TooManyStops, LastStop, WrongKind, VehicleInTheWay, InvalidValue, DepotRoad, UseDepotTool,
         TooManyVehicles,

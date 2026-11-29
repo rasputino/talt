@@ -8,7 +8,8 @@
     { "path": "tests/Talt.Core.Tests/Saves/Fixtures/rich-v1.talt", "ticks": 1000, "loaded": "DA0B510C8C35D3F4", "continued": "44AFD9B5F9C91C3A" },
     { "path": "tests/Talt.Core.Tests/Saves/Fixtures/rich-catalog.talt", "ticks": 1000, "loaded": "E3A29C376D19122B", "continued": "0AFF2CDDEE6F8FCB" },
     { "path": "tests/Talt.Core.Tests/Saves/Fixtures/rich-statistics.talt", "ticks": 1000, "loaded": "EBDA5D2A4160A76E", "continued": "73E5530AACCD8F56" },
-    { "path": "tests/Talt.Core.Tests/Saves/Fixtures/rich-modes.talt", "ticks": 1000, "loaded": "485309FCC8F67B30", "continued": "8744D617FB41BD2B" }
+    { "path": "tests/Talt.Core.Tests/Saves/Fixtures/rich-modes.talt", "ticks": 1000, "loaded": "485309FCC8F67B30", "continued": "8744D617FB41BD2B" },
+    { "path": "tests/Talt.Core.Tests/Saves/Fixtures/rich-intermodal.talt", "ticks": 1000, "loaded": "0802E53757A22973", "continued": "5352E4D30541164A" }
   ],
   "replays": [
     { "name": "windows-reference", "session": "ci/sessions/windows-reference.json" },

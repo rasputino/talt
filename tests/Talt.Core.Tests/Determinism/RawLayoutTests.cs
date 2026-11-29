@@ -13,6 +13,7 @@ public class RawLayoutTests
     [InlineData(typeof(ulong))]
     [InlineData(typeof(VehicleState))]
     [InlineData(typeof(RoadVehicleState))]
+    [InlineData(typeof(Talt.Core.Intermodal.IntermodalMotion))] // Saved and hashed as raw bytes (feature 021).
     public void Dense_types_are_accepted(Type type) => Assert.True(RawLayout.IsDense(type), type.FullName);
 
     [Fact]

@@ -28,18 +28,20 @@ public sealed partial class IntermodalSystem
         }
 
         writer.WriteInt(_airports.Count);
-        foreach (var (station, airport) in _airports)
+        // Index loops: a SortedList enumerator is a heap object, and capture must not allocate (feature 014).
+        for (var i = 0; i < _airports.Count; i++)
         {
-            writer.WriteInt(station);
-            airport.WriteState(writer);
+            writer.WriteInt(_airports.GetKeyAtIndex(i));
+            _airports.GetValueAtIndex(i).WriteState(writer);
         }
 
         writer.WriteInt(_departures.Count);
-        foreach (var (key, last) in _departures)
+        for (var i = 0; i < _departures.Count; i++)
         {
+            var key = _departures.GetKeyAtIndex(i);
             writer.WriteInt(key.Line);
             writer.WriteBool(key.Air);
-            writer.WriteLong(last);
+            writer.WriteLong(_departures.GetValueAtIndex(i));
         }
     }
 
@@ -64,7 +66,12 @@ public sealed partial class IntermodalSystem
             v.Motion = reader.Read<IntermodalMotion>();
             reader.ReadListInto(v.Route);
             v.Hold.ReadState(reader);
-            if (!Enum.IsDefined(v.Phase) || !Terminals.TryGetStation(v.StationId, out _) ||
+            if (_game.Construction!.FindCompany(owner) is null)
+                throw reader.Fail("ship or aircraft owned by a missing company");
+            if (v.LineId >= 0 && (!Lines.Exists(v.LineId) || Lines.OwnerOf(v.LineId) != owner))
+                throw reader.Fail("ship or aircraft on a missing or foreign line");
+            if (!Enum.IsDefined(v.Phase) || !Terminals.TryGetStation(v.StationId, out var home) ||
+                Rules.Models[model].IsAircraft != (home.Runways > 0) ||
                 (v.TargetStationId >= 0 && !Terminals.TryGetStation(v.TargetStationId, out _)) ||
                 (uint)v.Motion.Tile >= (uint)(Map.Width * Map.Depth) || v.Motion.RoutePos < 0 || v.Motion.RoutePos > v.Route.Count ||
                 (uint)v.Cargo >= (uint)_game.Content.CargoCount)
@@ -141,18 +148,19 @@ public sealed partial class IntermodalSystem
         }
 
         hasher.Append(_airports.Count);
-        foreach (var (station, airport) in _airports)
+        for (var i = 0; i < _airports.Count; i++)
         {
-            hasher.Append(station);
-            airport.AppendTo(hasher);
+            hasher.Append(_airports.GetKeyAtIndex(i));
+            _airports.GetValueAtIndex(i).AppendTo(hasher);
         }
 
         hasher.Append(_departures.Count);
-        foreach (var (key, last) in _departures)
+        for (var i = 0; i < _departures.Count; i++)
         {
+            var key = _departures.GetKeyAtIndex(i);
             hasher.Append(key.Line);
             hasher.Append(key.Air ? 1 : 0);
-            hasher.Append(last);
+            hasher.Append(_departures.GetValueAtIndex(i));
         }
     }
 }
