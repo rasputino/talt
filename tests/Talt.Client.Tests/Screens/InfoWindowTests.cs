@@ -267,6 +267,30 @@ public class InfoWindowTests
     }
 
     [Fact]
+    public void IntervalClicksWithinOneTickAccumulate()
+    {
+        var session = Start(new NewGameOptions(ChunksPerSide: 4, VehicleCount: 0, Seed: 2));
+        var ui = UiTestKit.CreateContext();
+        var lines = session.RoadVehicles!.Lines;
+        var line = lines.Create(session.Construction.Player.Id, []);
+        var window = ui.Windows.Open(LineWindow.Create(new FakeVehicleUi(session), line));
+        var buttons = UiTestKit.Walk(window.Content!).OfType<Button>().ToArray();
+        var more = Assert.Single(buttons, b => b.Text?.Key == "line.interval.more");
+        var less = Assert.Single(buttons, b => b.Text?.Key == "line.interval.less");
+
+        more.Click();
+        more.Click();
+        more.Click();
+        less.Click();
+        session.Simulation.Tick();
+        Assert.Equal(2, lines.IntervalDays(line));
+
+        more.Click();
+        session.Simulation.Tick();
+        Assert.Equal(3, lines.IntervalDays(line));
+    }
+
+    [Fact]
     public void LineDirectorySortsProfitAndRetainsEmptyLines()
     {
         var session = Start(new NewGameOptions(ChunksPerSide: 4, VehicleCount: 0, Seed: 2));

@@ -373,13 +373,33 @@ internal static class LineWindow
         var input = rename.Add(new TextInput(lines.Exists(lineId) ? lines.NameOf(lineId) ?? string.Empty : string.Empty, LineRegistry.MaxNameLength) { MinWidth = 200 });
         rename.Add(new Button(TextRef.Of("line.rename"), () => session.Submit(new RenameLineCommand(company, lineId, input.Text))));
 
-        int Interval() => lines.Exists(lineId) ? lines.IntervalDays(lineId) : -1;
+        // Commands apply at the next tick: until then, further clicks build on the value already requested.
+        var pendingDays = -1;
+        var pendingTick = -1L;
+        int Interval()
+        {
+            if (!lines.Exists(lineId))
+            {
+                return -1;
+            }
+
+            if (pendingDays >= 0 && session.Simulation.CurrentTick <= pendingTick)
+            {
+                return pendingDays;
+            }
+
+            pendingDays = -1;
+            return lines.IntervalDays(lineId);
+        }
+
         void ChangeInterval(int change)
         {
             var days = Interval();
             if (days >= 0)
             {
-                session.Submit(new SetLineIntervalCommand(company, lineId, (int)Math.Clamp((long)days + change, 0, int.MaxValue)));
+                pendingDays = (int)Math.Clamp((long)days + change, 0, int.MaxValue);
+                pendingTick = session.Simulation.CurrentTick;
+                session.Submit(new SetLineIntervalCommand(company, lineId, pendingDays));
             }
         }
 
