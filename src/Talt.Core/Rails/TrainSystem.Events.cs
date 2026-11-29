@@ -660,24 +660,32 @@ public sealed partial class TrainSystem
             return -1;
         }
 
+        // A successor on sale wins (now, or at end of life when deferred). A successor retired since the rule was set
+        // falls back to same-model renewal, so one stale rule never blocks the rest of the consist.
         var due = _stations.Today - part.PurchaseDay >= model.LifeYears * 365;
-        if (rule.Target.Length > 0)
+        if (rule.Target.Length > 0 && (due || !rule.EndOfLifeOnly))
         {
-            return due || !rule.EndOfLifeOnly ? Rules.FindModel(rule.Target) : -1;
+            var target = Rules.FindModel(rule.Target);
+            if (target >= 0 && Rules.Models[target].AvailableIn(_state.Year))
+            {
+                return target;
+            }
         }
 
-        if (due && rule.Renew)
+        if (!due)
         {
-            if (model.AvailableIn(_state.Year))
-            {
-                return part.Model;
-            }
+            return -1;
+        }
 
-            if (!part.RenewalNotified)
-            {
-                Notify(VehicleNoticeKind.RenewalDue, train, -1);
-                part.RenewalNotified = true;
-            }
+        if (rule.Renew && model.AvailableIn(_state.Year))
+        {
+            return part.Model;
+        }
+
+        if (!part.RenewalNotified)
+        {
+            Notify(VehicleNoticeKind.RenewalDue, train, -1);
+            part.RenewalNotified = true;
         }
 
         return -1;

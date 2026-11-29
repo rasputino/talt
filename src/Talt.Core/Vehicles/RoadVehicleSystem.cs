@@ -223,6 +223,9 @@ public sealed partial class RoadVehicleSystem : IStateHashable, IVehicleOccupanc
 
     public int AgeDaysAt(int slot) => _ageDays[slot];
 
+    /// <summary>Test hook: ages a vehicle without simulating years of ticks.</summary>
+    internal void SetAgeDays(int slot, int days) => _ageDays[slot] = days;
+
     public int ReliabilityAt(int slot) => _reliability[slot];
 
     public int ServiceIntervalAt(int slot) => _serviceInterval[slot];

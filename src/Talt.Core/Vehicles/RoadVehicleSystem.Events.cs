@@ -651,9 +651,11 @@ public sealed partial class RoadVehicleSystem
 
         var due = _ageDays[slot] >= current.LifeYears * 365;
         ref var hot = ref _hot[slot];
-        if (rule.Target.Length == 0 && due && rule.Renew && !current.AvailableIn(_state.Year))
+        var index = ReplacementIndex(rule, _model[slot], due, current.AvailableIn(_state.Year));
+        if (index < 0)
         {
-            if (!hot.Has(RoadVehicleBits.RenewalNotified))
+            // Due, but neither the chosen successor (retired since the rule was set) nor the model itself is on sale.
+            if (due && !hot.Has(RoadVehicleBits.RenewalNotified))
             {
                 Notify(VehicleNoticeKind.RenewalDue, slot, -1);
                 hot.Flags |= RoadVehicleBits.RenewalNotified;
@@ -661,12 +663,6 @@ public sealed partial class RoadVehicleSystem
             return;
         }
 
-        if (!due && (rule.Target.Length == 0 || rule.EndOfLifeOnly))
-        {
-            return;
-        }
-
-        var index = rule.Target.Length == 0 ? _model[slot] : Rules.FindModel(rule.Target);
         var target = Rules.Models[index];
         var price = _finance?.Inflate(target.Price) ?? target.Price;
         var cost = price - ValueAt(slot);
@@ -690,6 +686,24 @@ public sealed partial class RoadVehicleSystem
         hot.Flags &= ~(RoadVehicleBits.RenewalNotified | RoadVehicleBits.BrokenDown);
         hot.BreakdownTicks = 0;
         Version++;
+    }
+
+    /// <summary>
+    /// The model a depot visit buys under <paramref name="rule"/>, or −1. A successor on sale wins (now, or at end of
+    /// life when deferred); otherwise a due vehicle with renewal enabled is renewed as the same model if it is still sold.
+    /// </summary>
+    private int ReplacementIndex(ReplacementRule rule, int model, bool due, bool modelOnSale)
+    {
+        if (rule.Target.Length > 0 && (due || !rule.EndOfLifeOnly))
+        {
+            var target = Rules.FindModel(rule.Target);
+            if (target >= 0 && Rules.Models[target].AvailableIn(_state.Year))
+            {
+                return target;
+            }
+        }
+
+        return due && rule.Renew && modelOnSale ? model : -1;
     }
 
     private void Service(int slot)

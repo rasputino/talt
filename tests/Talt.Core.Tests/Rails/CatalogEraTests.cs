@@ -28,6 +28,47 @@ public sealed class CatalogEraTests
     }
 
     [Fact]
+    public void DeferredRuleReplacesOnlyTheWagonAtEndOfLife()
+    {
+        var kit = new RailKit(startYear: 1985);
+        kit.Path((5, 20), (50, 20));
+        var depot = kit.Depot(4, 20, Core.Roads.Dir8.E);
+        var train = kit.Trains.Find(kit.Train(depot, wagons: 2, wagon: "wagon-hopper"))!;
+        var young = train.Parts[1];
+        var old = train.Parts[2];
+        old.PurchaseDay -= 30 * 365;
+        kit.Ok(new SetReplacementCommand(0, true, "wagon-hopper", "wagon-deepwell", true, false));
+        kit.Trains.ReplaceInDepot(train);
+        Assert.Equal("wagon-hopper", kit.Trains.ModelOf(young).Id);
+        Assert.Equal("wagon-deepwell", kit.Trains.ModelOf(old).Id);
+        Assert.Same(old, train.Parts[2]);
+        Assert.Equal(kit.Simulation.Date.DayNumber, old.PurchaseDay);
+    }
+
+    [Fact]
+    public void RetiredSuccessorFallsBackToRenewalWithoutBlockingTheOtherParts()
+    {
+        var kit = new RailKit(startYear: 1985);
+        kit.Path((5, 20), (50, 20));
+        var depot = kit.Depot(4, 20, Core.Roads.Dir8.E);
+        var train = kit.Trains.Find(kit.Train(depot, "loco-meridian", 2, "wagon-hopper"))!;
+        var power = train.Parts[0];
+        power.PurchaseDay -= 30 * 365;
+        // Restored from a save after the Fellward (sold 1950-1986) retired; the Meridian is sold until 1998.
+        kit.State.Player.RailReplacements.Set("loco-meridian", new ReplacementRule("loco-fellward", false, true));
+        kit.Ok(new SetReplacementCommand(0, true, "wagon-hopper", "wagon-deepwell", false, false));
+        kit.State.Year = 1990;
+        kit.Trains.ReplaceInDepot(train);
+        Assert.Equal("loco-meridian", kit.Trains.ModelOf(power).Id);
+        Assert.Equal(kit.Simulation.Date.DayNumber, power.PurchaseDay);
+        Assert.All(train.Parts.Skip(1), part => Assert.Equal("wagon-deepwell", kit.Trains.ModelOf(part).Id));
+        while (kit.Trains.Notices.TryDequeue(out var notice))
+        {
+            Assert.NotEqual(VehicleNoticeKind.RenewalDue, notice.Kind);
+        }
+    }
+
+    [Fact]
     public void RetiredLocomotiveNotifiesOnceAndNewRulePreservesFreight()
     {
         var kit = new RailKit(startYear: 1985);
