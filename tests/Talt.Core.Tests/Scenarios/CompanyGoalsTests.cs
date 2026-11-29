@@ -192,6 +192,18 @@ public class CompanyGoalsTests
         Assert.True(loaded.LatestRating!.Value.Practice);
     }
 
+    [Fact]
+    public void LegacySandboxWithFiniteMoneyEarnsOnlyPracticeRatings()
+    {
+        // Recordings and saves before feature 020 can combine the no-bankruptcy Sandbox with finite money.
+        var game = FinanceKit.Flat(new FinanceSettings(Sandbox: true)).Simulation;
+        Assert.False(game.Construction!.Player.HasInfiniteMoney);
+        Assert.True(game.Goals!.PracticeCompany);
+        RunYear(game);
+        Assert.True(game.Goals.LatestRating!.Value.Practice);
+        Assert.True(RoundTrip(game).Goals!.LatestRating!.Value.Practice);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

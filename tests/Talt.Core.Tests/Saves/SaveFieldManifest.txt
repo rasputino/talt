@@ -842,6 +842,7 @@ CompanyGoals._rating = saved
 CompanyGoals._cargo = derived
 CompanyGoals._player = ref
 CompanyGoals._practiceAtClose = saved
+CompanyGoals._sandbox = derived # from CORE finance settings
 CompanyGoals._ratings = saved
 CompanyGoals._towns = ref
 CompanyGoals._wordsPerRow = derived

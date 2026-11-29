@@ -67,7 +67,7 @@ public sealed partial class CompanyGoals
         Required = reader.ReadLong();
         _practiceAtClose = reader.ReadBool();
         if (Progress < 0 || Progress > Money.Limit || Required < 0
-            || (_practiceAtClose && (!_player.HasInfiniteMoney || Status == GoalStatus.Active))
+            || (_practiceAtClose && (!PracticeCompany || Status == GoalStatus.Active))
             || (Scenario is null && (Status != GoalStatus.Active || Progress != 0 || Required != 0))
             || (Scenario?.Kind == GoalKind.Cargo && Required != Scenario.Target)
             || (Scenario?.Kind == GoalKind.TownArrivals && (Required > _towns.Count || Progress > Required))
@@ -107,7 +107,7 @@ public sealed partial class CompanyGoals
             var profitPoints = reader.ReadInt(0, _rating.ProfitPoints);
             var servicePoints = reader.ReadInt(0, _rating.ServicePoints);
             var practice = reader.ReadBool();
-            if ((practice && !_player.HasInfiniteMoney) || (!practice && i > 0 && _ratings[^1].Practice)
+            if ((practice && !PracticeCompany) || (!practice && i > 0 && _ratings[^1].Practice)
                 || profitPoints != Points(profit, _rating.ProfitTarget, _rating.ProfitPoints)
                 || servicePoints != Points(volume, _rating.ServiceTarget, _rating.ServicePoints))
             {
