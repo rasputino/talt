@@ -1,6 +1,5 @@
 using Talt.Core.Construction;
 using Talt.Core.Rails;
-using Talt.Core.Roads;
 
 namespace Talt.Client.Construction;
 
@@ -101,31 +100,14 @@ internal static class RailToolOptions
         return faces >= last ? (SignalKind.None, 0) : (Signal, faces + 1);
     }
 
-    /// <summary>The entrance of a depot on the tile: towards a neighbouring track end, else east.</summary>
+    /// <summary>
+    /// The entrance of a depot on the tile: towards the track it can reach (the game builds the connector track), or
+    /// towards a free tile when there is no track near.
+    /// </summary>
     public static int DepotDirection(ConstructionState state, (int X, int Z) tile)
     {
         ArgumentNullException.ThrowIfNull(state);
-        for (var d = 0; d < 8; d += 2)
-        {
-            var x = tile.X + Dir8.OffsetX(d);
-            var z = tile.Z + Dir8.OffsetZ(d);
-            if (state.Map.Contains(x, z) && state.Rails.HasRail(state.Map.Index(x, z)) && Dir8.Count(state.Rails.LinksAt(state.Map.Index(x, z))) <= 1)
-            {
-                return d;
-            }
-        }
-
-        for (var d = 0; d < 8; d += 2)
-        {
-            var x = tile.X + Dir8.OffsetX(d);
-            var z = tile.Z + Dir8.OffsetZ(d);
-            if (state.Map.Contains(x, z) && state.Rails.HasRail(state.Map.Index(x, z)))
-            {
-                return d;
-            }
-        }
-
-        return Dir8.E;
+        return RailDepotAccess.ChooseDirection(state, Company.PlayerId, tile.X, tile.Z);
     }
 
     /// <summary>The depot id on a tile, or −1.</summary>
