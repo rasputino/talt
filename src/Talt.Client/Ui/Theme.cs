@@ -49,6 +49,18 @@ internal sealed class Theme
 
     /// <summary>Construction preview: tiles of the dragged area that do not change.</summary>
     public required UiColor PreviewArea { get; init; }
+
+    /// <summary>Station catchment: the tint over its tiles (review: must read on snow and white ground).</summary>
+    public required UiColor CatchmentFill { get; init; }
+
+    /// <summary>Station catchment: the dark outline around its border and between tiles.</summary>
+    public required UiColor CatchmentEdge { get; init; }
+
+    /// <summary>Road and rail preview: the fill of the planned path (same blue as the catchment).</summary>
+    public required UiColor PathFill { get; init; }
+
+    /// <summary>Road and rail preview: the dark outline around the planned path.</summary>
+    public required UiColor PathEdge { get; init; }
     public required UiColor Background { get; init; }
 
     /// <summary>Income and positive money figures (feature 011).</summary>
@@ -123,6 +135,10 @@ internal sealed class Theme
             PreviewSkipped = C("previewSkipped"),
             PreviewRemove = C("previewRemove"),
             PreviewArea = C("previewArea"),
+            CatchmentFill = C("catchmentFill"),
+            CatchmentEdge = C("catchmentEdge"),
+            PathFill = C("pathFill"),
+            PathEdge = C("pathEdge"),
             Background = C("background"),
             Positive = C("positive"),
             Negative = C("negative"),

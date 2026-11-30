@@ -12,13 +12,15 @@ namespace Talt.Core.Tests.Determinism;
 /// same state; parallel and sequential runs agree and the fingerprint is pinned so every CI platform must agree.
 /// </summary>
 /// <remarks>
+/// Changed by the town street playtest review: towns now grow on their own street lattice, so every map game's
+/// roads, buildings and town state differ.
 /// Regenerate the golden only when station rules, their data file, industries, towns, construction, finance or map
 /// generation change on purpose.
 /// </remarks>
 public class StationReplayTests
 {
     // Feature 017 hashes the expanded company ledger and the station and town observations from the January close.
-    private const string ExpectedAtTick2000 = "3961153F48E862C1";
+    private const string ExpectedAtTick2000 = "3BD0BC7A635C2E62";
 
     private static readonly ScenarioSettings Settings = new(
         Seed: 31,

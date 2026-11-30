@@ -1,11 +1,14 @@
 using System.Text.Json;
+using Talt.Core.Simulation;
 
 namespace Talt.Core.Construction;
 
 /// <summary>
 /// Clears a rectangle (data-model.md ConstructionAction.ClearAreaCommand, contracts/commands.md
-/// <c>clearArea</c>): removes trees and demolishes the company's own objects, paying the removal costs.
-/// Objects of towns or other companies are left standing (shown as problems in the preview).
+/// <c>clearArea</c>): removes trees and demolishes the company's own construction, paying the removal costs:
+/// roads, track and signals, station pieces and warehouses, road and rail depots, and terminals such as
+/// canals, locks, docks and airports. Construction of other companies is left standing (shown as
+/// problems in the preview), and town streets go only while the town allows it and its streets stay connected.
 /// </summary>
 public sealed record ClearAreaCommand(int CompanyId, int X0, int Z0, int X1, int Z1) : ConstructionCommand(CompanyId)
 {
@@ -23,6 +26,70 @@ public sealed record ClearAreaCommand(int CompanyId, int X0, int Z0, int X1, int
         writer.WriteNumber("z0", Z0);
         writer.WriteNumber("x1", X1);
         writer.WriteNumber("z1", Z1);
+    }
+
+    /// <summary>
+    /// Keeps the registries that do not live in the tiles (station pieces, road and rail depots and terminals)
+    /// in step with the demolished tiles, as their own removal actions do. Undo restores tiles but not those
+    /// registries, so it is cleared whenever one of them changed.
+    /// </summary>
+    protected override void Committed(GameSimulation simulation)
+    {
+        ArgumentNullException.ThrowIfNull(simulation);
+        var state = simulation.Construction!;
+        var map = state.Map;
+        var registriesChanged = false;
+        foreach (var change in state.Plan.Changes)
+        {
+            if (change.OldObject == change.NewObject)
+            {
+                continue;
+            }
+
+            var tile = change.Index;
+            var x = tile % map.Width;
+            var z = tile / map.Width;
+            switch (change.OldObject)
+            {
+                case TileObjectKind.Station:
+                    if (state.Terminals.TryGetAt(tile, out _))
+                    {
+                        // A terminal owns its station part: removing the facility removes both.
+                        state.Terminals.Remove(state, x, z);
+                        registriesChanged = true;
+                    }
+                    else if (state.Stations?.HasPiece(tile) == true)
+                    {
+                        // A whole warehouse goes with its first tile; the rest find nothing left.
+                        state.Stations.RemovePieceAt(x, z);
+                        registriesChanged = true;
+                    }
+
+                    break;
+                case TileObjectKind.Depot:
+                    if (state.Depots is not null && state.Depots.TryGetAt(tile, out var depotId))
+                    {
+                        state.Depots.Remove(depotId);
+                        registriesChanged = true;
+                    }
+
+                    break;
+                case TileObjectKind.RailDepot:
+                    var depot = state.RailDepots.IndexAtTile(tile);
+                    if (depot >= 0)
+                    {
+                        state.RailDepots.Remove(state.RailDepots.IdAt(depot));
+                        registriesChanged = true;
+                    }
+
+                    break;
+            }
+        }
+
+        if (registriesChanged)
+        {
+            state.Undo.Clear();
+        }
     }
 
     protected override void Plan(ConstructionState state, ConstructionPlanner planner, ConstructionPlan plan) =>

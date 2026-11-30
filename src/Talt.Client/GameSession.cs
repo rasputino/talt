@@ -426,7 +426,8 @@ internal sealed partial class GameSession
     }
 
     /// <summary>Adds the industries that have models to the frame's model batch.</summary>
-    public void AppendIndustryModels(ModelBatch batch)
+    /// <param name="ghost">Draws them see-through (visual options).</param>
+    public void AppendIndustryModels(ModelBatch batch, bool ghost = false)
     {
         ArgumentNullException.ThrowIfNull(batch);
         var industries = Simulation.Industries;
@@ -445,7 +446,7 @@ internal sealed partial class GameSession
                 x + (kind.FootprintWidth % 2 == 0 ? 0f : 0.5f),
                 Game.Map.HeightAt(x, z),
                 z + (kind.FootprintDepth % 2 == 0 ? 0f : 0.5f));
-            batch.Add(entry.Variant(slot), position, 0f, Vector3.One, (slot * 37 % 100) / 100f);
+            batch.Add(entry.Variant(slot), position, 0f, Vector3.One, (slot * 37 % 100) / 100f, ghost);
         }
     }
 

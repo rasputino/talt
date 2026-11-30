@@ -84,6 +84,7 @@ public static class WorldBuilder
         var waterLevel = map.WaterLevels[i];
         var type = (TerrainType)map.Terrain[i];
         var flags = (TileTraits)map.Flags[i];
+        var forest = Scenery.Kind(map.SceneryData[i]) != 0;
         var surface = Math.Max(height, (int)waterLevel);
         var top = Math.Max(surface, previousSurface);
         // Materials depend on the depth below the top voxel, so rewrite a few voxels below the lower surface too.
@@ -92,7 +93,7 @@ public static class WorldBuilder
         {
             var material = y >= surface ? VoxelMaterial.Air
                 : y >= height ? VoxelMaterial.Water
-                : Material(type, flags, y, height - 1);
+                : Material(type, flags, forest, y, height - 1);
             if (material != VoxelMaterial.Air || world.GetChunk(ChunkCoord.FromVoxel(x, y, z)) is not null)
             {
                 world.SetVoxel(x, y, z, material);
@@ -115,18 +116,19 @@ public static class WorldBuilder
                 var waterLevel = map.WaterLevels[i];
                 var type = (TerrainType)map.Terrain[i];
                 var flags = (TileTraits)map.Flags[i];
+                var forest = Scenery.Kind(map.SceneryData[i]) != 0;
                 var topVoxel = height - 1;
 
                 for (var y = 0; y < Math.Max(height, (int)waterLevel); y++)
                 {
-                    var material = y >= height ? VoxelMaterial.Water : Material(type, flags, y, topVoxel);
+                    var material = y >= height ? VoxelMaterial.Water : Material(type, flags, forest, y, topVoxel);
                     layers[y >> Chunk.SizeBits].WritableVoxels[lx + (lz << Chunk.SizeBits) + ((y & Chunk.Mask) << (Chunk.SizeBits * 2))] = material;
                 }
             }
         }
     }
 
-    private static VoxelMaterial Material(TerrainType type, TileTraits flags, int y, int top)
+    private static VoxelMaterial Material(TerrainType type, TileTraits flags, bool forest, int y, int top)
     {
         var depth = top - y;
         if ((flags & (TileTraits.Sea | TileTraits.Lake | TileTraits.River)) != 0)
@@ -140,7 +142,7 @@ public static class WorldBuilder
             TerrainType.Beach => depth <= 2 ? VoxelMaterial.Sand : VoxelMaterial.Stone,
             TerrainType.Rock => VoxelMaterial.Stone,
             TerrainType.Snow => depth == 0 ? VoxelMaterial.Snow : VoxelMaterial.Stone,
-            _ => depth == 0 ? VoxelMaterial.Grass : depth <= 2 ? VoxelMaterial.Dirt : VoxelMaterial.Stone,
+            _ => depth == 0 ? forest ? VoxelMaterial.ForestFloor : VoxelMaterial.Grass : depth <= 2 ? VoxelMaterial.Dirt : VoxelMaterial.Stone,
         };
     }
 }

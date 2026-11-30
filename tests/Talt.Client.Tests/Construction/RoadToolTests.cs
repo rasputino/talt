@@ -96,14 +96,14 @@ public class RoadToolTests
         }
 
         var tools = new ToolController();
-        tools.Select(ConstructionTool.RemoveRoad);
+        tools.Select(ConstructionTool.Clear);
         tools.Press((12, 5));
         tools.Hover((14, 5));
         tools.UpdatePreview(state);
         var theme = Talt.Client.Ui.Theme.Load();
         var boxes = new PreviewBoxes();
 
-        boxes.Build(tools.Preview, tools.PreviewResult.Succeeded, state.Map, theme, ConstructionTool.RemoveRoad.Removes);
+        boxes.Build(tools.Preview, tools.PreviewResult.Succeeded, state.Map, theme, ConstructionTool.Clear.Removes);
         var removal = boxes.Boxes.ToArray();
         boxes.Build(tools.Preview, tools.PreviewResult.Succeeded, state.Map, theme);
         var building = boxes.Boxes.ToArray();
@@ -113,6 +113,42 @@ public class RoadToolTests
         Assert.All(removal, b => Assert.True(b.Color.X > 0.5f && b.Color.Y > 0.4f && b.Color.Z < 0.2f, $"{b.Color}"));
         Assert.NotEqual(building[0].Color, removal[0].Color);
         Assert.False(ConstructionTool.Road.Removes);
+        Assert.True(ConstructionTool.Clear.Removes);
+    }
+
+    [Fact]
+    public void RoadPreview_IsABluePathWithADarkOutline()
+    {
+        // Play-test review: the blue with a dark edge reads on grass.
+        RoadToolOptions.Reset();
+        var state = FlatState();
+        var tools = new ToolController();
+        tools.Select(ConstructionTool.Road);
+        tools.Press((5, 5));
+        tools.Hover((15, 5));
+        tools.UpdatePreview(state);
+        var theme = Talt.Client.Ui.Theme.Load();
+        var boxes = new PreviewBoxes();
+
+        boxes.Build(tools.Preview, tools.PreviewResult.Succeeded, state.Map, theme, path: true);
+        var all = boxes.Boxes.ToArray();
+
+        Assert.True(tools.PreviewResult.Succeeded, tools.PreviewResult.ReasonCode);
+        Assert.True(ConstructionTool.Road.IsPath);
+        Assert.True(ConstructionTool.Rail.IsRail && !ConstructionTool.Rail.IsPath);
+        Assert.Equal(tools.Preview.ChangeCount, all.Count(b => b.Color == Linear(theme.PathFill)));
+        Assert.True(all.Count(b => b.Color == Linear(theme.PathEdge)) >= 20);
+
+        static System.Numerics.Vector4 Linear(Talt.Client.Ui.UiColor color)
+        {
+            static float Channel(byte value)
+            {
+                var c = value / 255f;
+                return c <= 0.04045f ? c / 12.92f : MathF.Pow((c + 0.055f) / 1.055f, 2.4f);
+            }
+
+            return new System.Numerics.Vector4(Channel(color.R), Channel(color.G), Channel(color.B), color.A / 255f);
+        }
     }
 
     [Fact]

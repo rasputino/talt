@@ -12,7 +12,10 @@ namespace Talt.Core.Tests.Determinism;
 /// trains on lines) records and replays to the same state; parallel and sequential runs agree and the fingerprint is
 /// pinned so every CI platform must agree.
 /// </summary>
-/// <remarks>Regenerate the golden only when rail rules, their data file, construction, stations or map generation change on purpose.</remarks>
+/// <remarks>Regenerate the golden only when rail rules, their data file, construction, stations or map generation change on purpose.
+/// Changed by the town street playtest review: towns now grow on their own street lattice, so every map game's
+/// roads, buildings and town state differ.
+/// </remarks>
 public class RailReplayTests
 {
     // Changed on purpose: feature 013, trains carry destination cargo (051623FE7E98467D before); then the seeder levels
@@ -20,7 +23,7 @@ public class RailReplayTests
     // Feature 016 extends the hashed road model rules and sale windows (A71D30A0AD70B669 before).
     // Feature 017 includes attributed line accounts, dispatch clocks, rail passages, and company, station and town histories.
     // Feature 020 includes the first recorded arrival and monthly delivery records.
-    private const string ExpectedAtTick3000 = "3D75B726EE601B75";
+    private const string ExpectedAtTick3000 = "909D6B35B268F578";
 
     private static readonly ScenarioSettings Settings = new(
         Seed: 41,

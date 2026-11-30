@@ -12,6 +12,10 @@ public sealed partial class TownRegistry
         writer.WriteArray(_centreZ);
         writer.WriteArray(_siteIndex);
         writer.WriteArray(_pattern);
+        writer.WriteArray(_gridX);
+        writer.WriteArray(_gridZ);
+        writer.WriteArray(_blockX);
+        writer.WriteArray(_blockZ);
         foreach (var name in _names)
         {
             writer.WriteString(name);
@@ -55,7 +59,12 @@ public sealed partial class TownRegistry
         Buildings.WriteState(writer);
     }
 
-    internal void ReadState(SaveReader reader)
+    /// <summary>
+    /// Reads the section, migrating older layouts (research R11). Version 1 predates the street lattice: such a
+    /// save keeps the streets it already has and gets the default block size, with the lattice phase taken from
+    /// each town centre, so it can keep growing in blocks without the town moving.
+    /// </summary>
+    internal void ReadState(SaveReader reader, int version)
     {
         if (reader.ReadInt() != Count)
         {
@@ -66,6 +75,26 @@ public sealed partial class TownRegistry
         reader.ReadInto<int>(_centreZ);
         reader.ReadInto<int>(_siteIndex);
         reader.ReadInto<byte>(_pattern);
+        if (version >= 2)
+        {
+            reader.ReadInto<byte>(_gridX);
+            reader.ReadInto<byte>(_gridZ);
+            reader.ReadInto<byte>(_blockX);
+            reader.ReadInto<byte>(_blockZ);
+        }
+        else
+        {
+            var size = Rules.Growth.BlockSize;
+            Array.Fill(_blockX, (byte)size);
+            Array.Fill(_blockZ, (byte)size);
+            Array.Fill(_gridX, (byte)0);
+            Array.Fill(_gridZ, (byte)0);
+            for (var town = 0; town < Count; town++)
+            {
+                _gridX[town] = (byte)TownGrid.Mod(_centreX[town], size);
+                _gridZ[town] = (byte)TownGrid.Mod(_centreZ[town], size);
+            }
+        }
         for (var i = 0; i < _names.Length; i++)
         {
             _names[i] = reader.ReadString()!;

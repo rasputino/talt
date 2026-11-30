@@ -143,34 +143,6 @@
         "................"
       ]
     },
-    "removeTerminal": {
-      "palette": {
-        "w": "#379BB6",
-        "h": "#A1D5DF",
-        "g": "#658752",
-        "p": "#EBD8A0",
-        "d": "#475563",
-        "r": "#F26E60"
-      },
-      "rows": [
-        "................",
-        "................",
-        "................",
-        "...rr.......rr..",
-        "....rr.....rr...",
-        ".....rr...rr....",
-        "......rr.rr.....",
-        ".......rrr......",
-        ".wwwwwwrrrwwwww.",
-        ".wwwwwrrwrrwwww.",
-        ".wwwwrrwwwrrwww.",
-        ".wwwrrwwwwwrrww.",
-        "...rr.......rr..",
-        "................",
-        "................",
-        "................"
-      ]
-    },
     "pause": {
       "palette": { "#": "#F1F4F7", "+": "#A9B6C3" },
       "rows": [
@@ -738,27 +710,6 @@
         "................"
       ]
     },
-    "removeRoad": {
-      "palette": {"k": "#4F5258", "w": "#E8E4D4", "r": "#D9534F"},
-      "rows": [
-        "................",
-        ".....kkkkkk.....",
-        ".r...kkkkkk...r.",
-        ".rr..kkkwkk..rr.",
-        "..rr.kkkwkk.rr..",
-        "...rrkkkkkkrr...",
-        "....rrkkkkrr....",
-        ".....rrwkrr.....",
-        ".....rrwkrr.....",
-        "....rrkkkkrr....",
-        "...rrkkkkkkrr...",
-        "..rr.kkkwkk.rr..",
-        ".rr..kkkwkk..rr.",
-        ".r...kkkkkk...r.",
-        ".....kkkkkk.....",
-        "................"
-      ]
-    },
     "oneWay": {
       "palette": {"k": "#4F5258", "w": "#E8E4D4"},
       "rows": [
@@ -948,27 +899,6 @@
         "................"
       ]
     },
-    "removeDepot": {
-      "palette": {"w": "#7D6B5A", "r": "#3F5A73", "x": "#D9483B"},
-      "rows": [
-        "................",
-        "...rrrrrrrrrr...",
-        "..rrrrrrrrrrrr..",
-        ".wwwwwwwwwwwwww.",
-        ".ww..........ww.",
-        ".ww.x......x.ww.",
-        ".ww..x....x..ww.",
-        ".ww...x..x...ww.",
-        ".ww....xx....ww.",
-        ".ww....xx....ww.",
-        ".ww...x..x...ww.",
-        ".ww..x....x..ww.",
-        ".ww.x......x.ww.",
-        "................",
-        "................",
-        "................"
-      ]
-    },
     "demand": {
       "palette": {"r": "#E24A3A", "w": "#F1F4F7", "k": "#2B2F36"},
       "rows": [
@@ -1008,27 +938,6 @@
         ".wkokwoooowkokw.",
         ".wkkkw....wkkkw.",
         "..www......www..",
-        "................"
-      ]
-    },
-    "removeStation": {
-      "palette": {"p": "#9AA3AC", "b": "#2E77C8", "x": "#D9483B"},
-      "rows": [
-        "................",
-        "..pp............",
-        "..pp..bbbbbbbb..",
-        "..pp..bbbbbbbb..",
-        "..pp....x....x..",
-        "..pp.....x..x...",
-        "..pp......xx....",
-        "..pp......xx....",
-        "..pp.....x..x...",
-        "..pp....x....x..",
-        "..pp...x......x.",
-        "..pp............",
-        "..pp............",
-        "pppppppppppppppp",
-        "................",
         "................"
       ]
     },
@@ -1112,27 +1021,6 @@
         "hhhpkrkkkkrkphhh",
         "ssssssrssrssssss",
         "rrrrrrrrrrrrrrrr",
-        "................",
-        "................"
-      ]
-    },
-    "removeRail": {
-      "palette": {"r": "#B8B4AC", "s": "#7A5A3A", "x": "#D9483B"},
-      "rows": [
-        "................",
-        "................",
-        "..s..s..s..s..s.",
-        "rrrrrrrrrrrrrrrr",
-        "..s..s..s..s..s.",
-        "..s..x..s..sx.s.",
-        "..s..sx.s..x..s.",
-        "..s..s.xs.xs..s.",
-        "..s..s..xx.s..s.",
-        "..s..s..xx.s..s.",
-        "..s..s.xs.xs..s.",
-        "..s..sx.s..x..s.",
-        "rrrrrrrrrrrrrrrr",
-        "..s..s..s..s..s.",
         "................",
         "................"
       ]
@@ -1263,27 +1151,6 @@
         "................"
       ]
     },
-    "removeRailDepot": {
-      "palette": {"r": "#B8B4AC", "s": "#7A5A3A", "o": "#5A3F73", "w": "#7D6B5A", "d": "#2B2F36", "x": "#D9483B"},
-      "rows": [
-        "................",
-        "................",
-        "...oooooooooo...",
-        "..oooooooooooo..",
-        ".oooooooooooooo.",
-        ".wwwwwwwwwwwwww.",
-        ".ww.x......x.ww.",
-        ".ww.dxddddxd.ww.",
-        ".ww.ddxddxdd.ww.",
-        ".ww.dddxxddd.ww.",
-        ".ww.ddxddxdd.ww.",
-        ".ww.dxddddxd.ww.",
-        "rrrrrrrrrrrrrrrr",
-        "..s..s..s..s..s.",
-        "rrrrrrrrrrrrrrrr",
-        "................"
-      ]
-    },
     "railType": {
       "palette": {"r": "#B8B4AC", "s": "#7A5A3A", "y": "#F2D23C"},
       "rows": [
@@ -1322,6 +1189,112 @@
         "..kk..kk..kk.kk.",
         "..kk..kk..kk.kk.",
         "rrrrrrrrrrrrrrrr",
+        "................",
+        "................"
+      ]
+    },
+    // Toolbar column buttons (playtest 2026-11-29): one category per construction column.
+    "groupTerrain": {
+      "palette": {"g": "#6FBF4A", "d": "#8A5A32", "y": "#F2B33D"},
+      "rows": [
+        "................",
+        "................",
+        ".......gg.......",
+        "......gggg......",
+        ".....gggggg.....",
+        "....gggggggg....",
+        "...gggggggggg...",
+        "..dddddddddddd..",
+        "..dddddddddddd..",
+        "..ddyyyyyyyydd..",
+        "..dddddddddddd..",
+        "..dddddddddddd..",
+        "................",
+        "................",
+        "................",
+        "................"
+      ]
+    },
+    "groupRoads": {
+      "palette": {"k": "#4F5258", "w": "#E8E4D4"},
+      "rows": [
+        "................",
+        "................",
+        ".kkkkkkkkkkkkkk.",
+        ".kkkkkkkkkkkkkk.",
+        ".wwwwwwwwwwwwww.",
+        ".kkkkkkkkkkkkkk.",
+        ".kkkkkkkkkkkkkk.",
+        "................",
+        ".kkkkkkkkkkkkkk.",
+        ".kkkkkkkkkkkkkk.",
+        ".wwwwwwwwwwwwww.",
+        ".kkkkkkkkkkkkkk.",
+        ".kkkkkkkkkkkkkk.",
+        "................",
+        "................",
+        "................"
+      ]
+    },
+    "groupStations": {
+      "palette": {"b": "#2E77C8", "w": "#DCE9F7", "p": "#9AA3AC"},
+      "rows": [
+        "................",
+        "................",
+        ".bbbbbbbbbbbbbb.",
+        ".bbbbbbbbbbbbbb.",
+        ".wwwwwwwwwwwwww.",
+        ".pppppppppppppp.",
+        ".pp..........pp.",
+        ".pp..........pp.",
+        ".pp..........pp.",
+        ".pp..........pp.",
+        ".pppppppppppppp.",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................"
+      ]
+    },
+    "groupRail": {
+      "palette": {"r": "#B8B4AC", "s": "#7A5A3A"},
+      "rows": [
+        "................",
+        "................",
+        "...s..s..s..s...",
+        ".rrrrrrrrrrrrrr.",
+        ".rrrrrrrrrrrrrr.",
+        "...s..s..s..s...",
+        "...s..s..s..s...",
+        ".rrrrrrrrrrrrrr.",
+        ".rrrrrrrrrrrrrr.",
+        "...s..s..s..s...",
+        "...s..s..s..s...",
+        ".rrrrrrrrrrrrrr.",
+        "................",
+        "................",
+        "................",
+        "................"
+      ]
+    },
+    "groupTerminals": {
+      "palette": {"w": "#379BB6", "h": "#A1D5DF", "d": "#8A5A32", "y": "#F2B33D"},
+      "rows": [
+        "................",
+        "................",
+        "..dddd...yyyy...",
+        "..dddd...yyyy...",
+        "..dddd...yyyy...",
+        "..dddd...yyyy...",
+        "..dddddddddddd..",
+        "..dddddddddddd..",
+        "..wwwwwwwwwwww..",
+        "..whhhhwwwwwwww.",
+        "..wwwwwwwwwwww..",
+        "..whhhwwwhhhwww.",
+        "..wwwwwwwwwwww..",
+        "................",
         "................",
         "................"
       ]
@@ -1595,6 +1568,27 @@
         "..dwwwwttwwwwd..",
         "..dddddddddddd..",
         "................",
+        "................",
+        "................",
+        "................"
+      ]
+    },
+    "eye": {
+      "palette": { "#": "#2B3A45", "w": "#E8EDF2", "o": "#101820" },
+      "rows": [
+        "................",
+        "................",
+        "................",
+        "....########....",
+        "..##wwwwwwww##..",
+        ".#wwwwwwwwwwww#.",
+        "#wwwww####wwwww#",
+        "#wwww##oo##wwww#",
+        "#wwww##oo##wwww#",
+        "#wwwww####wwwww#",
+        ".#wwwwwwwwwwww#.",
+        "..##wwwwwwww##..",
+        "....########....",
         "................",
         "................",
         "................"

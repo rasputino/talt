@@ -37,7 +37,7 @@ internal static class SaveSystemSections
                 construction.RailDepots.ReadState(r);
                 s.Trains!.SignalBlocks.ReadState(r, construction.Rails.EverUsed, version);
             }),
-        new("TOWN", 1, s => s.Towns is not null, (s, w) => s.Towns!.WriteState(w), (s, r, _) => s.Towns!.ReadState(r)),
+        new("TOWN", 2, s => s.Towns is not null, (s, w) => s.Towns!.WriteState(w), (s, r, version) => s.Towns!.ReadState(r, version)),
         new("INDY", 1, _ => true, (s, w) => s.Industries.WriteState(w), (s, r, _) => s.Industries.ReadState(r)),
         new("STNS", 1, s => s.Stations is not null, (s, w) => s.Stations!.WriteState(w), (s, r, _) => s.Stations!.ReadState(r)),
         new("FINA", 1, s => s.Finance is not null, (s, w) => s.Finance!.WriteState(w), (s, r, _) => s.Finance!.ReadState(r)),

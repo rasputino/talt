@@ -7,6 +7,7 @@ using Talt.Client.Picking;
 using Talt.Client.Rendering;
 using Talt.Client.Ui;
 using Talt.Client.Ui.Widgets;
+using Talt.Client.Ui.Windows;
 using Talt.Core.Construction;
 using Talt.Core.Roads;
 using Talt.Core.Simulation;
@@ -38,6 +39,7 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
     private readonly DemandOverlay? _demandOverlay;
     private readonly NetworkOverlay? _networkOverlay;
     private bool _showLayerControls;
+    private bool _showVisualControls;
     private readonly HighlightBox[] _highlights = new HighlightBox[2];
     private readonly StackPanel _messages = new(Orientation.Vertical) { Spacing = 4 };
     private readonly List<double> _messageExpiry = [];
@@ -47,6 +49,12 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
     private readonly Panel _confirmInfinite;
     private readonly ToolController _tools = new();
     private readonly PreviewBoxes _previewBoxes = new();
+
+    /// <summary>Open construction column of the toolbar; -1 hides every construction column (playtest 2026-11-29).</summary>
+    private int _openColumn = (int)ToolColumn.Terrain;
+
+    /// <summary>The toolbar columns, in the order of their category buttons.</summary>
+    private static readonly ToolColumn[] ToolColumns = Enum.GetValues<ToolColumn>();
     private readonly TreeInstances _trees = new();
     private readonly DecorScatter _decor = new();
     private readonly Panel _cursorLabel;
@@ -63,6 +71,7 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
     private bool _rightCancelledDrag; // The press already cancelled a drag, so its release does not also put the tool away.
     private bool _pausedByMenu;
     private bool _gameOverShown;
+    private UiWindow? _railStationOptions; // Its options window, open exactly while its tool is active (review C).
 
     // Line-building mode (feature 012, FR-036): clicked stations go to a line (existing, or new on Esc).
     private readonly List<int> _lineModeStations = [];
@@ -145,8 +154,22 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
     /// <summary>The construction tool and its preview (feature 006).</summary>
     internal ToolController Tools => _tools;
 
+    /// <summary>The toolbar construction column open right now, or -1 (playtest 2026-11-29).</summary>
+    internal int OpenColumn => _openColumn;
+
     /// <summary>True while a tool drag is in progress (picking must keep running then).</summary>
     public bool IsToolDragging => _tools.IsDragging;
+
+    /// <summary>
+    /// Tiles whose trees are drawn see-through while a construction tool shows its preview, so the
+    /// ground under them is visible (render only; the trees themselves are unchanged).
+    /// </summary>
+    public (int X0, int Z0, int X1, int Z1)? GhostArea { get; private set; }
+
+    /// <summary>Whether the tree at <paramref name="position"/> is in the tool's preview area.</summary>
+    public bool GhostsTree(Vector3 position) => GhostArea is { } area
+        && (int)position.X >= area.X0 && (int)position.X <= area.X1
+        && (int)position.Z >= area.Z0 && (int)position.Z <= area.Z1;
 
     /// <summary>Ghost preview boxes of the current tool (feature 006).</summary>
     public ReadOnlySpan<BoxInstance> PreviewBoxes => _previewBoxes.Boxes;
@@ -184,10 +207,13 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
         _decor.Update(_session.Construction.Map, _session.Construction.Objects, _camera.Target, _session.SceneryVersion, density);
 
     /// <summary>Rebuilds the trees around the camera target when needed; true when they changed.</summary>
-    public bool UpdateTrees() => _trees.Update(_session.Construction.Map, _camera.Target, _session.SceneryVersion);
+    public bool UpdateTrees() => _trees.Update(_session.Construction.Map, _camera.Target, _session.SceneryVersion, _camera.Distance);
 
     /// <summary>Buttons of the top bar and toolbar (for tests and tooltips checks).</summary>
     internal List<Button> HudButtons { get; } = [];
+
+    /// <summary>Buttons of the visual options panel: trees, buildings and decoration (for tests).</summary>
+    internal List<Button> VisualButtons { get; } = [];
 
     public void Update(double deltaSeconds)
     {
@@ -213,6 +239,7 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
         ShowLatestNews();
         DrainVehicleNotices();
         ExpireMessages();
+        SyncRailStationOptions(); // Esc, a right click or another tool put the station tool away.
     }
 
     /// <summary>Finds the object under the cursor and prepares the highlight boxes (call after the vehicles are built).</summary>
@@ -284,11 +311,9 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
 
                 return true;
             case "toolDepot":
-            case "toolRemoveDepot":
             case "toolRail":
             case "toolRailBridge":
             case "toolRailTunnel":
-            case "toolRemoveRail":
             case "toolElectrify":
             case "toolSignal":
             case "toolRailStation":
@@ -297,9 +322,7 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
             case "toolDock":
             case "toolSmallAirport":
             case "toolLargeAirport":
-            case "toolRemoveTerminal":
             case "toolRailDepot":
-            case "toolRemoveRailDepot":
                 ToggleTool(actionId);
                 return true;
             case "railType":
@@ -309,7 +332,10 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
                 RailToolOptions.CycleSignal();
                 return true;
             case "railStationShape":
-                RailToolOptions.CycleStation();
+                OpenRailStationOptions();
+                return true;
+            case "rotatePlacement":
+                RotatePlacement();
                 return true;
             case "trains":
                 OpenTrains();
@@ -327,7 +353,6 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
             case "toolRoad":
             case "toolBridge":
             case "toolTunnel":
-            case "toolRemoveRoad":
             case "toolOneWay":
             case "toolMotorway":
             case "toolMotorwayExit":
@@ -335,7 +360,6 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
             case "toolBusStop":
             case "toolTruckStop":
             case "toolWarehouse":
-            case "toolRemoveStation":
                 ToggleTool(actionId);
                 return true;
             case "warehouseSize":
@@ -847,15 +871,22 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
             Tooltip = TextRef.Of("hud.date.tooltip"),
         });
         bar.Add(new Spacer { Fill = true });
+        HudButtons.Add(bar.Add(new Button(null, () => ToggleOverlayPanel(layers: false), "eye")
+        {
+            Style = ButtonStyle.Flat,
+            IsSelected = () => _showVisualControls,
+            Tooltip = TextRef.Of("visual.options.tooltip"),
+        }));
         if (_networkOverlay is { } networkOverlay)
         {
-            HudButtons.Add(bar.Add(new Button(TextRef.Of("map.layers"), () => _showLayerControls = !_showLayerControls)
+            HudButtons.Add(bar.Add(new Button(TextRef.Of("map.layers"), () => ToggleOverlayPanel(layers: true))
             {
                 IsSelected = () => _showLayerControls,
                 Tooltip = TextRef.Of("map.layers.tooltip"),
             }));
-            AddLayerControls(root, networkOverlay);
         }
+
+        AddLayerControls(root, _networkOverlay);
         bar.Add(new Label(TextRef.Dynamic(() => (long)runner.Speed, s => s.FormatSpeed(runner.Speed))) { Color = TextColor.Muted, Margin = new Thickness(0, 0, 8, 0) });
         HudButtons.Add(bar.Add(new Button(null, () => HandleAction("pause", false), "pause")
         {
@@ -898,51 +929,47 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
             HudButtons.Add(tools.Add(ToolButton("removeVehicle", _session.SubmitRemoveVehicle, "toolbar.removeVehicle.tooltip", "removeVehicle")));
         }
 
-        // Construction tools: terrain (feature 006) in this column, roads (feature 007) in a second one.
-        var roadToolbar = root.Add(new Panel
+        // Construction tools in one column per category (playtest 2026-11-29): the first column carries a
+        // button per category, shows its column and hides whichever column was open, so the five columns no
+        // longer take the left edge all the time. Shortcuts keep selecting a tool of a hidden column.
+        var columnTools = new StackPanel[ToolColumns.Length];
+        var columnArea = root.Add(new StackPanel(Orientation.Horizontal) { Spacing = 6 });
+        columnArea.HorizontalAlignment = Alignment.Start;
+        columnArea.VerticalAlignment = Alignment.Start;
+        columnArea.Margin = new Thickness(12 + theme.ToolbarWidth, theme.TopBarHeight + 8, 0, 0);
+        for (var i = 0; i < ToolColumns.Length; i++)
         {
-            Style = PanelStyle.Panel,
-            HorizontalAlignment = Alignment.Start,
-            VerticalAlignment = Alignment.Start,
-            Width = theme.ToolbarWidth,
-            Margin = new Thickness(12 + theme.ToolbarWidth, theme.TopBarHeight + 8, 0, 0),
-            Padding = new Thickness(4),
-        });
-        var roadTools = roadToolbar.Add(new StackPanel(Orientation.Vertical) { Spacing = 4 });
-        // Station tools (feature 010) in a third column.
-        var stationToolbar = root.Add(new Panel
-        {
-            Style = PanelStyle.Panel,
-            HorizontalAlignment = Alignment.Start,
-            VerticalAlignment = Alignment.Start,
-            Width = theme.ToolbarWidth,
-            Margin = new Thickness(18 + (2 * theme.ToolbarWidth), theme.TopBarHeight + 8, 0, 0),
-            Padding = new Thickness(4),
-        });
-        var stationTools = stationToolbar.Add(new StackPanel(Orientation.Vertical) { Spacing = 4 });
-        // Rail tools (feature 015) in a fourth column.
-        var railToolbar = root.Add(new Panel
-        {
-            Style = PanelStyle.Panel,
-            HorizontalAlignment = Alignment.Start,
-            VerticalAlignment = Alignment.Start,
-            Width = theme.ToolbarWidth,
-            Margin = new Thickness(24 + (3 * theme.ToolbarWidth), theme.TopBarHeight + 8, 0, 0),
-            Padding = new Thickness(4),
-        });
-        var railTools = railToolbar.Add(new StackPanel(Orientation.Vertical) { Spacing = 4 });
-        var terminalTools = root.Add(new Panel
-        {
-            Style = PanelStyle.Panel, HorizontalAlignment = Alignment.Start, VerticalAlignment = Alignment.Start,
-            Width = theme.ToolbarWidth, Margin = new Thickness(30 + (4 * theme.ToolbarWidth), theme.TopBarHeight + 8, 0, 0),
-            Padding = new Thickness(4),
-        }).Add(new StackPanel(Orientation.Vertical) { Spacing = 4 });
+            var index = i;
+            var panel = columnArea.Add(new Panel
+            {
+                Style = PanelStyle.Panel,
+                VerticalAlignment = Alignment.Start,
+                Width = theme.ToolbarWidth,
+                Padding = new Thickness(4),
+                VisibleWhen = () => _openColumn == index,
+            });
+            columnTools[i] = panel.Add(new StackPanel(Orientation.Vertical) { Spacing = 4 });
+        }
+
+        var roadTools = columnTools[(int)ToolColumn.Roads];
+        var stationTools = columnTools[(int)ToolColumn.Stations];
+        var railTools = columnTools[(int)ToolColumn.Rail];
+        var terminalTools = columnTools[(int)ToolColumn.Terminals];
         foreach (var tool in ConstructionTool.All)
         {
             var button = ToolButton(tool.Id, () => ToggleTool(tool.ActionId), $"tool.{tool.Id}.tooltip", tool.ActionId);
             button.IsSelected = () => _tools.Active == tool;
-            var column = tool.IsTerminal ? terminalTools : tool.IsRail ? railTools : tool.IsStation || tool.IsDepot ? stationTools : tool.Shape == DragShape.Area || tool == ConstructionTool.Clear ? tools : roadTools;
-            HudButtons.Add(column.Add(button));
+            HudButtons.Add(columnTools[(int)tool.Column].Add(button));
+        }
+
+        // One button per construction category: it opens its column, or closes it when it is the open one.
+        // The icon is named after the column ("groupTerrain", "groupRoads"...).
+        foreach (var column in ToolColumns)
+        {
+            var chosen = column;
+            var button = ToolButton($"group{chosen}", () => ToggleColumn(chosen), $"toolbar.column.{ColumnKey(chosen)}.tooltip");
+            button.IsSelected = () => _openColumn == (int)chosen;
+            HudButtons.Add(tools.Add(button));
         }
 
         var stationRules = _session.Simulation.Stations?.Rules ?? Talt.Core.Stations.StationRules.Default;
@@ -1020,14 +1047,32 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
         return root;
     }
 
-    private void AddLayerControls(Panel root, NetworkOverlay overlay)
+    private void ToggleOverlayPanel(bool layers)
+    {
+        if (layers)
+        {
+            _showLayerControls = !_showLayerControls;
+        }
+        else
+        {
+            _showVisualControls = !_showVisualControls;
+        }
+    }
+
+    private void AddLayerControls(Panel root, NetworkOverlay? overlay)
     {
         var panel = root.Add(new Panel
         {
             Style = PanelStyle.Panel, HorizontalAlignment = Alignment.End, VerticalAlignment = Alignment.Start,
             Margin = new Thickness(0, _host.Ui.Theme.TopBarHeight + 8, 8, 0), Padding = new Thickness(8),
-            VisibleWhen = () => _showLayerControls || overlay.Traffic || overlay.Routes,
+            VisibleWhen = () => _showVisualControls || (overlay is not null && (_showLayerControls || overlay.Traffic || overlay.Routes)),
         }).Add(new StackPanel { Spacing = 4 });
+        AddVisualControls(panel);
+        if (overlay is null)
+        {
+            return;
+        }
+
         var buttons = panel.Add(new StackPanel { Spacing = 3, VisibleWhen = () => _showLayerControls });
         buttons.Add(new Button(TextRef.Of("map.routes"), () => overlay.Routes = !overlay.Routes) { IsSelected = () => overlay.Routes });
         buttons.Add(new Button(TextRef.Of("map.areas"), () => overlay.Areas = !overlay.Areas) { IsSelected = () => overlay.Areas });
@@ -1087,6 +1132,47 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
         }
     }
 
+    /// <summary>The visual options: trees, buildings and decoration, see-through or hidden (saved in the settings).</summary>
+    private void AddVisualControls(StackPanel panel)
+    {
+        var section = panel.Add(new StackPanel { Spacing = 3, VisibleWhen = () => _showVisualControls });
+        section.Add(new Label(TextRef.Of("visual.heading"), TextSize.Small));
+        VisualButtons.Add(section.Add(ModeButton("visual.trees", () => _host.Settings.Trees, mode => _host.Settings.Trees = mode)));
+        VisualButtons.Add(section.Add(ModeButton("visual.buildings", () => _host.Settings.Buildings, mode => _host.Settings.Buildings = mode)));
+        VisualButtons.Add(section.Add(ModeButton("visual.decor", () => _host.Settings.Decor, mode => _host.Settings.Decor = mode)));
+        section.Add(new Label(TextRef.Of("visual.note"), TextSize.Small) { Wrap = true, Width = 190, Color = TextColor.Muted });
+    }
+
+    /// <summary>A button showing the current mode; each click moves to the next one and saves it.</summary>
+    private Button ModeButton(string labelKey, Func<SceneryMode> get, Action<SceneryMode> set)
+    {
+        var tooltipKey = labelKey + ".tooltip";
+        return new Button(TextRef.Dynamic(() => (long)get(), s => s.Format(labelKey, ("mode", s.Get(ModeKey(get()))))), () =>
+        {
+            set(get() switch
+            {
+                SceneryMode.Normal => SceneryMode.Transparent,
+                SceneryMode.Transparent => SceneryMode.Hidden,
+                _ => SceneryMode.Normal,
+            });
+            _host.ApplySettings();
+        }, null)
+        {
+            Tooltip = TextRef.Dynamic(() => (long)get(), s => s.Format(tooltipKey, ("mode", s.Get(ModeKey(get()))))),
+        };
+    }
+
+    private static string ModeKey(SceneryMode mode) => mode switch
+    {
+        SceneryMode.Transparent => "visual.mode.transparent",
+        SceneryMode.Hidden => "visual.mode.hidden",
+        _ => "visual.mode.normal",
+    };
+
+    /// <summary>Road and rail tools draw their preview as a blue path with a dark edge (play-test review).</summary>
+    private static bool IsPathPreview(ConstructionTool? tool) =>
+        tool is { Removes: false } && (tool.IsPath || (tool.IsRail && !tool.IsStation && !tool.IsDepot));
+
     private void CentreOnSegment(Vector3? centre)
     {
         if (centre is { } position)
@@ -1133,7 +1219,7 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
             Height = 36,
         };
 
-    private static Button ToolButton(string icon, Action onClick, string tooltip, string action) =>
+    private static Button ToolButton(string icon, Action onClick, string tooltip, string? action = null) =>
         new(null, onClick, icon)
         {
             Style = ButtonStyle.Flat,
@@ -1141,6 +1227,20 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
             ShortcutAction = action,
             Height = 36,
         };
+
+    /// <summary>The toolbar columns, in the order of the category buttons.</summary>
+    private static string ColumnKey(ToolColumn column) => column switch
+    {
+        ToolColumn.Roads => "roads",
+        ToolColumn.Stations => "stations",
+        ToolColumn.Rail => "rail",
+        ToolColumn.Terminals => "terminals",
+        _ => "terrain",
+    };
+
+    /// <summary>Shows a construction column, hiding the one that was open; on the open one, hides them all.</summary>
+    private void ToggleColumn(ToolColumn column) =>
+        _openColumn = _openColumn == (int)column ? -1 : (int)column;
 
     private void ToggleTool(string actionId)
     {
@@ -1157,6 +1257,64 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
         if (_tools.Active is not null)
         {
             _selected = PickResult.None;
+            _openColumn = (int)_tools.Active.Column; // A shortcut also shows a tool of a hidden column.
+        }
+
+        SyncRailStationOptions();
+    }
+
+    /// <summary>
+    /// Keeps the rail station options window and the station tool together (playtest review C): the window is open
+    /// exactly while the tool is active, so putting the tool away (its button, another tool, Esc or a right click)
+    /// closes it, and closing it (its X or Esc) puts the tool away instead of leaving its button lit.
+    /// </summary>
+    private void SyncRailStationOptions()
+    {
+        if (_tools.Active == ConstructionTool.RailStation)
+        {
+            OpenRailStationOptions();
+        }
+        else if (_railStationOptions is { } window && _host.Ui.Windows.IsOpen(window))
+        {
+            _host.Ui.Windows.Close(window);
+        }
+    }
+
+    /// <summary>Opens (or focuses) the rail station options window (playtest review C).</summary>
+    private void OpenRailStationOptions()
+    {
+        var stationRules = _session.Simulation.Stations?.Rules ?? Talt.Core.Stations.StationRules.Default;
+        var window = RailStationWindow.Create(_host.Ui, stationRules, _session.Construction.RailRules);
+        var opened = _host.Ui.Windows.Open(window);
+        if (opened == window)
+        {
+            window.Closed += closed =>
+            {
+                if (_railStationOptions == closed)
+                {
+                    _railStationOptions = null;
+                }
+
+                if (_tools.Active == ConstructionTool.RailStation)
+                {
+                    _tools.Select(null); // Closing the options leaves the tool, so its button goes dark.
+                }
+            };
+        }
+
+        _railStationOptions = opened;
+    }
+
+    /// <summary>
+    /// The "rotate placement" key turns the station the rail station tool would build, and its preview with it.
+    /// Other placements take their orientation from the map (a stop sits on its road, depots face their road or
+    /// track, docks and airports have no orientation), so there is nothing else to turn yet.
+    /// </summary>
+    private void RotatePlacement()
+    {
+        if (_tools.Active == ConstructionTool.RailStation)
+        {
+            RailToolOptions.Rotate();
         }
     }
 
@@ -1171,12 +1329,14 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
         var toolChanged = _tools.UpdatePreview(state);
         if (toolChanged || (!_tools.HasPreview && highlightKey != _highlightKey))
         {
+            UpdateGhostArea();
             _highlightKey = highlightKey;
             _boxesVersion++;
             _catchment.Reset();
             if (_tools.HasPreview)
             {
-                _previewBoxes.Build(_tools.Preview, _tools.PreviewResult.Succeeded, state.Map, _host.Ui.Theme, _tools.Active?.Removes == true);
+                _previewBoxes.Build(_tools.Preview, _tools.PreviewResult.Succeeded, state.Map, _host.Ui.Theme,
+                    _tools.Active?.Removes == true, IsPathPreview(_tools.Active));
                 if (stations is not null && _tools.Active == ConstructionTool.RailStation && _tools.Preview.HasArea)
                 {
                     // Feature 015: the catchment of the whole platform rectangle.
@@ -1213,6 +1373,56 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
         _cursorLabel.Visible = _tools.HasPreview && overWorld;
         var scale = _host.Ui.Scale;
         _cursorLabel.Margin = new Thickness((cursor.X / scale) + 18, (cursor.Y / scale) + 18, 0, 0);
+    }
+
+    /// <summary>
+    /// Marks the tiles under the active tool's preview (plus a small margin) so their trees are drawn
+    /// see-through: while building, the ground and the ghost must be visible. The area is the cursor
+    /// tile, the dragged area and the bounds of the planned changes.
+    /// </summary>
+    private void UpdateGhostArea()
+    {
+        if (_tools.Active is null || !_tools.HasPreview)
+        {
+            GhostArea = null;
+            return;
+        }
+
+        int x0 = int.MaxValue, z0 = int.MaxValue, x1 = int.MinValue, z1 = int.MinValue;
+        if (_tools.HoverTile is { } hover)
+        {
+            (x0, z0, x1, z1) = (hover.X, hover.Z, hover.X, hover.Z);
+        }
+
+        if (_tools.Preview.HasArea)
+        {
+            var area = _tools.Preview.Area;
+            (x0, z0, x1, z1) = (Math.Min(x0, area.X0), Math.Min(z0, area.Z0), Math.Max(x1, area.X1), Math.Max(z1, area.Z1));
+        }
+
+        var width = _session.Construction.Map.Width;
+        foreach (var change in _tools.Preview.Changes)
+        {
+            var x = change.Index % width;
+            var z = change.Index / width;
+            (x0, z0, x1, z1) = (Math.Min(x0, x), Math.Min(z0, z), Math.Max(x1, x), Math.Max(z1, z));
+        }
+
+        foreach (var problem in _tools.Preview.Problems)
+        {
+            var x = problem.Index % width;
+            var z = problem.Index / width;
+            (x0, z0, x1, z1) = (Math.Min(x0, x), Math.Min(z0, z), Math.Max(x1, x), Math.Max(z1, z));
+        }
+
+        if (x0 > x1)
+        {
+            GhostArea = null;
+            return;
+        }
+
+        const int Margin = 2;
+        GhostArea = (x0 - Margin, z0 - Margin, x1 + Margin, z1 + Margin);
     }
 
     private Panel BuildCursorLabel()
