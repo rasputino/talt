@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Numerics;
 using System.Text;
 using Talt.Client.Localization;
+using Talt.Client.Rendering;
 using Talt.Client.Ui;
 using Talt.Client.Ui.Widgets;
 using Talt.Client.Ui.Windows;
@@ -57,6 +58,22 @@ internal interface IVehicleUi
 internal static class VehicleTexts
 {
     public static string ModelName(Strings s, VehicleModel model) => s.Get(model.NameKey);
+
+    /// <summary>A road model's figures: price, capacity, speed, running cost, reliability and life.</summary>
+    public static string ModelFigures(Strings s, IVehicleUi ui, VehicleModel model)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        ArgumentNullException.ThrowIfNull(ui);
+        ArgumentNullException.ThrowIfNull(model);
+        var finance = ui.Session.Simulation.Finance;
+        return s.Format("depot.model", ("name", ModelName(s, model)),
+            ("price", ui.Money(finance?.Inflate(model.Price) ?? model.Price, s)),
+            ("capacity", model.Capacity.ToString(CultureInfo.InvariantCulture)),
+            ("speed", model.SpeedKmh.ToString(CultureInfo.InvariantCulture)),
+            ("running", ui.Money(finance?.QuoteRunningCost(model.RunningCostPerYear) ?? model.RunningCostPerYear, s)),
+            ("life", model.LifeYears.ToString(CultureInfo.InvariantCulture)),
+            ("reliability", (model.Reliability / 10).ToString(CultureInfo.InvariantCulture)));
+    }
 
     /// <summary>Index of the choice whose value is <paramref name="value"/>, or −1; a loop, as a predicate lambda would allocate every frame.</summary>
     public static int ChoiceIndex(List<DropdownChoice> choices, int value)
@@ -263,6 +280,17 @@ internal static class DepotWindow
             foreach (var id in inside)
             {
                 var row = panel.Add(new StackPanel(Orientation.Horizontal) { Spacing = 6 });
+                var slot = vehicles.SlotOf(id);
+                if (slot >= 0)
+                {
+                    var model = vehicles.ModelAt(slot);
+                    row.Add(new VehicleImage(session.CatalogModels, "vehicle:" + model.Id, (uint)model.Color, ThumbnailAngle.Side)
+                    {
+                        VerticalAlignment = Alignment.Center,
+                        Width = 40,
+                    });
+                }
+
                 row.Add(new Button(TextRef.Dynamic(() => vehicles.Version, s => VehicleTexts.VehicleName(s, vehicles, id)), () => ui.OpenVehicle(id)) { MinWidth = 200 });
                 row.Add(new Button(TextRef.Of("vehicle.start"), () => session.Submit(new StartVehicleCommand(company, id, true))));
                 row.Add(new Button(TextRef.Of("vehicle.sell"), () => session.Submit(new SellVehicleCommand(company, id))));
@@ -270,17 +298,11 @@ internal static class DepotWindow
         }));
 
         content.Add(new Label(TextRef.Of("depot.buy"), TextSize.Title) { Margin = new Thickness(0, 6, 0, 0) });
-        DepotCatalog.Add(content, session, false, (panel, m) =>
+        DepotCatalog.Add(content, ui, false, (panel, m) =>
         {
             var model = vehicles.Rules.Models[m];
             var row = panel.Add(new StackPanel(Orientation.Vertical) { Spacing = 2 });
-            row.Add(new Label(TextRef.Dynamic(() => 0, s => s.Format("depot.model", ("name", VehicleTexts.ModelName(s, model)),
-                ("price", ui.Money(session.Simulation.Finance?.Inflate(model.Price) ?? model.Price, s)),
-                ("capacity", model.Capacity.ToString(CultureInfo.InvariantCulture)),
-                ("speed", model.SpeedKmh.ToString(CultureInfo.InvariantCulture)),
-                ("running", ui.Money(session.Simulation.Finance?.QuoteRunningCost(model.RunningCostPerYear) ?? model.RunningCostPerYear, s)),
-                ("life", model.LifeYears.ToString(CultureInfo.InvariantCulture)),
-                ("reliability", (model.Reliability / 10).ToString(CultureInfo.InvariantCulture))))) { Wrap = true, Width = 360 });
+            row.Add(new Label(TextRef.Dynamic(() => 0, s => VehicleTexts.ModelFigures(s, ui, model))) { Wrap = true, Width = 360 });
             var cargos = new List<DropdownChoice>();
             for (var c = 0; c < session.Simulation.Content.CargoCount; c++)
             {
@@ -291,9 +313,7 @@ internal static class DepotWindow
                 }
             }
 
-            row.Add(new Label(TextRef.Dynamic(() => 0, s => s.Format("catalog.cargo",
-                ("cargo", cargos.Count == 0 ? s.Get("catalog.none") : string.Join(", ", Enumerable.Range(0, session.Simulation.Content.CargoCount)
-                    .Where(model.Carries).Select(c => VehicleTexts.CargoName(s, session, c))))))) { Wrap = true, Width = 360 });
+            row.Add(new Label(TextRef.Dynamic(() => 0, s => DepotCatalog.CargoList(s, session, model.Carries))) { Wrap = true, Width = 360 });
             var chosen = 0;
             var buy = row.Add(new StackPanel(Orientation.Horizontal) { Spacing = 6 });
             if (cargos.Count > 1)
@@ -304,7 +324,7 @@ internal static class DepotWindow
             buy.Add(new Button(TextRef.Of("depot.buyButton"), () =>
                 session.Submit(new BuyVehicleCommand(company, depotId, model.Id, (string)cargos[Math.Min(chosen, cargos.Count - 1)].Value))));
         });
-        window.Content = new ScrollArea(content) { MaxHeight = 420 };
+        window.Content = new ScrollArea(content) { MaxHeight = 560 };
         return window;
     }
 }

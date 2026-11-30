@@ -1452,6 +1452,43 @@ drop-downs found their selection with a `FindIndex` lambda (now a loop). Graphs 
 monthly history the simulation does not keep yet; they come with the statistics ring buffers of
 feature 017.
 
+**Depot catalogs and vehicle thumbnails (playtest review E):** the road and rail depots and the dock and
+airport windows sell vehicles from a grid of tiles instead of a drop-down (`Screens/CatalogGrid.cs`,
+`DepotCatalog.cs`). Each `CatalogTile` shows a three-quarter picture of the model, its name and a short
+caption (price with speed or capacity); the full figures are in the tooltip and, for the selected tile, in
+the details under the grid with the buy buttons and (depots) the replacement rule. The rail grid has
+"Locomotives" and "Wagons" tabs. Models are listed again only when the year changes (era availability);
+retired depot models stay at the end, dimmed, so their replacement rule can still be set. The rail depot
+lists the trains inside in a framed panel: a header row (name, open, start, sell, remove the selected
+vehicle) over a strip of side-view pictures of the locomotive and wagons, front first, wrapped by a
+`WrapPanel` and bottom-aligned so wheels line up; clicking a picture selects that vehicle. The road depot
+shows the same side picture next to each vehicle.
+
+The pictures come from the shipped voxel models, never hand-drawn images:
+
+1. `Rendering/VoxelThumbnail` draws a `VoxModel` on the CPU: the long axis across the picture with the
+   model's front (+Z) on the left, every voxel painted back to front as a front square, a roof strip and,
+   in the three-quarter angle, a right-hand side (an oblique projection with half a voxel of offset per
+   voxel of depth; the side angle only lifts the roof a third of a voxel). Faces are shaded 1.22 / 1.0 /
+   0.68 like the sun from above, paint voxels (role alpha of the `ModelLibrary` palette row) are multiplied
+   by the vehicle colour as `models.wgsl` does, and a dark outline is added so the picture reads on any panel.
+2. `Ui/VehicleThumbnails` (one per `UiAtlas`) caches pictures by model key, colour, angle and voxel size,
+   and copies each new one into its own area of the interface atlas. Drawing is then one icon quad,
+   sampled with the nearest filter so voxels stay crisp. When the atlas is full it returns nothing and
+   the widget draws a box in the vehicle colour.
+3. `Ui/Widgets/VehicleImage` resolves its picture once per interface scale (a field read afterwards):
+   catalog tiles fit the largest whole voxel size into the tile, strips use 4 logical pixels per voxel so
+   vehicles keep their true relative lengths.
+
+Pictures are made the first time a window shows them (a few dozen models at most per scale), never in
+steady frames: the depot window frame test and the depot-strip test run under `AllocationAssert`.
+Measured on the Windows Ryzen 7 160 host (Debug test build, warm): all 33 shipped vehicle models at both
+angles (66 pictures, at scale 100 %) take 10.5 ms in total, about 0.16 ms each, and 141 000 texels of
+the 1024 × 1024 atlas; after the font, the icons and every picture the atlas is filled to row 558 of 1024,
+so a second interface scale still fits.
+The ship and aircraft catalog shows the same grid without tabs. `CatalogPreview` (the side elevation drawn
+as one rectangle per voxel every frame) is gone.
+
 ### Interface cost (feature 005)
 
 BenchmarkDotNet, short job, AMD Ryzen 7 160, 2026-11-23 (`UiFrameBenchmarks`, `PickingBenchmarks`):
@@ -1735,7 +1772,7 @@ scripts in `ci/` that also run locally (`pwsh ci/check-fingerprints.ps1`).
 
 ## Vehicle catalog and eras (016)
 
-The validated road and rolling-stock catalogs span 1950–2050 with ten road models, twelve powered rail models and seven wagons. Each permanent model ID identifies a localized purchase entry and an original voxel body. The client builds a side elevation from that body at selection time. A calendar-year change refreshes the selection and announces introductions. The rail planner checks track availability for track, bridges, tunnels and conversions.
+The validated road and rolling-stock catalogs span 1950–2050 with ten road models, twelve powered rail models and seven wagons. Each permanent model ID identifies a localized purchase entry and an original voxel body. The client draws catalog and depot pictures from that body (see "Depot catalogs and vehicle thumbnails"). A calendar-year change refreshes the selection and announces introductions. The rail planner checks track availability for track, bridges, tunnels and conversions.
 
 Companies own separate road and rail replacement policies keyed by stable model IDs. `ReplacementCompatibility` is the one rule for which model may replace which: a newer model on sale this year, with the same cargo category on roads (categories partition the cargo, so this also fixes kind and cargo) and the same kind with a common cargo on rails. `SetReplacementCommand` validates with it and the depot catalog lists its targets from it, so the interface never offers a target the command rejects. The command serializer records settings and timing. A depot visit prices the trade against current resale value and validates capacity and company funds before booking it. Trains check the combined cost and length before changing any part. Parts keep their positions, running-cost registrations and cargo holds. The rail purchase day and road age determine end of life. The one-shot missing-successor flag is part of the vehicle fingerprint. Feature 014's serialization fields and compatibility defaults are described in [the persistence contract](../specs/016-vehicle-catalog-eras/contracts/persistence.md).
 

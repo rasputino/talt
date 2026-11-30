@@ -1,5 +1,6 @@
 using System.Globalization;
 using Talt.Client.Localization;
+using Talt.Client.Rendering;
 using Talt.Client.Ui;
 using Talt.Client.Ui.Widgets;
 using Talt.Client.Ui.Windows;
@@ -43,6 +44,25 @@ internal static class TrainTexts
             _ => s.Get("vehicle.target.none"),
         };
         return s.Format($"train.status.{TrainSystem.StatusOf(train).ToString().ToLowerInvariant()}", ("target", target));
+    }
+
+    /// <summary>A locomotive's or wagon's catalog figures.</summary>
+    public static string ModelFigures(Strings s, IVehicleUi ui, RollingStockModel model)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        ArgumentNullException.ThrowIfNull(ui);
+        ArgumentNullException.ThrowIfNull(model);
+        var finance = ui.Session.Simulation.Finance;
+        return s.Format(model.Kind == RollingStockKind.Locomotive ? "railDepot.locomotive" : "railDepot.wagon",
+            ("name", s.Get(model.NameKey)),
+            ("price", ui.Money(finance?.Inflate(model.Price) ?? model.Price, s)),
+            ("capacity", model.Capacity.ToString(CultureInfo.InvariantCulture)),
+            ("speed", model.SpeedKmh.ToString(CultureInfo.InvariantCulture)),
+            ("power", model.PowerKw.ToString("N0", s.Culture)),
+            ("mass", model.MassTonnes.ToString(CultureInfo.InvariantCulture)),
+            ("running", ui.Money(finance?.QuoteRunningCost(model.RunningCostPerYear) ?? model.RunningCostPerYear, s)),
+            ("life", model.LifeYears.ToString(CultureInfo.InvariantCulture)),
+            ("reliability", (model.Reliability / 10).ToString(CultureInfo.InvariantCulture)));
     }
 
     /// <summary>The consist: parts, length, mass and power.</summary>
@@ -185,9 +205,10 @@ internal static class TrainWindow
 }
 
 /// <summary>
-/// The rail depot window (FR-011, FR-029, clarification Q3): the trains inside with their parts (remove a part, sell, start,
-/// open), and the locomotives and wagons offered this year with their figures; a wagon is added to the selected train, a
-/// locomotive starts a new train (or joins the selected one).
+/// The rail depot window (FR-011, FR-029, clarification Q3, playtest review E): a framed list of the trains inside, each
+/// drawn as a strip of side-view pictures of its locomotive and wagons in order (click a vehicle to select it, then
+/// remove it; open, start or sell the train), and the purchase grid with locomotives and wagons on separate tabs. A
+/// wagon is added to the selected train; a locomotive starts a new train (or joins the selected one).
 /// </summary>
 internal static class RailDepotWindow
 {
@@ -202,10 +223,15 @@ internal static class RailDepotWindow
         var window = new UiWindow(Kind, TextRef.Of("railDepot.title")) { Key = $"railDepot:{depotId}" };
         var content = new StackPanel(Orientation.Vertical) { Spacing = 6 };
         var selected = -1;
+        var selectedPart = -1;
+
+        bool PartSelected(int trainId) => selected == trainId && selectedPart >= 0 && trains.Find(trainId) is { } t && selectedPart < t.Parts.Count;
 
         content.Add(new Label(TextRef.Of("depot.inside"), TextSize.Title));
-        content.Add(new RebuildingPanel(() => trains.Version ^ ((long)selected << 40) ^ (session.Simulation.CurrentTick / 20 << 20), panel =>
+        var frame = content.Add(new Panel { Style = PanelStyle.Input, Padding = new Thickness(6) });
+        frame.Add(new RebuildingPanel(() => trains.Version ^ (session.Simulation.CurrentTick / 20 << 20), panel =>
         {
+            panel.Spacing = 4;
             var any = false;
             for (var slot = 0; slot < trains.Count; slot++)
             {
@@ -215,30 +241,64 @@ internal static class RailDepotWindow
                     continue;
                 }
 
-                any = true;
-                var id = train.Id;
-                if (selected < 0 || trains.Find(selected) is not { Mode: TrainMode.InDepot })
+                if (any)
                 {
-                    selected = id;
+                    panel.Add(new Separator());
                 }
 
-                var row = panel.Add(new StackPanel(Orientation.Horizontal) { Spacing = 6 });
-                row.Add(new Button(TextRef.Dynamic(() => trains.Version, s => TrainTexts.Name(s, trains, id)), () => selected = id)
+                any = true;
+                var id = train.Id;
+                if (selected < 0 || trains.Find(selected) is not { Mode: TrainMode.InDepot } current || current.Depot != depotId)
+                {
+                    selected = id;
+                    selectedPart = -1;
+                }
+
+                var header = panel.Add(new StackPanel(Orientation.Horizontal) { Spacing = 6 });
+                header.Add(new Button(TextRef.Dynamic(() => trains.Version, s => TrainTexts.Name(s, trains, id)), () =>
+                {
+                    selected = id;
+                    selectedPart = -1;
+                })
                 {
                     MinWidth = 180,
                     IsSelected = () => selected == id,
+                    Tooltip = TextRef.Dynamic(() => trains.Version, s => TrainTexts.Consist(s, trains, id)),
                 });
-                row.Add(new Button(TextRef.Of("vehicle.open"), () => ui.OpenTrain(id)));
-                row.Add(new Button(TextRef.Of("vehicle.start"), () => session.Submit(new StartTrainCommand(company, id, true))));
-                row.Add(new Button(TextRef.Of("vehicle.sell"), () => session.Submit(new SellRailVehicleCommand(company, id))));
-                var parts = panel.Add(new StackPanel(Orientation.Horizontal) { Spacing = 2, Margin = new Thickness(16, 0, 0, 0) });
+                header.Add(new Button(TextRef.Of("vehicle.open"), () => ui.OpenTrain(id)));
+                header.Add(new Button(TextRef.Of("vehicle.start"), () => session.Submit(new StartTrainCommand(company, id, true))));
+                header.Add(new Button(TextRef.Of("vehicle.sell"), () => session.Submit(new SellRailVehicleCommand(company, id)))
+                {
+                    Tooltip = TextRef.Of("railDepot.sellTrain.tooltip"),
+                });
+                header.Add(new Button(TextRef.Of("railDepot.removePart"), () =>
+                {
+                    if (PartSelected(id))
+                    {
+                        session.Submit(new SellRailVehicleCommand(company, id, selectedPart));
+                        selectedPart = -1;
+                    }
+                })
+                {
+                    Tooltip = TextRef.Of("railDepot.removePart.tooltip"),
+                    VisibleWhen = () => PartSelected(id),
+                });
+
+                // The consist, front first, as pictures of the voxel models (no text; the name is in the tooltip).
+                var strip = panel.Add(new WrapPanel { Spacing = 1, Width = CatalogGrid.GridWidth - 16, Margin = new Thickness(4, 2, 0, 2) });
                 for (var p = 0; p < train.Parts.Count; p++)
                 {
                     var index = p;
                     var model = trains.ModelOf(train.Parts[p]);
-                    parts.Add(new Button(TextRef.Dynamic(() => 0, s => s.Get(model.NameKey)), () => session.Submit(new SellRailVehicleCommand(company, id, index)))
+                    strip.Add(new VehicleImage(session.CatalogModels, "train:" + model.Id, (uint)model.Color, ThumbnailAngle.Side)
                     {
-                        Tooltip = TextRef.Of("railDepot.removePart.tooltip"),
+                        Tooltip = TextRef.Dynamic(() => 0, s => s.Format("railDepot.part.tooltip", ("name", s.Get(model.NameKey)))),
+                        OnClick = () =>
+                        {
+                            selectedPart = selected == id && selectedPart == index ? -1 : index;
+                            selected = id;
+                        },
+                        IsSelected = () => selected == id && selectedPart == index,
                     });
                 }
             }
@@ -246,25 +306,17 @@ internal static class RailDepotWindow
             if (!any)
             {
                 selected = -1;
-                panel.Add(new Label(TextRef.Of("depot.empty")) { Color = TextColor.Muted });
+                selectedPart = -1;
+                panel.Add(new Label(TextRef.Of("depot.empty")) { Color = TextColor.Muted, Width = CatalogGrid.GridWidth - 16 });
             }
         }));
 
         content.Add(new Label(TextRef.Of("depot.buy"), TextSize.Title) { Margin = new Thickness(0, 6, 0, 0) });
-        DepotCatalog.Add(content, session, true, (panel, m) =>
+        DepotCatalog.Add(content, ui, true, (panel, m) =>
         {
             var model = trains.Rules.Models[m];
             var row = panel.Add(new StackPanel(Orientation.Vertical) { Spacing = 2 });
-            row.Add(new Label(TextRef.Dynamic(() => 0, s => s.Format(model.Kind == RollingStockKind.Locomotive ? "railDepot.locomotive" : "railDepot.wagon",
-                ("name", s.Get(model.NameKey)),
-                ("price", ui.Money(session.Simulation.Finance?.Inflate(model.Price) ?? model.Price, s)),
-                ("capacity", model.Capacity.ToString(CultureInfo.InvariantCulture)),
-                ("speed", model.SpeedKmh.ToString(CultureInfo.InvariantCulture)),
-                ("power", model.PowerKw.ToString("N0", s.Culture)),
-                ("mass", model.MassTonnes.ToString(CultureInfo.InvariantCulture)),
-                ("running", ui.Money(session.Simulation.Finance?.QuoteRunningCost(model.RunningCostPerYear) ?? model.RunningCostPerYear, s)),
-                ("life", model.LifeYears.ToString(CultureInfo.InvariantCulture)),
-                ("reliability", (model.Reliability / 10).ToString(CultureInfo.InvariantCulture))))) { Wrap = true, Width = 380 });
+            row.Add(new Label(TextRef.Dynamic(() => 0, s => TrainTexts.ModelFigures(s, ui, model))) { Wrap = true, Width = CatalogGrid.GridWidth });
             var cargos = new List<DropdownChoice>();
             for (var c = 0; c < session.Simulation.Content.CargoCount; c++)
             {
@@ -275,9 +327,7 @@ internal static class RailDepotWindow
                 }
             }
 
-            row.Add(new Label(TextRef.Dynamic(() => 0, s => s.Format("catalog.cargo",
-                ("cargo", cargos.Count == 0 ? s.Get("catalog.none") : string.Join(", ", Enumerable.Range(0, session.Simulation.Content.CargoCount)
-                    .Where(model.Carries).Select(c => VehicleTexts.CargoName(s, session, c))))))) { Wrap = true, Width = 360 });
+            row.Add(new Label(TextRef.Dynamic(() => 0, s => DepotCatalog.CargoList(s, session, model.Carries))) { Wrap = true, Width = CatalogGrid.GridWidth });
             var chosen = 0;
             var buy = row.Add(new StackPanel(Orientation.Horizontal) { Spacing = 6 });
             if (cargos.Count > 1)
@@ -298,7 +348,11 @@ internal static class RailDepotWindow
                     session.Submit(new BuyRailVehicleCommand(company, depotId, model.Id, Cargo(), selected));
                 }
             })
-            { VisibleWhen = () => selected >= 0 });
+            {
+                VisibleWhen = () => selected >= 0,
+                Tooltip = TextRef.Dynamic(() => trains.Version ^ ((long)selected << 32),
+                    s => s.Format("railDepot.addToTrain.tooltip", ("train", TrainTexts.Name(s, trains, selected)))),
+            });
             if (model.Kind == RollingStockKind.Wagon)
             {
                 buy.Add(new Button(TextRef.Of("railDepot.addFive"), () =>
@@ -311,7 +365,7 @@ internal static class RailDepotWindow
                 { VisibleWhen = () => selected >= 0 });
             }
         });
-        window.Content = new ScrollArea(content) { MaxHeight = 420 };
+        window.Content = new ScrollArea(content) { MaxHeight = 560 };
         return window;
     }
 }

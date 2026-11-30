@@ -336,7 +336,66 @@ public class InfoWindowTests
         var ui = UiTestKit.CreateContext();
         var window = ui.Windows.Open(RailDepotWindow.Create(new FakeVehicleUi(session), train.HomeDepot));
         AssertSteady(ui);
-        Assert.Single(UiTestKit.Walk(window.Content!).OfType<CatalogPreview>());
+        var widgets = UiTestKit.Walk(window.Content!).ToList();
+        Assert.NotEmpty(widgets.OfType<CatalogTile>());
+        var trains = session.Simulation.Trains!;
+        var inside = Enumerable.Range(0, trains.Count).Select(trains.TrainAt).Where(t => t.Depot == train.HomeDepot).Sum(t => t.Parts.Count);
+        Assert.Equal(inside, widgets.OfType<VehicleImage>().Count(i => i.Angle == Talt.Client.Rendering.ThumbnailAngle.Side));
+        Assert.True(VehicleThumbnails.For(ui.Atlas).Count > 0);
+    }
+
+    [Fact]
+    public void RailDepotGridBuildsATrainShownAsAStripOfPictures()
+    {
+        var session = Start(new NewGameOptions(ChunksPerSide: 8, VehicleCount: 0, Seed: 3, StartYear: 1985, SeedTrains: 1));
+        session.UseModels(Talt.Client.Rendering.ModelLibrary.LoadShipped());
+        var trains = session.Simulation.Trains!;
+        var depot = trains.TrainAt(0).HomeDepot;
+        var ui = UiTestKit.CreateContext();
+        var window = ui.Windows.Open(RailDepotWindow.Create(new FakeVehicleUi(session), depot));
+        UiTestKit.Frame(ui);
+        List<VehicleImage> Strip() => UiTestKit.Walk(window.Content!).OfType<VehicleImage>().Where(i => i.Angle == Talt.Client.Rendering.ThumbnailAngle.Side).ToList();
+        Button Find(string key) => UiTestKit.Walk(window.Content!).OfType<Button>().First(b => b.Visible && b.Text?.Resolve(ui) == ui.Strings.Get(key));
+        void Step()
+        {
+            session.Simulation.Tick();
+            for (var i = 0; i < 25; i++)
+            {
+                session.Simulation.Tick(); // The depot list refreshes once a simulated second.
+            }
+
+            UiTestKit.Frame(ui);
+        }
+
+        var before = Strip().Count;
+
+        // Locomotives tab (default): the first tile is selected; "New train" buys it into the depot.
+        var locomotives = UiTestKit.Walk(window.Content!).OfType<CatalogTile>().ToList();
+        Assert.NotEmpty(locomotives);
+        Find("railDepot.newTrain").Click();
+        Step();
+        Assert.Equal(before + 1, Strip().Count);
+        var bought = Enumerable.Range(0, trains.Count).Select(trains.TrainAt).Last(t => t.Depot == depot);
+
+        // Select the new train, then a wagon from the wagons tab is added to it.
+        UiTestKit.Walk(window.Content!).OfType<Button>().Single(b => b.Text?.Resolve(ui) == TrainTexts.Name(ui.Strings, trains, bought.Id)).Click();
+        Find("railDepot.tab.wagons").Click();
+        UiTestKit.Frame(ui);
+        UiTestKit.Walk(window.Content!).OfType<CatalogTile>().First().OnClick();
+        UiTestKit.Frame(ui);
+        Find("railDepot.addToTrain").Click();
+        Step();
+        Assert.Equal(2, bought.Parts.Count);
+        Assert.Equal(before + 2, Strip().Count);
+
+        // Click the wagon's picture, then "Remove vehicle" sells that part.
+        Strip().Last().OnClick!();
+        UiTestKit.Frame(ui);
+        Find("railDepot.removePart").Click();
+        Step();
+        Assert.Single(bought.Parts);
+        Assert.Equal(before + 1, Strip().Count);
+        AssertSteady(ui);
     }
 
     [Fact]
@@ -347,8 +406,9 @@ public class InfoWindowTests
         var depot = session.Simulation.Trains!.TrainAt(0).HomeDepot;
         var window = ui.Windows.Open(RailDepotWindow.Create(new FakeVehicleUi(session), depot));
         UiTestKit.Frame(ui);
-        var source = UiTestKit.Walk(window.Content!).OfType<Dropdown>().First();
-        source.OnSelected(source.Choices.ToList().FindIndex(c => c.Text.Resolve(ui) == ui.Strings.Get("rail.model.wagon-coach")));
+        UiTestKit.Walk(window.Content!).OfType<Button>().Single(b => b.Text?.Resolve(ui) == ui.Strings.Get("railDepot.tab.wagons")).Click();
+        UiTestKit.Frame(ui);
+        UiTestKit.Walk(window.Content!).OfType<CatalogTile>().Single(t => t.Name.Resolve(ui) == ui.Strings.Get("rail.model.wagon-coach")).OnClick();
         UiTestKit.Frame(ui);
         var target = UiTestKit.Walk(window.Content!).OfType<Dropdown>().Single(d => d.Choices.Any(c => Equals(c.Value, "wagon-clearview")));
         var timing = UiTestKit.Walk(window.Content!).OfType<Checkbox>().Single(c => c.Text.Resolve(ui) == ui.Strings.Get("catalog.defer"));
@@ -404,8 +464,7 @@ public class InfoWindowTests
         var window = ui.Windows.Open(ObjectInfoWindow.Create(pick, session, host));
         AssertSteady(ui);
         var widgets = UiTestKit.Walk(window.Content!);
-        var models = widgets.OfType<Dropdown>().Single(d => d.Choices.Any(c => c.Value is Talt.Core.Intermodal.IntermodalModel));
-        models.OnSelected(models.Choices.ToList().FindIndex(c => ((Talt.Core.Intermodal.IntermodalModel)c.Value).Id == "estuary-ferry"));
+        widgets.OfType<CatalogTile>().Single(t => t.Name.Resolve(ui) == ui.Strings.Get("intermodal.model.estuary-ferry")).OnClick();
         UiTestKit.Frame(ui);
         var cargos = UiTestKit.Walk(window.Content!).OfType<Dropdown>().Single(d => d.Choices.Any(c => Equals(c.Value, "mail")));
         cargos.OnSelected(cargos.Choices.ToList().FindIndex(c => Equals(c.Value, "mail")));
@@ -421,7 +480,7 @@ public class InfoWindowTests
             ("number", ferry.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)));
         UiTestKit.Walk(window.Content!).OfType<Button>().Single(b => b.Text?.Resolve(ui) == name).Click();
         Assert.Equal(ferry.Id, host.OpenedIntermodal);
-        Assert.Single(UiTestKit.Walk(window.Content!).OfType<CatalogPreview>());
+        Assert.NotEmpty(UiTestKit.Walk(window.Content!).OfType<CatalogTile>());
         session.BuildInstances();
         var pose = session.IntermodalPoses[0];
         var context = new PickContext { World = session.World, Heightmap = session.Heightmap, Session = session };
@@ -447,8 +506,8 @@ public class InfoWindowTests
         TerminalWindows.AddCatalog(content, new FakeVehicleUi(session), site);
         ui.Windows.Open(new UiWindow("catalog-test", TextRef.Of("depot.buy")) { Content = content });
         UiTestKit.Frame(ui);
-        var choices = UiTestKit.Walk(content).OfType<Dropdown>().First();
-        choices.OnSelected(choices.Choices.ToList().FindIndex(c => ((Talt.Core.Intermodal.IntermodalModel)c.Value).RequiresLongRunway));
+        var longRunway = session.Construction.Terminals.Rules.Models.First(m => m.IsAircraft && m.RequiresLongRunway && m.Available(session.Simulation.Date.Year));
+        UiTestKit.Walk(content).OfType<CatalogTile>().Single(t => t.Name.Resolve(ui) == ui.Strings.Get(longRunway.NameKey)).OnClick();
         UiTestKit.Frame(ui);
         Assert.Contains(UiTestKit.Walk(content).OfType<Label>(), l => l.Text.Resolve(ui) == ui.Strings.Get("intermodal.incompatible"));
         Assert.DoesNotContain(UiTestKit.Walk(content).OfType<Button>(), b => b.Text?.Resolve(ui) == ui.Strings.Get("depot.buyButton"));

@@ -51,70 +51,68 @@ internal static class TerminalWindows
             })));
         }
         panel.Add(InfoRows.Section("intermodal.purchase"));
-        panel.Add(new RebuildingPanel(() => session.Simulation.Date.Year, offers =>
+        var paint = airport ? 0xD26B29u : 0x298C94u;
+        List<CatalogItem> Offers()
         {
             var models = session.Construction.Terminals.Rules.Models;
-            var choices = new List<DropdownChoice>();
-            foreach (var model in models)
+            var items = new List<CatalogItem>();
+            for (var m = 0; m < models.Count; m++)
             {
+                var model = models[m];
                 if (model.IsAircraft == airport && model.Available(session.Simulation.Date.Year))
                 {
-                    choices.Add(new(TextRef.Of(model.NameKey), model));
+                    items.Add(new CatalogItem("intermodal:" + model.Id, paint, 0, false, TextRef.Of(model.NameKey),
+                        TextRef.Dynamic(() => session.Construction.CostLevel, s => s.Format("catalog.caption.capacity",
+                            ("price", ui.Money(session.Simulation.Finance!.Inflate(model.Price), s)), ("capacity", model.Capacity.ToString(s.Culture)))),
+                        TextRef.Dynamic(() => session.Construction.CostLevel, s => s.Get(model.NameKey) + ": " + s.Format("intermodal.offer",
+                            ("capacity", model.Capacity.ToString(s.Culture)), ("speed", model.SpeedKmh.ToString(s.Culture)),
+                            ("price", ui.Money(session.Simulation.Finance!.Inflate(model.Price), s)),
+                            ("cost", ui.Money(session.Simulation.Finance!.QuoteRunningCost(model.AnnualCost), s)))), m));
                 }
             }
-            if (choices.Count == 0)
+
+            return items;
+        }
+
+        CatalogGrid.Add(panel, session, () => session.Simulation.Date.Year, Offers, null, (detail, item) =>
+        {
+            var model = session.Construction.Terminals.Rules.Models[item.Index];
+            detail.Add(new Label(TextRef.Dynamic(() => session.Construction.CostLevel, s => s.Format("intermodal.offer",
+                ("capacity", model.Capacity.ToString(s.Culture)), ("speed", model.SpeedKmh.ToString(s.Culture)),
+                ("price", ui.Money(session.Simulation.Finance!.Inflate(model.Price), s)), ("cost", ui.Money(session.Simulation.Finance!.QuoteRunningCost(model.AnnualCost), s))))) { Wrap = true, Width = 390 });
+            if (airport)
             {
-                offers.Add(new Label(TextRef.Of("intermodal.noOffer")));
+                detail.Add(new Label(TextRef.Of(model.RequiresLongRunway ? "intermodal.long" : "intermodal.short")));
+            }
+            var cargos = new List<DropdownChoice>();
+            foreach (var cargo in model.CargoIds)
+            {
+                var index = session.Simulation.Content.CargoIndex(cargo);
+                if (index < 0)
+                {
+                    continue;
+                }
+                var definition = session.Simulation.Content.Cargo(index);
+                cargos.Add(new(TextRef.Of(definition.NameKey), cargo));
+            }
+            if (cargos.Count == 0)
+            {
+                detail.Add(new Label(TextRef.Of("intermodal.noCargo")) { Color = TextColor.Muted });
                 return;
             }
 
-            var selected = 0;
-            offers.Add(new Dropdown(choices, () => selected, i => selected = i));
-            offers.Add(new RebuildingPanel(() => selected, detail =>
+            var chosen = 0;
+            detail.Add(new Dropdown(cargos, () => chosen, i => chosen = i));
+            if (model.RequiresLongRunway && facility.Kind == TerminalKind.SmallAirport)
             {
-                var model = (IntermodalModel)choices[selected].Value;
-                if (session.CatalogModels is { } library && library.TryGet("intermodal:" + model.Id, out var entry) && entry.Preview is { } preview)
-                {
-                    detail.Add(new CatalogPreview(preview, airport ? 0xD26B29 : 0x298C94));
-                }
-
-                detail.Add(new Label(TextRef.Dynamic(() => session.Construction.CostLevel, s => s.Format("intermodal.offer",
-                    ("capacity", model.Capacity.ToString(s.Culture)), ("speed", model.SpeedKmh.ToString(s.Culture)),
-                    ("price", ui.Money(session.Simulation.Finance!.Inflate(model.Price), s)), ("cost", ui.Money(session.Simulation.Finance!.QuoteRunningCost(model.AnnualCost), s))))) { Wrap = true, Width = 390 });
-                if (airport)
-                {
-                    detail.Add(new Label(TextRef.Of(model.RequiresLongRunway ? "intermodal.long" : "intermodal.short")));
-                }
-                var cargos = new List<DropdownChoice>();
-                foreach (var cargo in model.CargoIds)
-                {
-                    var index = session.Simulation.Content.CargoIndex(cargo);
-                    if (index < 0)
-                    {
-                        continue;
-                    }
-                    var definition = session.Simulation.Content.Cargo(index);
-                    cargos.Add(new(TextRef.Of(definition.NameKey), cargo));
-                }
-                if (cargos.Count == 0)
-                {
-                    detail.Add(new Label(TextRef.Of("intermodal.noCargo")) { Color = TextColor.Muted });
-                    return;
-                }
-
-                var chosen = 0;
-                detail.Add(new Dropdown(cargos, () => chosen, i => chosen = i));
-                if (model.RequiresLongRunway && facility.Kind == TerminalKind.SmallAirport)
-                {
-                    detail.Add(new Label(TextRef.Of("intermodal.incompatible")) { Color = TextColor.Negative });
-                }
-                else
-                {
-                    detail.Add(new Button(TextRef.Of("depot.buyButton"), () => session.Submit(new BuyIntermodalVehicleCommand(
-                        session.Construction.Player.Id, facility.StationId, model.Id, (string)cargos[chosen].Value))));
-                }
-            }));
-        }));
+                detail.Add(new Label(TextRef.Of("intermodal.incompatible")) { Color = TextColor.Negative });
+            }
+            else
+            {
+                detail.Add(new Button(TextRef.Of("depot.buyButton"), () => session.Submit(new BuyIntermodalVehicleCommand(
+                    session.Construction.Player.Id, facility.StationId, model.Id, (string)cargos[chosen].Value))));
+            }
+        });
 
         // Inspect the roster once per simulated second. Rebuild widgets only when membership changes.
         var listed = new List<int>();
