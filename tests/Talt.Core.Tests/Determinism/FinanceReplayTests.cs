@@ -14,11 +14,14 @@ namespace Talt.Core.Tests.Determinism;
 /// records and replays to the same state; parallel and sequential runs agree and the fingerprint is pinned so
 /// every CI platform must agree.
 /// </summary>
-/// <remarks>Regenerate the golden only when finance rules or their data file change on purpose (or anything 010's golden depends on).</remarks>
+/// <remarks>Regenerate the golden only when finance rules or their data file change on purpose (or anything 010's golden depends on).
+/// Changed by the town street playtest review: towns now grow on their own street lattice, so every map game's
+/// roads, buildings and town state differ.
+/// </remarks>
 public class FinanceReplayTests
 {
     // Feature 017 includes period valuations, physical cargo delivery totals, and closed station and town histories.
-    private const string ExpectedAtTick6000 = "B6FA665A5A3DB0DA";
+    private const string ExpectedAtTick6000 = "C53E120AA8118749";
 
     private static readonly ScenarioSettings Settings = new(
         Seed: 33,

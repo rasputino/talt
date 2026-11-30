@@ -40,14 +40,16 @@ public class CompatibilityTests
         var result = SaveGame.Load(Fixture("rich-v1.talt"));
         Assert.Equal(SaveLoadStatus.LoadedWithChangedData, result.Status);
         Assert.Equal(0x57A77DB781A03625UL, result.Details!.Fingerprint);
-        Assert.Equal(0xDA0B510C8C35D3F4UL, result.Simulation!.ComputeFingerprint());
+        // The town section is version 2 since the town street playtest review: the migration adds the street lattice;
+        // the state (and so the fingerprint) of an older save therefore changes on load.
+        Assert.Equal(0x121796EEFB81A4DEUL, result.Simulation!.ComputeFingerprint());
         Assert.Empty(result.Simulation.Construction!.Player.RailReplacements.Rules);
         for (var i = 0; i < 1000; i++)
         {
             result.Simulation.Tick();
         }
 
-        Assert.Equal(0x44AFD9B5F9C91C3AUL, result.Simulation.ComputeFingerprint());
+        Assert.Equal(0x6B8AD79757AF78BFUL, result.Simulation.ComputeFingerprint());
     }
 
     [Fact]
@@ -70,7 +72,9 @@ public class CompatibilityTests
         // The 020 fixture predates the intermodal model and terminal tables.
         Assert.True(result.Status == SaveLoadStatus.LoadedWithChangedData, result.Problem);
         var simulation = result.Simulation!;
-        Assert.Equal(result.Details!.Fingerprint, simulation.ComputeFingerprint());
+        // The file predates the town street lattice (TOWN version 1), so the migrated state differs from the stored
+        // fingerprint: the fingerprint of the migrated state is pinned here instead.
+        Assert.Equal(0xE1E438CF74D55F0AUL, simulation.ComputeFingerprint());
         Assert.Empty(simulation.Construction!.Terminals.Facilities);
         Assert.Equal(0, simulation.Intermodal!.Count);
         RoundTrip.AssertContinuesIdentically(simulation, RoundTrip.SaveAndLoad(simulation), 1000);

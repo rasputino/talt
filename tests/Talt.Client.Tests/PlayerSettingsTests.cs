@@ -24,6 +24,9 @@ public class PlayerSettingsTests
                 AmbientVolume = 0.3f,
                 Muted = true,
                 NewsCategories = 5,
+                Trees = SceneryMode.Transparent,
+                Buildings = SceneryMode.Hidden,
+                Decor = SceneryMode.Transparent,
             };
             settings.KeyBindings["pause"] = ["P", ""];
             settings.Save(path);
@@ -43,6 +46,9 @@ public class PlayerSettingsTests
             Assert.Equal(0.3f, loaded.AmbientVolume);
             Assert.True(loaded.Muted);
             Assert.Equal(5, loaded.NewsCategories);
+            Assert.Equal(SceneryMode.Transparent, loaded.Trees);
+            Assert.Equal(SceneryMode.Hidden, loaded.Buildings);
+            Assert.Equal(SceneryMode.Transparent, loaded.Decor);
             Assert.Equal(["P", ""], loaded.KeyBindings["pause"]);
             Assert.False(File.Exists(path + ".tmp"));
         }
@@ -66,6 +72,17 @@ public class PlayerSettingsTests
         Assert.Equal(0.5f, settings.MusicVolume);
         Assert.False(settings.Muted);
         Assert.Equal(7, settings.LoadProblems.Count);
+    }
+
+    [Fact]
+    public void VisualOptions_ReadTheirModesAndIgnoreInvalidOnes()
+    {
+        var settings = new PlayerSettings();
+        settings.ReadFrom("""{ "trees": "hidden", "buildings": "transparent", "decor": "blurred" }""");
+        Assert.Equal(SceneryMode.Hidden, settings.Trees);
+        Assert.Equal(SceneryMode.Transparent, settings.Buildings);
+        Assert.Equal(SceneryMode.Normal, settings.Decor);
+        Assert.Single(settings.LoadProblems);
     }
 
     [Fact]

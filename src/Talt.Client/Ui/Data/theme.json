@@ -23,6 +23,12 @@
     "previewSkipped": "#E6A03C80",
     "previewRemove": "#F5D7308C",
     "previewArea": "#FFFFFF38",
+    // Station catchments: a saturated blue tint and a dark edge, readable on snow and white terrain.
+    "catchmentFill": "#2FA8E064",
+    "catchmentEdge": "#0D2739D2",
+    // Roads and rails: the planned path reads on grass with the same blue and a dark edge.
+    "pathFill": "#2FA8E06E",
+    "pathEdge": "#0D2739D2",
     "background": "#1E3346FF",
     // Money (feature 011): income and positive figures, expenses and negative cash.
     "positive": "#6BD38AFF",

@@ -16,7 +16,7 @@ struct Uniforms {
     cascade_splits: vec4<f32>,   // far view depth of cascades 0–2; w: 1 / water texture size along x
     cascade_texel: vec4<f32>,    // world units per shadow texel of cascades 0–2; w: 1 / water texture size along z
     cascades: array<mat4x4<f32>, 3>,
-    palette: array<vec4<f32>, 8>, // Linear base colour by VoxelMaterial value.
+    palette: array<vec4<f32>, 9>, // Linear base colour by VoxelMaterial value.
 };
 
 @group(0) @binding(0) var<uniform> u: Uniforms;

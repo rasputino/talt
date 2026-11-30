@@ -427,9 +427,10 @@ Towns are the source and destination of passengers and mail and accept goods and
 `specs/008-towns/` (research R1–R15).
 
 - **State**: `TownRegistry` (namespace `Talt.Core.Towns`) is created by `GameSimulation` only for games with a
-  map, after industries and `RoadSeeder.SeedTowns`, and attached to `ConstructionState.Towns`. Towns are
+  map, after industries, and attached to `ConstructionState.Towns`. Towns are
   structure-of-arrays with town id = slot = `TileOwner.Town(id).Index` (site order; towns are never removed):
-  centre, street pattern (grid/organic), name, population, building count, per-month production and acceptance
+  centre, street pattern (grid/organic), the street lattice (block size on each axis and its phase), name,
+  population, building count, per-month production and acceptance
   totals, growth points, last month's generated/transported passengers and mail, service per mille, and a
   flat rating table `town × company` (0–1 000, start 500). Buildings live in `TownBuildings` (SoA, stable ids,
   swap-with-last removal, tile → id dictionary for rare queries). Every footprint tile is a tile object
@@ -437,13 +438,24 @@ Towns are the source and destination of passengers and mail and accept goods and
   blocking, industry openings) treat buildings without new checks.
 - **Data** (constitution VII): `Towns/Data/town-buildings.json` (14 original types in 5 categories: footprint
   1–2 tiles, storeys, residents, passengers/mail per month, goods/food acceptance in eighths, era, minimum
-  town population, zones, weight, level, procedural model), `towns.json` (growth, starting size distribution
-  and Small/Normal/Large scale, ratings) and `town-names.json` (original English- and Spanish-style name
-  parts). `TownRules` and `TownNames` validate everything at load and name the file and field.
+  town population, zones, weight, level, procedural model), `towns.json` (growth, street lattice, starting size
+  distribution and Small/Normal/Large scale, ratings) and `town-names.json` (original English- and Spanish-style
+  name parts). `TownRules` and `TownNames` validate everything at load and name the file and field.
 - **Founding**: each town gets a unique generated name (style from `TownSettings.NameStyle`: mixed, English
-  or Spanish), a pattern and a target population (70 % villages 100–500, 25 % towns 1 000–3 000, 5 % cities
-  5 000–12 000, scaled 50/100/200 % by the size option), and is grown to it with the same growth code used
-  later; network updates are deferred to one `RebuildNetwork`.
+  or Spanish), a pattern, its target population (70 % villages 100–500, 25 % towns 1 000–3 000, 5 % cities
+  5 000–12 000, scaled 50/100/200 % by the size option) and its street lattice, and is grown to that
+  population with the same growth code used later; network updates are deferred to one `RebuildNetwork`. The
+  target population is drawn before the lattice, so how many draws the lattice takes never changes a town's
+  size.
+- **Street lattice** (playtest review, town street layout): every town picks, from `towns.json` and its own
+  random stream, a block size on each axis (`blockSize` + 0..`blockSizeVariation`; organic towns stretch their
+  blocks by up to `blockStretch` along one axis, which is their orientation; grid towns keep square blocks) and
+  the phase of its lines. `TownGrid` answers the lattice questions (a line, a block, the next crossing, the
+  distance to it), the phase is chosen to put as few crossings as possible on a slope step, water or an
+  industry in the town core, and a phase range of at least one tile means a block is never narrower than four
+  tiles. A new town lays the edges of a square patch of blocks around its centre (`foundingBlocks`, one more
+  per side from `foundingTownPopulation` and two more from `foundingCityPopulation`), middle lines first, so
+  its core is one connected network.
 - **Growth** (month event, `AdvanceMonth(date, parallel)`): phase 1 runs per town, in parallel when allowed (it
   touches only that town's slots): rotate statistics, apply the debug service share, compute service =
   transported ÷ generated, move ratings toward `500 + service × 400 / 1000` by at most 20, add growth points
@@ -451,10 +463,16 @@ Towns are the source and destination of passengers and mail and accept goods and
   sequentially in town-id order: each 1 000 points is one action, either a replacement by a higher-level
   building of the same footprint in larger towns, or a new building on a sampled plot (centre-biased; zones
   centre/inner/outer by distance ÷ radius, with taller types weighted up in the centre; plots must be free
-  buildable land within one height step, next to a road of the town; grid lines and dead-end continuations
-  stay free for streets). When plots run out the town lays a street segment (grid: along its grid lines;
-  organic: 3–7 tiles, maybe one turn, no parallel neighbours) with the feature 007 ramp rules, owned by the
-  town, possibly connecting to another road. Street changes only mark the road network
+  buildable land within one height step with access from a street: the plot touches a town road or a town
+  building that does, so blocks fill from their streets inward; the lattice lines stay free for streets).
+  When plots run out the town lays **one block edge** more: a crossing of its lattice with a missing link is
+  extended along its line to the next crossing, all at once or not at all, preferring edges whose far crossing
+  already holds a street (they close a block and make junctions). A street segment is exactly one block long,
+  so there are no 1-tile stubs, the lattice spacing means no two streets are parallel and adjacent, and a
+  segment is never a 2 × 2 all-road square. Segments follow the feature 007 ramp rules and stop at the first
+  road they meet (a player's, another town's), adding only their link; towns never build bridges or tunnels,
+  never terraform and never replace another piece. A block that water, a cliff or an industry cuts in two is
+  not opened and the town grows elsewhere. Street changes only mark the road network
   (`RoadNetwork.MarkChanged`); the touched regions are rebuilt once per month (`RebuildChanged`). Each town
   draws from its own stream forked by town id, so parallel and sequential runs are identical.
 - **Ratings and construction**: the clear tool demolishes a whole town building (cost
@@ -468,9 +486,20 @@ Towns are the source and destination of passengers and mail and accept goods and
 - **Settings and replays**: `ScenarioSettings.Towns` (`TownSettings`); recorded sessions write a `towns` object
   only for map games. Client options `--town-names`, `--town-size`, `--town-service` and new-game choosers
   "Town names" and "Town size"; the headless runner takes the same options and prints a town summary.
-- **Fingerprint**: `GameSimulation` hashes the registry (settings, rules fingerprint, all arrays, names,
-  streams, buildings) after construction state, only when it exists: map-less goldens are unchanged; the map
-  goldens of `ConstructionReplayTests` and `RoadReplayTests` changed on purpose.
+- **Saves** (feature 014): the `TOWN` section is version 2 since the street lattice; version 1 saves (any save
+  from before the playtest review) are migrated on load by deriving the lattice phase from each town centre
+  and using the default block size, so their old streets stay and the town can keep growing in blocks. The
+  stored fingerprint of such a save no longer matches the migrated state, so those continuations pin new
+  values (the fixtures keep their old sections to test the migration).
+- **Fingerprint**: `GameSimulation` hashes the registry (settings, rules fingerprint, all arrays including the
+  lattice, names, streams, buildings) after construction state, only when it exists: map-less goldens are
+  unchanged; the map goldens of every replay test and the replay and save goldens of CI changed on purpose
+  with the street lattice.
+- **Layout tests** (`tests/Talt.Core.Tests/Towns/TownLayoutTests.cs`): over six seed × size combinations and
+  after ten years of growth, every town's own streets are measured (`TownLayoutProbe`): no 2 × 2 all-road
+  squares, no adjacent parallel streets, no 1-tile stubs, a junction share between 3 % and 30 % of the street
+  tiles, and every building reachable from a street through streets and buildings. The same seed must lay the
+  same streets and the same lattice, and parallel ticks must equal sequential ones.
 - **Client**: `TownRenderer` keeps one instance buffer per 128 × 128-tile area (walls first, roofs after),
   rebuilt within 2 ms per frame only when visible and changed (`TownBuildings.TrackChanges` →
   `TryTakeChangedTiles`); fog and frustum culling; areas farther than 320 tiles draw walls only.
@@ -482,20 +511,23 @@ Towns are the source and destination of passengers and mail and accept goods and
 
 ### Town numbers
 
-`TownBenchmarks` (2026-11-24, AMD Ryzen 7 160, 8 cores / 16 threads; one invocation per iteration and 10
-iterations, so each measured month follows the previous one) on a 4096 × 4096 map with 534 towns and
-49 121 buildings at founding:
+`TownBenchmarks` (2026-11-29, AMD Ryzen 7 160, 8 cores / 16 threads; one invocation per iteration and 10
+iterations, so each measured month follows the previous one) on a 4096 × 4096 map with 534 towns:
 
 | Benchmark | Mean | Allocated | Budget |
 |---|---|---|---|
-| `MonthlyUpdateServed` (every town at 100 % service: growth, streets, network) | 15.5 ms | 74 KB | < 50 ms (SC-002) |
-| `MonthlyUpdateUnserved` (statistics and ratings only) | 95 µs | 2.8 KB | informational |
-| `CreateGameWithTowns` (industries, streets, founding 534 towns, road network) | 153 ms | 162 MB once | informational |
+| `MonthlyUpdateServed` (every town at 100 % service: growth, streets, network) | 10.5 ms | 14 KB | < 50 ms (SC-002) |
+| `MonthlyUpdateUnserved` (statistics and ratings only) | 122 µs | 3.2 KB | informational |
+| `CreateGameWithTowns` (industries, streets, founding 534 towns, road network) | 135 ms | 394 MB once | informational |
 
-The served month allocates only when building storage, the tile → building dictionary or network regions
-grow; the unserved month's 2.8 KB is `Parallel.For` bookkeeping. Towns run only on month boundaries, so the
-tick budget is unchanged. Headless, 1024 × 1024 map, 44 towns, ten years at 60 % service: population
-58 296 → 172 969 with a 0.003 ms average tick.
+The street lattice made the served month cheaper (18.6 ms → 10.5 ms on the same machine) and game creation
+faster (187 ms → 135 ms): a month now lays fewer, longer segments and the grid hands each building a plot
+next to a street instead of resampling the whole radius. The served month allocates only when building
+storage, the tile → building dictionary or network regions grow; the unserved month's 3 KB is `Parallel.For`
+bookkeeping and its time is within noise of before (115 µs → 122 µs). The creation allocation is the
+generated map and the road network of 534 towns, the same as before the change. Towns run only on month
+boundaries, so the tick budget is unchanged. Headless, 1024 × 1024 map, 44 towns, ten years at 60 % service:
+58 296 → 172 969 population with a 0.003 ms average tick (before the review).
 
 ## Stations and cargo handling (feature 010)
 
@@ -748,7 +780,10 @@ and earn money through features 010 and 011. Spec and design: `specs/012-road-ve
   stations are added in order, Esc ends (a new line is created then). Stuck, no-route and skipped-stop notices become
   messages; picking: `DepotPickLayer`, vehicle picks open the vehicle window. Debug: `--seed-vehicles <n>` and
   `--check-overlaps` in client and headless (`--road-grid` in headless too; a road grid is not a command, so such runs do
-  not replay), headless prints a vehicle summary and `second-half-avg-tick-ms`.
+  not replay), headless prints a vehicle summary and `second-half-avg-tick-ms`. `VehicleSeeder` samples a lattice of
+  bays every 40 tiles and pairs neighbouring bays of the same road component; since the street lattice made towns
+  more compact, a bay left alone in its component gets a partner bay in the same road component, so a seeded line
+  exists on every map.
 
 ### Road vehicle numbers
 
@@ -878,6 +913,26 @@ Specs in `specs/015-railways/` (spec with five clarifications, plan, research R1
   `setSignal`, `buildRailStation`, `buildRailDepot`, `removeRailDepot`, plus the train commands `buyRailVehicle`,
   `sellRailVehicle`, `startTrain`, `sendTrainToDepot`, `assignTrainLine`, `setTrainCargo`, `setTrainServiceInterval`,
   `cloneTrain`, all in `CommandSerializer`.
+- **Automatic depot access** (playtest review, group D): a depot has one link and the switch rule forbids 90° kinks, so a
+  depot beside a through line could not join the tile its entrance points at and stayed unusable. `RailDepotAccess`
+  (public, shared by the command and the tool) looks for the depot's access in this order:
+  1. the tile in front of the entrance, when it can take the link (a track end, a platform along its axis: the old
+     behaviour);
+  2. **both directions** (`TryFindWye`): when the front tile is free level land, it becomes a fork that joins the
+     company's track diagonally on both sides, so trains reach the depot from either direction of the line. It costs the
+     same one track tile as the one-way connector and needs one free tile between the depot and the line;
+  3. **one direction** (`TryFind`): a search of at most two new level tiles leaving the depot by its entrance and turning
+     at most 45° per step, ending on the nearest plain track or platform along its axis. The cheapest wins, ties go to
+     the lower entrance direction (N, E, S, W) and then to the search order. A depot glued to a through line can only
+     serve one direction this way: serving both would need a loop of six tiles round the shed.
+  `ChooseDirection` ranks a two-way access first, then cost, and the client's depot tool uses it, so the preview and the
+  recorded command carry the same direction. `RailPlanner.PlanDepot` joins or builds the connector with the track tool's
+  primitives: same tile changes, same cost (track and cleared trees) and one atomic, charged action whose preview shows
+  the total. Connectors are level and keep the track tool's slope and diagonal-crossing rules: a depot on a slope still
+  needs the player's ramp. Removing the depot takes the fork with it when it would otherwise be a 90° kink (a two-way
+  access leaves no leftover); a one-way stub stays as track. Depots remain outside undo (the registry is not tile data,
+  as for stations and road depots). No golden scenario, session or save builds a depot through this path, so every
+  fingerprint golden is unchanged.
 - **Data**: `Rails/Data/rail.json` (`RailRules`): track types with speed, cost and maintenance, signals, bridges, tunnels,
   depot, station limits, physics, stop timing, routing budgets and the rolling stock (four locomotives incl. a railcar,
   five wagon categories). `stations.json` has the `rail-platform` piece; its rule fingerprint and finance maintenance
@@ -905,11 +960,16 @@ Specs in `specs/015-railways/` (spec with five clarifications, plan, research R1
   trains standing there. A halted train may also plan from its tail, reversed (termini, dead ends).
 - **Client**: `RoadRenderer` takes an `ITileLayerSource`; `RailMesher` draws ballast, sleepers, rails, ramps, bridge decks
   and pillars, tunnel mouths, wire posts and signals (heads coloured by kind) on the road renderer's blocks and areas.
-  Trains are model instances (`train:<model id>` from `tools/Talt.ModelGen/Trains.cs`), interpolated between ticks.
-  The rail column of the toolbar holds the rail tools (track, bridge, tunnel, electrify, signal, station and
-  depot; the clear tool demolishes them) and their options (track type, signal kind, station size and axis);
-  windows for trains, rail depots (the
-  consist editor: new train from a locomotive, add wagons one or five at a time, remove parts) and the train list.
+  A ramp tile also gets an earth fill: one vertical wedge on each side of the bed from the ground at the low edge up to
+  the bed at the high edge, so the raised rail does not float over the flat tile it starts on (playtest review, group D;
+  `RoadMesher` already closed its ramps the same way). Trains are model instances (`train:<model id>` from
+  `tools/Talt.ModelGen/Trains.cs`), interpolated between ticks. The rail column of the toolbar holds the rail tools
+  (track, bridge, tunnel, electrify, signal, station and depot; the clear tool demolishes them) and their options
+  (track type, signal kind).
+  The rail station opens its own window (its data-driven type, platforms, platform length and orientation, all clamped to
+  `rail.json`; the rotate-placement key turns it) and its preview is planned again on every change. Windows also cover
+  trains, rail depots (the consist editor: new train from a locomotive, add wagons one or five at a time, remove parts)
+  and the train list.
 - **Debug**: `--seed-trains <n>` (client and headless) lays clockwise racetrack loops (`TrainSeeder`) with two stations,
   one-way path signals, a depot and up to eight trains each. The commands are previewed one by one on the unbuilt map,
   which only holds on level land: on slopes a corner diagonal could meet a straight ending on a ramp (refused once the
@@ -942,6 +1002,12 @@ The parallel tick's allocation is `Parallel.For` bookkeeping; the sequential tic
 (`TrainSeederTests.TheTrainTickAllocatesNothingInSteadyState`). Headless on the generated map
 `T2-1024x1024-s7-r50-h28-w25-l7` with 400 seeded trains: 0.73 ms per tick and no invariant failure over 8 000 ticks.
 Goldens: all earlier ones unchanged (map-less, windows-reference and every map golden).
+
+Automatic depot access (playtest review, 2026-11-29; `RailDepotBenchmarks`, short job, same machine, a depot glued to a
+1 001-tile line on a flat 2048² map, i.e. the worst case with no room for the two-way fork): choosing the entrance (four
+fork checks plus the connector searches) **0.95 µs** and planning the depot with its connector **0.48 µs**, both **0 B**
+allocated — far inside SC-001's 1 ms construction preview budget. The mesher adds two triangles per ramp tile; no
+rendering number moves measurably.
 
 ## Determinism
 
@@ -1013,10 +1079,12 @@ Design: `specs/006-construction-framework/` (research R1–R14, data model, cont
   without advancing time; they are recorded at the current tick and replay identically.
 - **Drawing.** `TerrainSync` drains the changed tiles after commands, rewrites their voxel columns with
   `WorldBuilder.RebuildColumn` (creating the chunk above when needed), refreshes the heightmap and
-  notifies the renderer. `BoxRenderer` draws instanced boxes: trees (opaque, `TreeInstances` gathers up
-  to 48 000 trees within 160 tiles of the camera target, rebuilt every 16 tiles of movement or when
-  scenery changes) and the translucent ghost preview (`PreviewBoxes`: green, red where blocked, orange
-  where skipped). A label next to the cursor shows the cost in the display currency and the reason.
+  notifies the renderer. `BoxRenderer` draws instanced boxes: trees (`TreeInstances` gathers up to
+  48 000 trees within 160 tiles of the camera target, rebuilt every 16 tiles of movement, a 15 % zoom
+  change or a scenery change, thinned uniformly by a per-tile hash when the camera is far away) and the
+  translucent ghost preview (`PreviewBoxes`: green, red where blocked, orange where skipped; station
+  catchments get a dark outline, see "Play-test review" below). A label next to the cursor shows the
+  cost in the display currency and the reason.
 - **Picking fix.** The terrain ray cast was limited to the first 32 voxels of height, so hills above
   could not be picked; it now covers the world's highest chunk.
 
@@ -1302,6 +1370,57 @@ allocated once at start; the client logs about 80 ms including file reads, SC-00
 0.32 ms, 0 B. In game the model batch takes about 2.4 ms per frame at the default zoom on a 2048 map
 (26 000 instances); the frame still allocates 0 B.
 
+### Play-test review: distant forests, visual options and catchments
+
+Play-test fixes that touch presentation only: no simulation state, save data or fingerprint changes.
+
+- **Forest floor.** Trees are scenery, not voxels, so far away only the 160-tile ring of tree models
+  showed and forests read as one dense patch next to bare areas. The top voxel of a grass tile with a
+  tree now uses `VoxelMaterial.ForestFloor` (a dark green, in `MaterialPalette`), so the whole forest
+  is tinted at every distance: the terrain LOD's most-frequent-material vote keeps the forest dark
+  further out, and the material is just another palette entry. `WorldBuilder` sets it from the map's
+  scenery in both the initial build and `RebuildColumn`; `TerrainSync` rebuilds a column when a tree
+  is removed from a tile whose floor still shows it. This changes no simulation data, so goldens and
+  save files are untouched.
+- **Uniform thinning.** `TreeInstances` used to fill up ring by ring and drop the outermost rings at
+  the 48 000 cap, which left a dense disc around the target. It now keeps a tile with a stable hash of
+  the tile and map seed when the camera is farther than 300 tiles: the keep ratio is
+  (300 / distance)², at least 1.2 %. Trees stay evenly spread over the whole forest instead of one
+  patch, and their count falls as the camera pulls back: on the 1024² test map at maximum zoom the
+  tree instances drop from about 30 000 to about 600 (the forest colour then comes from the floor,
+  and the thinned trees still give it texture). A zoom change of 15 % or a 16-tile move rebuilds the
+  set; nothing allocates.
+- **Visual options.** An eye button next to "Map layers" opens a section (same top-right panel) with
+  three rows: trees, buildings and industries, bushes and rocks. Each cycles normal → see-through →
+  hidden. The choices live in `PlayerSettings` (`trees`, `buildings`, `decor`, version 7) and are
+  saved with `ApplySettings` like the rest. "See-through" is a screen-door dither: `ModelBatch.Add`
+  takes a `ghost` flag that stores a negative variation, `models.wgsl` drops a checkerboard of
+  fragments for those instances (no sorting, no new pipeline, no shader change beyond the fragment
+  test) and the ground shows through. Hidden scenery is not added to the batch at all.
+- **Ghost trees while building.** `InGameScreen` marks the bounds of the active tool's preview (the
+  dragged area, or the bounds of its planned changes, plus a two-tile margin) as `GhostArea`; the
+  frame's model batch adds trees inside it with the ghost flag. The ground under a road, rail,
+  station or terraform preview is always visible, whatever the visual options say, and nothing is
+  rebuilt when the tool's preview changes.
+- **Catchments.** The catchment overlay was white at 22 % alpha, invisible on snow. `Theme` gains
+  `catchmentFill` (saturated blue) and `catchmentEdge` (dark navy); `PreviewBoxes.AppendArea` fills the
+  tiles and draws a dark strip on every side that leaves the catchment, which also makes the boundary
+  read on sand, rock and snow. The network overlay's "Station catchments" layer alternates two blue
+  tones per tile (a pattern) instead of the old faint white.
+- **Path previews.** Road, bridge, tunnel, motorway, one-way and every rail tool draw the planned path
+  with the same blue (`theme.pathFill`) and a dark outline (`theme.pathEdge`, every side that leaves the
+  marked tiles), because green over grass was easy to lose; blocked tiles stay red, skipped ones orange
+  and removal tools keep the removal colour. Only these tools pass `path: true` to
+  `PreviewBoxes.Build`, so terraform and station footprints are unchanged.
+- **Numbers** (Windows, AMD Radeon integrated GPU, Vulkan, 1024² map, seed 7, Medium preset, window
+  1600 × 900 requested and 1294 × 758 on this 1536 × 960 screen, `--measure-effects 2`, vertical sync
+  off, camera still; run-to-run noise about ±1 ms): at maximum zoom the full preset goes from
+  9.5–14.6 ms (about 105 FPS in the cleanest run) without the thinning to 5.1–6.0 ms (167–197 FPS)
+  with it, and the stats drop from 29 789 model instances (1 148 658 triangles, 2.5 ms batch) to 5 922
+  (121 310 triangles, 0.4 ms batch; most of the rest are bushes and rocks within 120 tiles). At the
+  default camera distance the keep ratio is 73 %, so the frame stays close (14.7 → 13.5 ms); at close
+  zoom every tree is still drawn. The forest floor costs no extra geometry or draw calls.
+
 ### World rendering (feature 003)
 
 - **Regions.** `WorldRenderer` groups chunks into regions of 4 × 4 × 4 chunks (128³ voxels): 1 024
@@ -1430,6 +1549,7 @@ The client draws its own interface on top of the world (research in `specs/005-u
   every text of every screen resolves in both languages and fixed-width labels fit.
 - **Settings**: `PlayerSettings` reads each property on its own (invalid values fall back alone and are
   reported once), saves after every change through a temporary file, and keeps the feature 001 file.
+  Version 7 adds the visual options (trees, buildings and decoration: normal, see-through or hidden).
 
 **New-game screen and map generation (T069, after feature 004):** `DefaultNewGameOptionsSource` is bound
 to 004's `MapSettings`: width and depth (256–4096), roughness, maximum height, water and sea level as

@@ -13,13 +13,15 @@ namespace Talt.Core.Tests.Determinism;
 /// state; parallel and sequential runs agree and the fingerprint is pinned so every CI platform must agree.
 /// </summary>
 /// <remarks>
+/// Changed by the town street playtest review: towns now grow on their own street lattice, so every map game's
+/// roads, buildings and town state differ.
 /// Regenerate the golden only when road rules, seeding, construction, finance or map generation change on purpose. It
 /// changed with feature 008: towns are founded on the seeded streets (buildings, extra streets, town state).
 /// </remarks>
 public class RoadReplayTests
 {
     // Feature 017 hashes delivery totals and company value alongside road construction bookings in the open ledger.
-    private const string ExpectedAtTick400 = "0A35F80D31E11D4E";
+    private const string ExpectedAtTick400 = "CBB1A75F6A4837F9";
 
     private static readonly ScenarioSettings Settings = new(
         Seed: 21,

@@ -48,6 +48,7 @@
     { "id": "signalKind", "label": "action.signalKind", "category": "tools", "kind": "press", "keys": ["Shift+U"] },
     { "id": "toolRailStation", "label": "action.toolRailStation", "category": "tools", "kind": "press", "keys": ["Number4"] },
     { "id": "railStationShape", "label": "action.railStationShape", "category": "tools", "kind": "press", "keys": ["Shift+Number4"] },
+    { "id": "rotatePlacement", "label": "action.rotatePlacement", "category": "tools", "kind": "press", "keys": ["P"] },
     { "id": "toolRailDepot", "label": "action.toolRailDepot", "category": "tools", "kind": "press", "keys": ["V"] },
     { "id": "railType", "label": "action.railType", "category": "tools", "kind": "press", "keys": ["Shift+C"] },
     { "id": "trains", "label": "action.trains", "category": "tools", "kind": "press", "keys": ["Z"] },

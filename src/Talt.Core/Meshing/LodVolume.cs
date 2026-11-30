@@ -22,7 +22,7 @@ namespace Talt.Core.Meshing;
 /// </remarks>
 public sealed class LodVolume
 {
-    private const int MaterialCount = 8;
+    private const int MaterialCount = 9;
 
     private readonly VoxelMaterial[] _cells;
 

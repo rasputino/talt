@@ -32,6 +32,7 @@ internal sealed class RailMesher : ITileLayerSource
     private readonly uint _rail = RoadMesher.Pack(0xC8C4BC);
     private readonly uint _deck = RoadMesher.Pack(0x8C8780);
     private readonly uint _pillar = RoadMesher.Pack(0x6E6A63);
+    private readonly uint _embankment = RoadMesher.Pack(0x635C50);
     private readonly uint _mouth = RoadMesher.Pack(0x121212);
     private readonly uint _post = RoadMesher.Pack(0x4A4A4A);
     private readonly uint _wire = RoadMesher.Pack(0x2A2A2A);
@@ -94,6 +95,12 @@ internal sealed class RailMesher : ITileLayerSource
         var type = Math.Clamp(piece.TypeIndex, 0, _bed.Length - 1);
         var ramp = Ramp(tile, piece);
         var h = _map.Heights[tile];
+        if (ramp >= 0)
+        {
+            // Earth fill under the ramp: without it the bed floats above the flat tile it starts on.
+            Embankment(x, z, h, ramp);
+        }
+
         if (piece.Links == 0)
         {
             // A lone piece (a depot not joined yet): a short bed.
@@ -147,6 +154,26 @@ internal sealed class RailMesher : ITileLayerSource
         var side = new Vector2(-dir.Y, dir.X) * BedHalfWidth;
         var a0 = a - (dir * BedHalfWidth * 0.4f);
         Quad(P(x, z, h, ramp, a0 - side, 0), P(x, z, h, ramp, b - side, 0), P(x, z, h, ramp, b + side, 0), P(x, z, h, ramp, a0 + side, 0), Up, color);
+    }
+
+    /// <summary>
+    /// The earth fill that closes the gap under a ramp: on each side of the bed a vertical wedge from the ground at the
+    /// low edge up to the bed at the high edge, following the slope (the rail counterpart of <see cref="RoadMesher"/>'s
+    /// ramp wedges).
+    /// </summary>
+    private void Embankment(int x, int z, int h, int ramp)
+    {
+        var dir = Direction(ramp);
+        var side = new Vector2(-dir.Y, dir.X) * BedHalfWidth;
+        var centre = new Vector2(0.5f, 0.5f);
+        var back = centre - (dir * 0.5f);
+        var front = centre + (dir * 0.5f);
+        foreach (var s in (ReadOnlySpan<Vector2>)[side, -side])
+        {
+            var normal = Vector3.Normalize(new Vector3(s.X, 0, s.Y));
+            Triangle(new Vector3(x + back.X + s.X, h, z + back.Y + s.Y), new Vector3(x + front.X + s.X, h, z + front.Y + s.Y),
+                new Vector3(x + front.X + s.X, h + 1 + Lift, z + front.Y + s.Y), normal, _embankment);
+        }
     }
 
     private void Track(int x, int z, int h, int ramp, Vector2 a, Vector2 b, Vector2 dir, float length)

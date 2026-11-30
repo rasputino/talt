@@ -1,6 +1,8 @@
+using System.Numerics;
 using Talt.Client.Picking;
 using Talt.Client.Screens;
 using Talt.Client.Tests.Ui;
+using Talt.Client.Ui.Widgets;
 using Talt.Core.Simulation;
 
 namespace Talt.Client.Tests.Screens;
@@ -215,6 +217,63 @@ public class InGameScreenTests
         Assert.Equal(GameSpeed.VeryFast, session.Runner.Speed);
         screen.HandleAction("speedNormal", false);
         Assert.Equal(GameSpeed.Normal, session.Runner.Speed);
+    }
+
+    [Fact]
+    public void VisualAndLayerPanels_OpenFromTheTopBar()
+    {
+        var (screen, _, host) = Create();
+        host.Ui.Layout();
+        screen.HudButtons.First(b => b.Tooltip?.Key == "map.layers.tooltip").Click();
+        host.Ui.Layout();
+        var routes = UiTestKit.Walk(screen.Root).OfType<Button>().First(b => b.Text?.Key == "map.routes");
+        Assert.True(routes.Visible);
+
+        screen.HudButtons.First(b => b.Tooltip?.Key == "visual.options.tooltip").Click();
+        host.Ui.Layout();
+        var trees = screen.VisualButtons[0];
+        Assert.True(trees.Visible);
+        Assert.True(trees.Bounds.Width > 0 && trees.Bounds.Height > 0);
+        Assert.True(trees.Bounds.X + trees.Bounds.Width <= host.Ui.ViewportSize.X, $"{trees.Bounds} of {host.Ui.ViewportSize}");
+        Assert.Contains("Trees: normal", trees.Text!.Resolve(host.Ui));
+    }
+
+    [Fact]
+    public void VisualOptions_ButtonCyclesTheTreeModeAndSavesIt()
+    {        var (screen, _, host) = Create();
+        var eye = screen.HudButtons.First(b => b.Tooltip?.Key == "visual.options.tooltip");
+        eye.Click();
+        var trees = screen.VisualButtons[0];
+        Assert.Equal(SceneryMode.Normal, host.Settings.Trees);
+        trees.Click();
+        Assert.Equal(SceneryMode.Transparent, host.Settings.Trees);
+        trees.Click();
+        Assert.Equal(SceneryMode.Hidden, host.Settings.Trees);
+        trees.Click();
+        Assert.Equal(SceneryMode.Normal, host.Settings.Trees);
+        Assert.Contains("apply", host.Calls);
+    }
+
+    [Fact]
+    public void ConstructionTool_GhostsTheTreesOfItsPreview()
+    {
+        var (screen, session, _) = Create();
+        var camera = (Talt.Client.Rendering.OrbitCamera)typeof(InGameScreen)
+            .GetField("_camera", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(screen)!;
+        camera.Target = new Vector3(40.5f, session.Heightmap.Get(40, 40), 40.5f);
+        camera.Distance = 60;
+        var viewport = new Vector2(1600, 900);
+        session.BuildInstances();
+        screen.HandleAction("toolRoad", false);
+        screen.UpdatePicking(viewport / 2, viewport, cursorOverWorld: true);
+        Assert.Equal(PickKind.Tile, screen.Hovered.Kind);
+        var area = screen.GhostArea;
+        Assert.NotNull(area);
+        Assert.True(screen.GhostsTree(new Vector3(screen.Hovered.TileX + 0.5f, 0, screen.Hovered.TileZ + 0.5f)));
+
+        screen.HandleAction("back", false);
+        screen.UpdatePicking(viewport / 2, viewport, cursorOverWorld: true);
+        Assert.Null(screen.GhostArea);
     }
 
     [Fact]

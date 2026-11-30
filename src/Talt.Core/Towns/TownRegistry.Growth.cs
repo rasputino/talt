@@ -46,7 +46,7 @@ public sealed partial class TownRegistry
             return true;
         }
 
-        var radius = RadiusOf(town);
+        var radius = RadiusOf(town) + Rules.Growth.BlockSize;
         for (var attempt = 0; attempt < growth.AttemptsPerAction; attempt++)
         {
             var x = _centreX[town] + CentreBiased(random, radius);
@@ -232,47 +232,26 @@ public sealed partial class TownRegistry
     }
 
     /// <summary>
-    /// Tiles kept free for future streets (research R6): grid lines of grid towns, and the straight continuation
-    /// of a dead-end street in organic towns.
+    /// Tiles kept free for future streets: the town's lattice lines. Keeping them free is what lets a town
+    /// open a new block next to the ones it already has, so its streets stay regular whatever it builds.
     /// </summary>
     private bool Reserved(int town, int x, int z)
     {
-        var spacing = Rules.Growth.GridSpacing;
-        if ((StreetPattern)_pattern[town] == StreetPattern.Grid)
-        {
-            return (x - _centreX[town]) % spacing == 0 || (z - _centreZ[town]) % spacing == 0;
-        }
-
-        var roads = _state.Roads;
-        for (var d = 0; d < 8; d += 2)
-        {
-            var nx = x + Dir8.OffsetX(d);
-            var nz = z + Dir8.OffsetZ(d);
-            if (!_map.Contains(nx, nz))
-            {
-                continue;
-            }
-
-            var n = _map.Index(nx, nz);
-            // The neighbour is a dead end whose only link points away from this tile: this tile continues it.
-            if (roads.HasRoad(n) && Dir8.Count(roads.LinksAt(n)) == 1 && (roads.LinksAt(n) & Dir8.Bit(d)) != 0)
-            {
-                return true;
-            }
-        }
-
-        return false;
+        var grid = GridOf(town);
+        return grid.IsVerticalLine(x) || grid.IsHorizontalLine(z);
     }
 
     /// <summary>
-    /// Footprint check (FR-006): every tile free and not reserved, heights within one step, and at least one tile
-    /// next to a road piece owned by the town.
+    /// Footprint check (FR-006): every tile free and not reserved, heights within one step, and access from a
+    /// street of the town: the plot touches one, or it touches another building of the town that does. Buildings
+    /// fill their block from the streets inward instead of leaving its middle empty.
     /// </summary>
     private bool FootprintFits(int town, int x, int z, int width, int depth)
     {
         var minHeight = int.MaxValue;
         var maxHeight = int.MinValue;
         var nextToRoad = false;
+        var nextToBuilding = false;
         var owner = TileOwner.Town(town);
         for (var dz = 0; dz < depth; dz++)
         {
@@ -288,14 +267,15 @@ public sealed partial class TownRegistry
                 var h = _map.HeightAt(tx, tz);
                 minHeight = Math.Min(minHeight, h);
                 maxHeight = Math.Max(maxHeight, h);
-                if (!nextToRoad)
+                if (!nextToRoad && !nextToBuilding)
                 {
                     nextToRoad = NextToOwnRoad(tx, tz, owner);
+                    nextToBuilding = !nextToRoad && NextToOwnBuilding(tx, tz, owner);
                 }
             }
         }
 
-        return nextToRoad && maxHeight - minHeight <= 1;
+        return (nextToRoad || nextToBuilding) && maxHeight - minHeight <= 1;
     }
 
     private bool NextToOwnRoad(int x, int z, TileOwner owner)
@@ -311,6 +291,28 @@ public sealed partial class TownRegistry
 
             var n = _map.Index(nx, nz);
             if (_state.Roads.HasRoad(n) && _state.Objects.KindAt(n) == TileObjectKind.Road && _state.Objects.OwnerAt(n) == owner)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>True when a tile touches a building of the town: the next depth of its block can be built.</summary>
+    private bool NextToOwnBuilding(int x, int z, TileOwner owner)
+    {
+        for (var d = 0; d < 8; d += 2)
+        {
+            var nx = x + Dir8.OffsetX(d);
+            var nz = z + Dir8.OffsetZ(d);
+            if (!_map.Contains(nx, nz))
+            {
+                continue;
+            }
+
+            var n = _map.Index(nx, nz);
+            if (_state.Objects.KindAt(n) == TileObjectKind.TownBuilding && _state.Objects.OwnerAt(n) == owner)
             {
                 return true;
             }

@@ -68,6 +68,12 @@ internal sealed record ConstructionTool(
     public bool Removes { get; init; }
 
     /// <summary>
+    /// The tool lays a path (road, rail, bridge, tunnel): its preview is drawn as a blue line with a dark
+    /// edge, which reads over grass (play-test review).
+    /// </summary>
+    public bool IsPath { get; init; }
+
+    /// <summary>
     /// Builds the command when it depends on the game state (feature 010: the station form follows the tile);
     /// used instead of <see cref="Create"/> when set.
     /// </summary>
@@ -111,31 +117,52 @@ internal sealed record ConstructionTool(
     /// <summary>Road tool (feature 007): the proposed path between the press and release tiles.</summary>
     public static ConstructionTool Road { get; } = new("road", "toolRoad", DragShape.Path,
         static (planner, state, company, a, b, plan) => planner.Roads.PlanRoad(state, company, RoadToolOptions.TypeFor(state), a, b, plan),
-        static (company, a, b) => new BuildRoadCommand(company, RoadToolOptions.TypeId, a.X, a.Z, b.X, b.Z));
+        static (company, a, b) => new BuildRoadCommand(company, RoadToolOptions.TypeId, a.X, a.Z, b.X, b.Z))
+    {
+        IsPath = true,
+    };
 
     public static ConstructionTool Bridge { get; } = new("bridge", "toolBridge", DragShape.Line,
         static (planner, state, company, a, b, plan) => planner.Roads.PlanBridge(state, company, RoadToolOptions.TypeFor(state), a, b, plan),
-        static (company, a, b) => new BuildBridgeCommand(company, RoadToolOptions.TypeId, a.X, a.Z, b.X, b.Z));
+        static (company, a, b) => new BuildBridgeCommand(company, RoadToolOptions.TypeId, a.X, a.Z, b.X, b.Z))
+    {
+        IsPath = true,
+    };
 
     public static ConstructionTool Tunnel { get; } = new("tunnel", "toolTunnel", DragShape.Line,
         static (planner, state, company, a, b, plan) => planner.Roads.PlanTunnel(state, company, RoadToolOptions.TypeFor(state), a, TunnelDirection(a, b), plan),
-        static (company, a, b) => new BuildTunnelCommand(company, RoadToolOptions.TypeId, a.X, a.Z, TunnelDirection(a, b)));
+        static (company, a, b) => new BuildTunnelCommand(company, RoadToolOptions.TypeId, a.X, a.Z, TunnelDirection(a, b)))
+    {
+        IsPath = true,
+    };
 
     public static ConstructionTool OneWay { get; } = new("oneWay", "toolOneWay", DragShape.Tile,
         static (planner, state, company, a, _, plan) => planner.Roads.PlanOneWay(state, company, a, plan),
-        static (company, a, _) => new SetOneWayCommand(company, a.X, a.Z));
+        static (company, a, _) => new SetOneWayCommand(company, a.X, a.Z))
+    {
+        IsPath = true,
+    };
 
     public static ConstructionTool Motorway { get; } = new("motorway", "toolMotorway", DragShape.Line8,
         static (planner, state, company, a, b, plan) => planner.Roads.PlanMotorway(state, company, a, b, plan),
-        static (company, a, b) => new BuildMotorwayCommand(company, a.X, a.Z, b.X, b.Z));
+        static (company, a, b) => new BuildMotorwayCommand(company, a.X, a.Z, b.X, b.Z))
+    {
+        IsPath = true,
+    };
 
     public static ConstructionTool MotorwayExit { get; } = new("motorwayExit", "toolMotorwayExit", DragShape.Tile,
         static (planner, state, company, a, _, plan) => planner.Roads.PlanConnector(state, company, a, exit: true, plan),
-        static (company, a, _) => new BuildMotorwayConnectorCommand(company, a.X, a.Z, true));
+        static (company, a, _) => new BuildMotorwayConnectorCommand(company, a.X, a.Z, true))
+    {
+        IsPath = true,
+    };
 
     public static ConstructionTool MotorwayEntry { get; } = new("motorwayEntry", "toolMotorwayEntry", DragShape.Tile,
         static (planner, state, company, a, _, plan) => planner.Roads.PlanConnector(state, company, a, exit: false, plan),
-        static (company, a, _) => new BuildMotorwayConnectorCommand(company, a.X, a.Z, false));
+        static (company, a, _) => new BuildMotorwayConnectorCommand(company, a.X, a.Z, false))
+    {
+        IsPath = true,
+    };
 
     /// <summary>Bus stop (feature 010): drive-through on a straight road, a bay beside one elsewhere.</summary>
     public static ConstructionTool BusStop { get; } = Station("busStop", "toolBusStop", StationPieceKind.Bus);
@@ -209,7 +236,7 @@ internal sealed record ConstructionTool(
         IsRail = true,
     };
 
-    /// <summary>Rail station of the chosen shape; the cursor tile is its minimum corner.</summary>
+    /// <summary>Rail station of the chosen platforms and length; the cursor tile is its minimum corner.</summary>
     public static ConstructionTool RailStation { get; } = new("railStation", "toolRailStation", DragShape.Tile,
         static (planner, state, company, a, _, plan) => planner.Rails.PlanStation(state, company,
             RulesOf(state).FindPiece(StationPieceKind.Rail, StationPieceForm.Platform), a.X, a.Z, RailToolOptions.Axis, RailToolOptions.Platforms, RailToolOptions.Length, plan),
