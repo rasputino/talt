@@ -795,19 +795,33 @@ internal sealed class GameWindow : IDisposable, IScreenHost, ISaveHost
         _renderer.PrepareTowns(_camera);
         if (_probe is not { Finished: false, ModelsEnabled: false })
         {
+            var buildings = Settings.Buildings;
+            var trees = Settings.Trees;
+            var decor = Settings.Decor;
             _session.AppendVehicleModels(batch);
             _session.AppendTrainModels(batch);
             _session.AppendIntermodalModels(batch);
-            _session.AppendIndustryModels(batch);
-            _renderer.AppendTownModels(batch);
-            foreach (var tree in game.TreeModels)
+            if (buildings != SceneryMode.Hidden)
             {
-                batch.Add(tree.Model, tree.Position, tree.Yaw, Vector3.One, tree.Variation);
+                _session.AppendIndustryModels(batch, buildings == SceneryMode.Transparent);
+                _renderer.AppendTownModels(batch, buildings == SceneryMode.Transparent);
+            }
+            if (trees != SceneryMode.Hidden)
+            {
+                foreach (var tree in game.TreeModels)
+                {
+                    // Visual options, and automatically while a construction tool shows its preview.
+                    var ghost = trees == SceneryMode.Transparent || game.GhostsTree(tree.Position);
+                    batch.Add(tree.Model, tree.Position, tree.Yaw, Vector3.One, tree.Variation, ghost);
+                }
             }
 
-            foreach (var decor in game.DecorModels)
+            if (decor != SceneryMode.Hidden)
             {
-                batch.Add(decor.Model, decor.Position, decor.Yaw, Vector3.One, decor.Variation);
+                foreach (var item in game.DecorModels)
+                {
+                    batch.Add(item.Model, item.Position, item.Yaw, Vector3.One, item.Variation, decor == SceneryMode.Transparent);
+                }
             }
         }
 

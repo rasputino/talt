@@ -13,6 +13,9 @@ public enum VoxelMaterial : byte
     Water,
     Snow,
     Road,
+
+    /// <summary>The top of a grass tile under a tree: darker, so forests read as forests at every distance.</summary>
+    ForestFloor,
 }
 
 public static class VoxelMaterialExtensions

@@ -371,6 +371,22 @@ public class ModelPipelineTests
     }
 
     [Fact]
+    public void Batch_MarksGhostInstancesWithANegativeVariation()
+    {
+        var batch = new ModelBatch(1);
+        batch.Begin(Matrix4x4.Identity, new Vector3(0, 50, 0), 10, 20, 40, 1000, cull: false);
+        var handle = new ModelMeshHandle(0, 0.5f, 1f);
+        batch.Add(handle, Vector3.Zero, 0, Vector3.One, 0.4f);
+        batch.Add(handle, new Vector3(2, 0, 0), 0, Vector3.One, 0.4f, ghost: true);
+        batch.Add(handle, new Vector3(4, 0, 0), 0, Vector3.One, 0f, ghost: true);
+        batch.End();
+
+        Assert.Equal(0.4f, batch.Instances[0].TintVariation.W);
+        Assert.Equal(-0.4f, batch.Instances[1].TintVariation.W);
+        Assert.True(batch.Instances[2].TintVariation.W < 0f);
+    }
+
+    [Fact]
     public void Batch_CullsOutsideTheViewButKeepsShadowCasters()
     {
         var batch = new ModelBatch(1);

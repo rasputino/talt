@@ -49,9 +49,11 @@ internal sealed class TerrainSync
             var x = tile % width;
             var z = tile / width;
             var previous = _heightmap.Get(x, z);
-            if (previous == map.SurfaceHeightAt(x, z))
+            var forest = Scenery.Kind(map.SceneryData[tile]) != 0;
+            var floorShown = _world.GetVoxel(x, previous - 1, z) == VoxelMaterial.ForestFloor;
+            if (previous == map.SurfaceHeightAt(x, z) && forest == floorShown)
             {
-                continue; // Only scenery or objects changed on this tile.
+                continue; // Neither the height nor the forest floor changed.
             }
 
             var (minY, maxY) = WorldBuilder.RebuildColumn(map, _world, x, z, previous);
