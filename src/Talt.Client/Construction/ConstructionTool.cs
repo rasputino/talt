@@ -29,6 +29,25 @@ internal enum DragShape
 /// <summary>Plans a tool's action for the preview without creating a command (no allocation per frame).</summary>
 internal delegate void ToolPlan(ConstructionPlanner planner, ConstructionState state, int company, (int X, int Z) start, (int X, int Z) end, ConstructionPlan plan);
 
+/// <summary>The toolbar column a tool belongs to (playtest 2026-11-29: the columns are shown and hidden).</summary>
+internal enum ToolColumn
+{
+    /// <summary>Terraforming and the demolition tool, always the open column at the start.</summary>
+    Terrain,
+
+    /// <summary>Roads, bridges, tunnels, motorways and road stops.</summary>
+    Roads,
+
+    /// <summary>Station bays, warehouses, road depots and their lists and overlays.</summary>
+    Stations,
+
+    /// <summary>Track, signals, electrification, stations and rail depots.</summary>
+    Rail,
+
+    /// <summary>Canals, locks, docks and airports.</summary>
+    Terminals,
+}
+
 /// <summary>
 /// A construction tool of the toolbar (data-model.md, client side): its id (icon, texts, key action),
 /// drag shape, how its preview is planned and the command it submits. <see cref="Plan"/> must call the
@@ -75,6 +94,13 @@ internal sealed record ConstructionTool(
     public ConstructionCommand Command(ConstructionState state, int company, (int X, int Z) start, (int X, int Z) end) =>
         CreateFor is not null ? CreateFor(state, company, start, end) : Create(company, start, end);
 
+    /// <summary>The toolbar column the tool is drawn in.</summary>
+    public ToolColumn Column => IsTerminal ? ToolColumn.Terminals
+        : IsRail ? ToolColumn.Rail
+        : IsStation || IsDepot ? ToolColumn.Stations
+        : Shape == DragShape.Area ? ToolColumn.Terrain
+        : ToolColumn.Roads;
+
     public static ConstructionTool Raise { get; } = Terraform("raise", "toolRaise", TerraformMode.Raise);
 
     public static ConstructionTool Lower { get; } = Terraform("lower", "toolLower", TerraformMode.Lower);
@@ -83,7 +109,10 @@ internal sealed record ConstructionTool(
 
     public static ConstructionTool Clear { get; } = new("clear", "toolClear", DragShape.Area,
         static (planner, state, company, a, b, plan) => planner.PlanClear(state, company, new TileRect(a.X, a.Z, b.X, b.Z), plan),
-        static (company, a, b) => new ClearAreaCommand(company, a.X, a.Z, b.X, b.Z));
+        static (company, a, b) => new ClearAreaCommand(company, a.X, a.Z, b.X, b.Z))
+    {
+        Removes = true,
+    };
 
     /// <summary>Road tool (feature 007): the proposed path between the press and release tiles.</summary>
     public static ConstructionTool Road { get; } = new("road", "toolRoad", DragShape.Path,
@@ -105,13 +134,6 @@ internal sealed record ConstructionTool(
         static (company, a, b) => new BuildTunnelCommand(company, RoadToolOptions.TypeId, a.X, a.Z, TunnelDirection(a, b)))
     {
         IsPath = true,
-    };
-
-    public static ConstructionTool RemoveRoad { get; } = new("removeRoad", "toolRemoveRoad", DragShape.Line8,
-        static (planner, state, company, a, b, plan) => planner.Roads.PlanRemoval(state, company, a, b, plan),
-        static (company, a, b) => new RemoveRoadCommand(company, a.X, a.Z, b.X, b.Z))
-    {
-        Removes = true,
     };
 
     public static ConstructionTool OneWay { get; } = new("oneWay", "toolOneWay", DragShape.Tile,
@@ -157,27 +179,11 @@ internal sealed record ConstructionTool(
         IsStation = true,
     };
 
-    public static ConstructionTool RemoveStation { get; } = new("removeStation", "toolRemoveStation", DragShape.Tile,
-        static (_, state, company, a, _, plan) => StationPlanner.PlanRemoval(state, company, a.X, a.Z, plan),
-        static (company, a, _) => new RemoveStationCommand(company, a.X, a.Z))
-    {
-        Removes = true,
-        IsStation = true,
-    };
-
     /// <summary>Road depot (feature 012): a free tile beside a road, facing it.</summary>
     public static ConstructionTool Depot { get; } = new("depot", "toolDepot", DragShape.Tile,
         static (_, state, company, a, _, plan) => DepotPlanner.PlanDepot(state, company, VehicleRules.Default, a.X, a.Z, plan),
         static (company, a, _) => new BuildDepotCommand(company, a.X, a.Z))
     {
-        IsDepot = true,
-    };
-
-    public static ConstructionTool RemoveDepot { get; } = new("removeDepot", "toolRemoveDepot", DragShape.Tile,
-        static (_, state, company, a, _, plan) => DepotPlanner.PlanRemoval(state, company, VehicleRules.Default, a.X, a.Z, plan),
-        static (company, a, _) => new RemoveDepotCommand(company, a.X, a.Z))
-    {
-        Removes = true,
         IsDepot = true,
     };
 
@@ -201,14 +207,6 @@ internal sealed record ConstructionTool(
         static (planner, state, company, a, b, plan) => planner.Rails.PlanTunnel(state, company, RailToolOptions.TypeFor(state), a, TunnelDirection(a, b), plan),
         static (company, a, b) => new BuildRailTunnelCommand(company, RailToolOptions.TypeId, a.X, a.Z, TunnelDirection(a, b)))
     {
-        IsRail = true,
-    };
-
-    public static ConstructionTool RemoveRail { get; } = new("removeRail", "toolRemoveRail", DragShape.Line8,
-        static (planner, state, company, a, b, plan) => planner.Rails.PlanRemoval(state, company, a, b, plan),
-        static (company, a, b) => new RemoveRailCommand(company, a.X, a.Z, b.X, b.Z))
-    {
-        Removes = true,
         IsRail = true,
     };
 
@@ -255,31 +253,18 @@ internal sealed record ConstructionTool(
         IsRail = true,
     };
 
-    public static ConstructionTool RemoveRailDepot { get; } = new("removeRailDepot", "toolRemoveRailDepot", DragShape.Tile,
-        static (planner, state, company, a, _, plan) => planner.Rails.PlanDepotRemoval(state, company,
-            state.Map.Contains(a.X, a.Z) ? state.Map.Index(a.X, a.Z) : -1, plan),
-        static (company, a, _) => new RemoveRailDepotCommand(company, -1))
-    {
-        CreateFor = static (state, company, a, _) => new RemoveRailDepotCommand(company, RailToolOptions.DepotAt(state, a)),
-        Removes = true,
-        IsRail = true,
-    };
-
     /// <summary>
-    /// The construction tools in toolbar order: terrain (feature 006), roads (feature 007), stations (feature 010),
-    /// depots (feature 012).
+    /// The construction tools in toolbar order: terrain and demolish (feature 006), roads (feature 007),
+    /// stations and depots (features 010 and 012), rail (feature 015) and terminals.
     /// </summary>
     public static IReadOnlyList<ConstructionTool> All { get; } =
-        [Raise, Lower, Level, Clear, Road, Bridge, Tunnel, RemoveRoad, OneWay, Motorway, MotorwayExit, MotorwayEntry, BusStop, TruckStop, Warehouse, RemoveStation,
-            Depot, RemoveDepot, Rail, RailBridge, RailTunnel, RemoveRail, Electrify, Signal, RailStation, RailDepot, RemoveRailDepot,
+        [Raise, Lower, Level, Clear, Road, Bridge, Tunnel, OneWay, Motorway, MotorwayExit, MotorwayEntry, BusStop, TruckStop, Warehouse,
+            Depot, Rail, RailBridge, RailTunnel, Electrify, Signal, RailStation, RailDepot,
             Terminal("canal", "toolCanal", DragShape.Line, TerminalKind.Canal),
             Terminal("lock", "toolLock", DragShape.Line, TerminalKind.Lock),
             Terminal("dock", "toolDock", DragShape.Tile, TerminalKind.Dock),
             Terminal("smallAirport", "toolSmallAirport", DragShape.Tile, TerminalKind.SmallAirport),
-            Terminal("largeAirport", "toolLargeAirport", DragShape.Tile, TerminalKind.LargeAirport),
-            new("removeTerminal", "toolRemoveTerminal", DragShape.Tile,
-                static (_, state, company, a, _, plan) => TerminalPlanner.PlanRemoval(state, company, a.X, a.Z, plan),
-                static (company, a, _) => new RemoveTerminalCommand(company, a.X, a.Z)) { Removes = true, IsTerminal = true }];
+            Terminal("largeAirport", "toolLargeAirport", DragShape.Tile, TerminalKind.LargeAirport)];
 
     private static ConstructionTool Terminal(string id, string action, DragShape shape, TerminalKind kind) =>
         new(id, action, shape,

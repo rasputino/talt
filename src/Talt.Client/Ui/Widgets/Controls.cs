@@ -400,12 +400,27 @@ internal sealed class Slider : Widget
     }
 }
 
-/// <summary>Shows part of a taller child and scrolls it with the mouse wheel; clips what is outside.</summary>
+/// <summary>
+/// Shows part of a taller child and scrolls it with the mouse wheel, by dragging its thumb or by
+/// clicking its track; clips what is outside. The thumb and track geometry is plain math
+/// (<see cref="ThumbIn"/> and <see cref="OffsetForThumbTop"/>) so it is unit-tested without a window.
+/// </summary>
 internal sealed class ScrollArea : Widget
 {
+    /// <summary>Width of the scroll bar strip, in logical pixels (the thumb is drawn narrower inside).</summary>
+    public const float TrackWidth = 8f;
+
+    /// <summary>Width of the thumb, in logical pixels.</summary>
+    public const float ThumbWidth = 6f;
+
+    /// <summary>Shortest the thumb can get when the content is far taller than the view.</summary>
+    public const float MinThumbHeight = 24f;
+
     private readonly Widget _content;
     private float _offset;
     private float _contentHeight;
+    private bool _dragging;
+    private float _grabOffset;
 
     public ScrollArea(Widget content)
     {
@@ -418,23 +433,101 @@ internal sealed class ScrollArea : Widget
     /// <summary>Scrolled distance in framebuffer pixels.</summary>
     public float Offset => _offset;
 
+    /// <summary>Largest scroll offset: the part of the content that hangs below the area.</summary>
+    public float MaxOffset => MathF.Max(0, _contentHeight - Bounds.Height);
+
+    /// <summary>True when the content is taller than the area, so the scroll bar is drawn and works.</summary>
+    public bool IsScrollable => MaxOffset > 0;
+
+    /// <summary>The thumb rectangle for this area at the current offset (empty when nothing scrolls).</summary>
+    public RectF ThumbBounds(float scale) => ThumbIn(Bounds, _contentHeight, _offset, scale);
+
     public override bool IsHitTestVisible => true;
 
     public override bool OnScroll(UiContext ui, float delta)
     {
         ArgumentNullException.ThrowIfNull(ui);
-        var max = MathF.Max(0, _contentHeight - Bounds.Height);
-        if (max <= 0)
+        if (!IsScrollable)
         {
             return false;
         }
 
-        _offset = Math.Clamp(_offset - delta * 40 * ui.Scale, 0, max);
+        _offset = Math.Clamp(_offset - delta * 40 * ui.Scale, 0, MaxOffset);
         return true;
     }
 
+    /// <summary>Thumb or track: pressing there captures the mouse so the thumb can be dragged.</summary>
+    public override bool OnMouseDown(UiContext ui, MouseButton button, Vector2 position)
+    {
+        ArgumentNullException.ThrowIfNull(ui);
+        if (button != MouseButton.Left || !IsScrollable || position.X < Bounds.Right - TrackWidth * ui.Scale)
+        {
+            return false;
+        }
+
+        var thumb = ThumbIn(Bounds, _contentHeight, _offset, ui.Scale);
+        _dragging = true;
+        if (thumb.Contains(position))
+        {
+            _grabOffset = position.Y - thumb.Y;
+        }
+        else
+        {
+            // Clicking the track jumps there, with the thumb centred under the cursor.
+            _grabOffset = thumb.Height / 2f;
+            _offset = OffsetForThumbTop(Bounds, _contentHeight, position.Y - _grabOffset, ui.Scale);
+        }
+
+        return true;
+    }
+
+    public override void OnDrag(UiContext ui, Vector2 position, Vector2 delta)
+    {
+        ArgumentNullException.ThrowIfNull(ui);
+        if (_dragging)
+        {
+            _offset = OffsetForThumbTop(Bounds, _contentHeight, position.Y - _grabOffset, ui.Scale);
+        }
+    }
+
+    public override void OnMouseUp(UiContext ui, MouseButton button, Vector2 position, bool inside) => _dragging = false;
+
     public override Widget? HitTest(Vector2 point) =>
         Visible && Bounds.Contains(point) ? _content.HitTest(point) ?? this : null;
+
+    /// <summary>
+    /// The visible thumb inside a scroll bar of <paramref name="area"/>: proportional to the visible
+    /// part of the content (never shorter than <see cref="MinThumbHeight"/>), inside the track.
+    /// </summary>
+    public static RectF ThumbIn(RectF area, float contentHeight, float offset, float scale)
+    {
+        var width = ThumbWidth * scale;
+        var x = area.Right - width;
+        if (contentHeight <= area.Height || contentHeight <= 0 || area.Height <= 0)
+        {
+            return new RectF(x, area.Y, width, 0);
+        }
+
+        var height = MathF.Min(MathF.Max(area.Height * (area.Height / contentHeight), MinThumbHeight * scale), area.Height);
+        var travel = area.Height - height;
+        var max = contentHeight - area.Height;
+        var t = max > 0 ? Math.Clamp(offset / max, 0f, 1f) : 0f;
+        return new RectF(x, area.Y + (t * travel), width, height);
+    }
+
+    /// <summary>The scroll offset that puts the top of the thumb at <paramref name="thumbTop"/>.</summary>
+    public static float OffsetForThumbTop(RectF area, float contentHeight, float thumbTop, float scale)
+    {
+        var thumb = ThumbIn(area, contentHeight, 0, scale);
+        var travel = area.Height - thumb.Height;
+        var max = contentHeight - area.Height;
+        if (travel <= 0 || max <= 0)
+        {
+            return 0;
+        }
+
+        return Math.Clamp((thumbTop - area.Y) / travel, 0f, 1f) * max;
+    }
 
     protected override Vector2 MeasureCore(UiContext ui, Vector2 available)
     {
@@ -447,7 +540,8 @@ internal sealed class ScrollArea : Widget
     protected override void ArrangeCore(UiContext ui, RectF area)
     {
         _offset = Math.Clamp(_offset, 0, MathF.Max(0, _contentHeight - area.Height));
-        _content.Arrange(ui, new RectF(area.X, area.Y - _offset, area.Width - (_contentHeight > area.Height ? 6 * ui.Scale : 0), _contentHeight));
+        var bar = _contentHeight > area.Height ? TrackWidth * ui.Scale : 0;
+        _content.Arrange(ui, new RectF(area.X, area.Y - _offset, area.Width - bar, _contentHeight));
     }
 
     protected override void DrawChildren(UiContext ui, UiDrawList list)
@@ -455,12 +549,16 @@ internal sealed class ScrollArea : Widget
         list.PushClip(Bounds);
         _content.Draw(ui, list);
         list.PopClip();
-        if (_contentHeight > Bounds.Height && _contentHeight > 0)
+        if (!IsScrollable)
         {
-            var height = Bounds.Height * Bounds.Height / _contentHeight;
-            var y = Bounds.Y + (_offset / _contentHeight) * Bounds.Height;
-            list.AddRect(new RectF(Bounds.Right - 4 * ui.Scale, y, 4 * ui.Scale, height), ui.Theme.TextMuted.WithAlpha(0.6f), 2 * ui.Scale);
+            return;
         }
+
+        var track = new RectF(Bounds.Right - ThumbWidth * ui.Scale, Bounds.Y, ThumbWidth * ui.Scale, Bounds.Height);
+        list.AddRect(track, ui.Theme.Input.WithAlpha(0.5f), track.Width / 2);
+        var thumb = ThumbIn(Bounds, _contentHeight, _offset, ui.Scale);
+        var active = _dragging || ui.Hovered == this;
+        list.AddRect(thumb, active ? ui.Theme.Text : ui.Theme.TextMuted.WithAlpha(0.8f), thumb.Width / 2);
     }
 }
 

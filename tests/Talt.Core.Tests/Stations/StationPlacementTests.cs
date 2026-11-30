@@ -100,14 +100,14 @@ public sealed class StationPlacementTests
     }
 
     [Fact]
-    public void ClearTool_SkipsStationTiles()
+    public void ClearTool_DemolishesStationTiles()
     {
         var kit = StationKit.Flat();
         Assert.True(kit.Road(10, 20, 30, 20).Succeeded);
         Assert.True(kit.Build("bus-bay", 15, 21).Succeeded);
         var plan = new ConstructionPlan();
         new ConstructionPlanner().PlanClear(kit.State, Company.PlayerId, new TileRect(14, 21, 16, 22), plan);
-        Assert.Contains(plan.Problems.ToArray(), p => p.Index == kit.Tile(15, 21) && p.Reason == ConstructionReasons.UseStationTool);
+        Assert.Contains(plan.Changes.ToArray(), c => c.Index == kit.Tile(15, 21) && c.NewObject == TileObjectKind.None);
     }
 
     [Fact]

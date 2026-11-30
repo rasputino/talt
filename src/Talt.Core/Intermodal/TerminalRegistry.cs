@@ -87,8 +87,13 @@ public sealed class TerminalRegistry : IStateHashable
             Water.SetLock(facility.Tile, facility.AccessTile, false);
         else
             Water.SetCanal(facility.Tile, false);
-        foreach (var change in state.Plan.Changes)
-            _byTile.Remove(change.Index);
+
+        // Forget this facility's own tiles only: the plan may hold the tiles of other facilities removed by
+        // the same action (the clear tool demolishes several at once).
+        var start = facility.Kind == TerminalKind.Lock ? Math.Min(facility.Tile, facility.AccessTile) : facility.Tile;
+        for (var dz = 0; dz < facility.Depth; dz++)
+            for (var dx = 0; dx < facility.Width; dx++)
+                _byTile.Remove(start + (dz * _map.Width) + dx);
         _facilities.Remove(facility);
         Version++;
         state.Undo.Clear();

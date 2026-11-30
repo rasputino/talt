@@ -28,6 +28,7 @@ public sealed partial class RailPlanner
     private const int StartState = 8;
 
     private readonly TileSet _view = new(1024);
+    private readonly TileSet _removal = new(1024);
     private RailPiece[] _piece = new RailPiece[1024];
     private TileObjectKind[] _kind = new TileObjectKind[1024];
     private TileOwner[] _owner = new TileOwner[1024];

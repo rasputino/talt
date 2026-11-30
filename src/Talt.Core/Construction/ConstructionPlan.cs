@@ -154,6 +154,28 @@ public sealed class ConstructionPlan
         }
     }
 
+    /// <summary>
+    /// Adds the changes, problems and cost of another plan (the clear tool plans each tile's construction with
+    /// the planner of its own kind and merges the results into one action). Problems arrive as non-blocking:
+    /// the pieces that cannot go are skipped and shown, and the rest of the area is still demolished.
+    /// </summary>
+    internal void AppendFrom(ConstructionPlan other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        EnsureCapacity(ChangeCount + other.ChangeCount);
+        foreach (var change in other.Changes)
+        {
+            AddChange(change);
+        }
+
+        foreach (var problem in other.Problems)
+        {
+            AddProblem(problem.Index, problem.Reason, blocking: false);
+        }
+
+        Cost += other.Cost;
+    }
+
     /// <summary>Copies another plan (used to keep the validated plan for the command's application).</summary>
     internal void CopyFrom(ConstructionPlan other)
     {

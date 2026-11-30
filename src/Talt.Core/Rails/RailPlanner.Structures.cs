@@ -215,15 +215,46 @@ public sealed partial class RailPlanner
         var (direction, steps) = RoadPlanner.LineOf(a, b, straightOnly: false);
         var start = _map.Index(a.X, a.Z);
         var last = start;
-        for (var k = 0; k <= steps; k++)
+        _removal.Clear();
+        for (var i = 0; i <= steps; i++)
         {
-            var tile = Step(start, direction, k);
+            var tile = Step(start, direction, i);
             if (tile < 0)
             {
                 break;
             }
 
             last = tile;
+            _removal.Add(tile, out _);
+        }
+
+        plan.Area = new TileRect(a.X, a.Z, last % Width, last / Width);
+        plan.HasArea = true;
+        RemoveTiles();
+    }
+
+    /// <summary>
+    /// Plans removing the company's track on a set of tiles at once (the clear tool sweeps an area). One call
+    /// keeps every piece, signal and link of the sweep consistent with each other.
+    /// </summary>
+    public void PlanRemoval(ConstructionState state, int companyId, TileSet tiles, ConstructionPlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(tiles);
+        Begin(state, companyId, plan);
+        _removal.Clear();
+        for (var i = 0; i < tiles.Count; i++)
+        {
+            _removal.Add(tiles[i], out _);
+        }
+
+        RemoveTiles();
+    }
+
+    private void RemoveTiles()
+    {
+        for (var k = 0; k < _removal.Count; k++)
+        {
+            var tile = _removal[k];
             var piece = Piece(tile);
             if (!piece.HasRail)
             {
@@ -268,8 +299,6 @@ public sealed partial class RailPlanner
             }
         }
 
-        plan.Area = new TileRect(a.X, a.Z, last % Width, last / Width);
-        plan.HasArea = true;
         Emit();
     }
 
