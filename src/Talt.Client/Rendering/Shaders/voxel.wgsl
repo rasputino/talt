@@ -106,7 +106,7 @@ fn shade_water(in: VertexOut) -> vec3<f32> {
     let texel = vec2<i32>(clamp(uv, vec2<f32>(0.0), vec2<f32>(0.9999)) * vec2<f32>(textureDimensions(water_map)));
     let facts = textureLoad(water_map, texel, 0);
     let land_material = u32(facts.b * 255.0 + 0.5);
-    let wet = shade(u.palette[land_material & 7u].rgb * 0.72, vec3<f32>(0.0, 1.0, 0.0), in.world_position, 1.0);
+    let wet = shade(u.palette[land_material & 15u].rgb * 0.72, vec3<f32>(0.0, 1.0, 0.0), in.world_position, 1.0);
     let breakup = value_noise(p * 3.0 + vec2<f32>(t * 0.2, t * 0.15));
     let shore = 1.0 - smoothstep(0.125, 0.30 + (breakup - 0.5) * 0.06, water.r);
     color = mix(color, wet, shore * 0.85 * step(0.001, water.r));
@@ -129,7 +129,7 @@ fn vs_main(in: VertexIn) -> VertexOut {
     out.clip_position = u.view_proj * vec4<f32>(position, 1.0);
     out.world_position = position;
     out.normal = face_normal((in.packed.x >> 24u) & 0x7u);
-    out.base_color = u.palette[material & 7u].rgb;
+    out.base_color = u.palette[material & 15u].rgb;
     out.ao_brightness = ao_brightness((in.packed.y >> 8u) & 0x3u);
     out.material = material;
     return out;

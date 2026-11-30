@@ -64,14 +64,14 @@ public class KeyBindingsTests
     public void Overrides_RoundTrip_AndRestoreDefaultsUndoesThem()
     {
         var bindings = Create();
-        bindings.Set("pause", 0, new KeyChord(Key.P, false));
+        bindings.Set("pause", 0, new KeyChord(Key.F7, false)); // F7 is not bound by default.
         var saved = bindings.Overrides();
-        Assert.Equal(["P", ""], saved["pause"]);
+        Assert.Equal(["F7", ""], saved["pause"]);
         Assert.Single(saved);
 
         var loaded = Create();
         loaded.ApplyOverrides(saved);
-        Assert.Equal(new KeyChord(Key.P, false), loaded.Get("pause", 0));
+        Assert.Equal(new KeyChord(Key.F7, false), loaded.Get("pause", 0));
 
         loaded.RestoreDefaults();
         Assert.Empty(loaded.Overrides());

@@ -34,6 +34,10 @@ public partial class LocalizationCoverageTests
             ui.Overlay!,
             SettingsWindow.Create(host),
             KeyBindingsWindow.Create(host),
+            RailStationWindow.Create(
+                ui,
+                session.Simulation.Stations?.Rules ?? Talt.Core.Stations.StationRules.Default,
+                session.Construction.RailRules),
             SampleWindows.Create(1),
             ObjectInfoWindow.Create(new Talt.Client.Picking.PickResult(Talt.Client.Picking.PickKind.Tile, 3, 4, 10, Core.Voxels.VoxelMaterial.Grass, -1, -1, default, default, 1), session),
             ObjectInfoWindow.Create(new Talt.Client.Picking.PickResult(Talt.Client.Picking.PickKind.Road, 3, 4, 10, Core.Voxels.VoxelMaterial.Road, -1, -1, default, default, 1), session),
