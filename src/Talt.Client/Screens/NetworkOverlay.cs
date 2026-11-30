@@ -25,6 +25,13 @@ internal sealed class NetworkOverlay : Widget
         UiColor.Parse("#FFE58A"), UiColor.Parse("#FFAA4A"), UiColor.Parse("#EF673C"), UiColor.Parse("#BD233D"),
     ];
 
+    /// <summary>Station catchment: two tones in a checkerboard, so the shape reads on snow and other white ground.</summary>
+    private static readonly UiColor[] AreaColors =
+    [
+        UiColor.FromBytes(47, 168, 224, 150),
+        UiColor.FromBytes(13, 76, 138, 150),
+    ];
+
     private readonly GameSimulation _simulation;
     private readonly ConstructionState _state;
     private readonly StationRegistry _stations;
@@ -32,6 +39,7 @@ internal sealed class NetworkOverlay : Widget
     private readonly List<int> _tiles = [];
     private readonly Dictionary<int, int> _modes = [];
     private readonly Dictionary<(int A, int B), int> _routeColors = [];
+
     private readonly HashSet<int> _covered = [];
     private readonly Layer _routes = new();
     private readonly Layer _areas = new();
@@ -101,7 +109,9 @@ internal sealed class NetworkOverlay : Widget
                     if (_covered.Add(tile))
                     {
                         var p = Position(tile);
-                        _areas.Add(tile, new(p, p, UiColor.FromBytes(57, 192, 207, 82), MarkKind.Area), _state.Map.Width);
+                        var x = tile % _state.Map.Width;
+                        var z = tile / _state.Map.Width;
+                        _areas.Add(tile, new(p, p, AreaColors[(x + z) & 1], MarkKind.Area), _state.Map.Width);
                     }
                 }
             }

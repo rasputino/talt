@@ -22,6 +22,7 @@ internal sealed class PreviewBoxes
     public const int MaxAreaTiles = 16_384;
 
     private readonly TileSet _marked = new(1024);
+    private readonly TileSet _catchment = new(1024);
     private BoxInstance[] _boxes = new BoxInstance[1024];
     private int _count;
 
@@ -33,13 +34,17 @@ internal sealed class PreviewBoxes
     /// A removal tool (feature 007 hand test, 2026-11-24): removed pieces are drawn in the removal colour and the
     /// neighbours that only lose a link are not marked, so the preview shows exactly what disappears.
     /// </param>
-    public void Build(ConstructionPlan plan, bool allowed, MapData map, Theme theme, bool removes = false)
+    /// <param name="path">
+    /// A road or rail tool (play-test review): the planned path is filled in the path blue and outlined in
+    /// dark, so it reads over grass as clearly as a station catchment does over snow.
+    /// </param>
+    public void Build(ConstructionPlan plan, bool allowed, MapData map, Theme theme, bool removes = false, bool path = false)
     {
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(map);
         ArgumentNullException.ThrowIfNull(theme);
         _count = 0;
-        var valid = Linear(removes ? theme.PreviewRemove : theme.PreviewValid);
+        var valid = Linear(removes ? theme.PreviewRemove : path ? theme.PathFill : theme.PreviewValid);
         var invalid = Linear(theme.PreviewInvalid);
         var skipped = Linear(theme.PreviewSkipped);
         var neutral = Linear(theme.PreviewArea);
@@ -62,6 +67,11 @@ internal sealed class PreviewBoxes
             var i = problem.Index;
             _marked.Add(i, out _);
             Add(i % width, i / width, map.SurfaceHeightAt(i % width, i / width), problem.Blocking ? invalid : skipped);
+        }
+
+        if (path && !removes)
+        {
+            OutlinePath(plan, map, theme);
         }
 
         // The rest of the area: neutral, or red when the whole action is refused with nothing
@@ -96,27 +106,104 @@ internal sealed class PreviewBoxes
     }
 
     /// <summary>
-    /// Adds a station's catchment (feature 010, FR-011): a thin slab in the area colour on every tile not already
-    /// marked by the plan.
+    /// Adds a station's catchment (feature 010, FR-011): a thin slab in the catchment colour on every tile
+    /// not already marked by the plan, with a dark edge around its border so it reads on snow and other
+    /// white ground (play-test review).
     /// </summary>
     public void AppendArea(IReadOnlyList<int> tiles, MapData map, Theme theme)
     {
         ArgumentNullException.ThrowIfNull(tiles);
         ArgumentNullException.ThrowIfNull(map);
         ArgumentNullException.ThrowIfNull(theme);
-        var color = Linear(theme.PreviewArea);
+        var fill = Linear(theme.CatchmentFill);
+        var edge = Linear(theme.CatchmentEdge);
         var width = map.Width;
+        _catchment.Clear();
+        for (var i = 0; i < tiles.Count; i++)
+        {
+            _catchment.Add(tiles[i], out _);
+        }
+
         for (var i = 0; i < tiles.Count; i++)
         {
             var tile = tiles[i];
-            if (_marked.Find(tile) >= 0)
-            {
-                continue;
-            }
-
             var x = tile % width;
             var z = tile / width;
-            Add(x, z, map.SurfaceHeightAt(x, z), color);
+            var height = map.SurfaceHeightAt(x, z);
+            if (_marked.Find(tile) < 0)
+            {
+                Add(x, z, height, fill);
+            }
+
+            // The catchment's border: a dark strip along each side that leaves the set, so the shape is
+            // clear over any ground colour (snow, sand, grass).
+            if (z == 0 || _catchment.Find(tile - width) < 0)
+            {
+                AddEdge(x, z, x + 1, z, height, edge);
+            }
+
+            if (x == 0 || _catchment.Find(tile - 1) < 0)
+            {
+                AddEdge(x, z, x, z + 1, height, edge);
+            }
+
+            if (z == map.Depth - 1 || _catchment.Find(tile + width) < 0)
+            {
+                AddEdge(x, z + 1, x + 1, z + 1, height, edge);
+            }
+
+            if (x == width - 1 || _catchment.Find(tile + 1) < 0)
+            {
+                AddEdge(x + 1, z, x + 1, z + 1, height, edge);
+            }
+        }
+    }
+
+    /// <summary>A thin dark strip along one side of a tile, slightly above the catchment slab.</summary>
+    private void AddEdge(int x0, int z0, int x1, int z1, int height, Vector4 color)
+    {
+        const float Edge = 0.12f;
+        var minX = x0 == x1 ? x0 - (Edge / 2) : x0;
+        var maxX = x0 == x1 ? x0 + (Edge / 2) : x1;
+        var minZ = z0 == z1 ? z0 - (Edge / 2) : z0;
+        var maxZ = z0 == z1 ? z0 + (Edge / 2) : z1;
+        Grow(_count + 1);
+        _boxes[_count++] = BoxInstance.Create(
+            new Vector3(minX, height - 0.02f, minZ),
+            new Vector3(maxX, height + (Thickness * 1.4f), maxZ),
+            color);
+    }
+
+    /// <summary>The dark outline of a planned road or rail path: every side that leaves the marked tiles.</summary>
+    private void OutlinePath(ConstructionPlan plan, MapData map, Theme theme)
+    {
+        var edge = Linear(theme.PathEdge);
+        var width = map.Width;
+        foreach (var change in plan.Changes)
+        {
+            var i = change.Index;
+            var x = i % width;
+            var z = i / width;
+            var height = Math.Max(change.NewHeight, map.WaterLevels[i]);
+            if (z == 0 || _marked.Find(i - width) < 0)
+            {
+                AddEdge(x, z, x + 1, z, height, edge);
+            }
+
+            if (x == 0 || _marked.Find(i - 1) < 0)
+            {
+                AddEdge(x, z, x, z + 1, height, edge);
+            }
+
+            if (z == map.Depth - 1 || _marked.Find(i + width) < 0)
+            {
+                AddEdge(x, z + 1, x + 1, z + 1, height, edge);
+            }
+
+            if (x == width - 1 || _marked.Find(i + 1) < 0)
+            {
+                AddEdge(x + 1, z, x + 1, z + 1, height, edge);
+            }
         }
     }
 

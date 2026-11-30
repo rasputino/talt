@@ -226,7 +226,7 @@ internal sealed unsafe class WebGpuRenderer : IDisposable
     }
 
     /// <summary>Adds the town buildings that have models to <paramref name="batch"/> (after <see cref="PrepareTowns"/>).</summary>
-    public void AppendTownModels(ModelBatch batch) => _townRenderer?.AppendModels(batch);
+    public void AppendTownModels(ModelBatch batch, bool ghost = false) => _townRenderer?.AppendModels(batch, ghost);
 
     /// <summary>Uploads the frame's model instances (call once per drawn frame, before <see cref="Draw"/>).</summary>
     public void UpdateModels(ModelBatch batch)
@@ -1098,7 +1098,7 @@ internal sealed unsafe class WebGpuRenderer : IDisposable
         public CascadeMatrices Cascades;
         public PaletteColors Palette;
 
-        public const int PaletteSize = 8;
+        public const int PaletteSize = 9;
     }
 
     [System.Runtime.CompilerServices.InlineArray(ShadowCascades.MaxCascades)]

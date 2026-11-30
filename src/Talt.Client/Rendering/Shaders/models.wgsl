@@ -79,6 +79,14 @@ fn vs_main(in: VertexIn) -> VertexOut {
 
 @fragment
 fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
+    // See-through scenery (visual options, and the trees of a tool's preview): a negative variation
+    // marks the instance; a checkerboard of fragments is dropped so the ground shows through.
+    let ghost = in.tint.w < 0.0;
+    if (ghost && ((i32(in.clip_position.x) + i32(in.clip_position.y)) & 1) == 0) {
+        discard;
+    }
+
+    let variation = abs(in.tint.w);
     let entry = textureLoad(model_palette, vec2<i32>(i32(in.palette.x), i32(in.palette.y)), 0);
     // The model voxel of this fragment (8 per tile), half a voxel behind the face.
     let voxel = vec3<i32>(floor(in.local_position * 8.0 - in.local_normal * 0.5));
@@ -91,7 +99,7 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     } else if (entry.a <= 0.25) {
         // Glass: dark by day, about 60 % of windows lit at night (chosen per object and window voxel).
         let cell = vec3<i32>(voxel.x / 2, voxel.y / 3, voxel.z / 2);
-        let on = f32(hash3(cell, u32(in.tint.w * 65535.0)) & 0xffu) / 255.0 < 0.6;
+        let on = f32(hash3(cell, u32(variation * 65535.0)) & 0xffu) / 255.0 < 0.6;
         if (on && u.sun_dir.w > 0.0) {
             glow = vec3<f32>(1.0, 0.70, 0.36) * 3.0 * u.sun_dir.w;
         }
