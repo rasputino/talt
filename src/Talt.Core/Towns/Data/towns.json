@@ -17,12 +17,20 @@
     // Chance that a growth action in a town above replaceMinPopulation tries a replacement first.
     "replaceChancePercent": 40,
     "replaceMinPopulation": 800,
-    // Grid towns: cross streets on lines at multiples of this distance from the centre.
-    "gridSpacing": 4,
-    // Share of towns founded with a grid pattern (the rest are organic).
+    // Street grid: streets run along lines a blockSize apart, so a town grows in blocks of the same size.
+    // Every town picks blockSize + 0..blockSizeVariation on each axis, and organic towns stretch their blocks
+    // by up to blockStretch along one axis (their orientation). Blocks are at least four tiles across, which
+    // keeps two streets from ever being adjacent and leaves a 3 x 3 interior or larger for buildings.
+    "blockSize": 6,
+    "blockSizeVariation": 1,
+    "blockStretch": 1,
+    // Streets a new town starts with: foundingBlocks blocks per side, one more from foundingTownPopulation and two
+    // more from foundingCityPopulation (a bigger town opens a bigger grid).
+    "foundingBlocks": 2,
+    "foundingTownPopulation": 1200,
+    "foundingCityPopulation": 4000,
+    // Share of towns founded with a grid pattern (square blocks; the rest are organic, with stretched blocks).
     "gridPatternPercent": 60,
-    "streetSegmentMin": 3,
-    "streetSegmentMax": 7,
     // Most growth actions a town may use to reach its starting population.
     "foundingAttemptBudget": 6000,
     // Population up to which a town's radius stays clear of every industry. Map generation keeps industry

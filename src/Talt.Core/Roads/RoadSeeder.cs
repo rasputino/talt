@@ -4,56 +4,13 @@ using Talt.Core.Maps;
 namespace Talt.Core.Roads;
 
 /// <summary>
-/// Lays the starting roads of a game with a map (research R9, FR-060): a small street grid on every town
-/// site, owned by that town, plus an optional debug grid over the whole map (performance checks). Runs once
-/// at game creation, deterministically, before the network is built.
+/// Starting roads of a game with a map (research R9, FR-060): the optional debug grid over the whole map
+/// (performance checks) and the link rule game creation and town streets share. The streets of a town site
+/// are laid by <c>TownRegistry</c> when the town is founded, on its own street lattice (playtest review), so
+/// towns grow in regular blocks instead of on a fixed cross.
 /// </summary>
 public static class RoadSeeder
 {
-    /// <summary>Street lines at these offsets from a town site's centre, in both axes.</summary>
-    private static readonly int[] StreetOffsets = [-4, 0, 4];
-
-    private const int StreetHalfLength = 4;
-
-    /// <summary>Places the street grids of all town sites. Returns the number of road tiles placed.</summary>
-    public static int SeedTowns(ConstructionState state)
-    {
-        ArgumentNullException.ThrowIfNull(state);
-        var type = state.RoadRules.BestOrdinaryType(state.Year);
-        if (type < 0)
-        {
-            return 0;
-        }
-
-        var before = state.Roads.RoadTileCount;
-        var town = 0;
-        foreach (var site in state.Map.Sites)
-        {
-            if (site.Kind != SiteKind.Town)
-            {
-                continue;
-            }
-
-            if (town > TileOwner.MaxIndex)
-            {
-                break;
-            }
-
-            var owner = TileOwner.Town(town++);
-            foreach (var offset in StreetOffsets)
-            {
-                // A street along X at z = centre + offset, and one along Z at x = centre + offset.
-                for (var i = -StreetHalfLength; i < StreetHalfLength; i++)
-                {
-                    TryLink(state, site.X + i, site.Z + offset, Dir8.E, type, owner);
-                    TryLink(state, site.X + offset, site.Z + i, Dir8.S, type, owner);
-                }
-            }
-        }
-
-        return state.Roads.RoadTileCount - before;
-    }
-
     /// <summary>
     /// Debug and benchmark helper: a full grid of two-way roads every <paramref name="spacing"/> tiles over
     /// the whole map (where the terrain allows), owned by town 0.
