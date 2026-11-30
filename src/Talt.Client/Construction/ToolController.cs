@@ -45,6 +45,9 @@ internal sealed class ToolController
     /// <summary>The tile under the cursor this frame, or null (cursor over the interface or the sky).</summary>
     public void Hover((int X, int Z)? tile) => _hover = tile;
 
+    /// <summary>The tile under the cursor this frame, or null (for the trees that must show the ground).</summary>
+    public (int X, int Z)? HoverTile => _hover;
+
     /// <summary>Starts a drag at a tile. Returns false when no tool is active (the camera handles the press).</summary>
     public bool Press((int X, int Z) tile)
     {

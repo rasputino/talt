@@ -38,6 +38,7 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
     private readonly DemandOverlay? _demandOverlay;
     private readonly NetworkOverlay? _networkOverlay;
     private bool _showLayerControls;
+    private bool _showVisualControls;
     private readonly HighlightBox[] _highlights = new HighlightBox[2];
     private readonly StackPanel _messages = new(Orientation.Vertical) { Spacing = 4 };
     private readonly List<double> _messageExpiry = [];
@@ -148,6 +149,17 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
     /// <summary>True while a tool drag is in progress (picking must keep running then).</summary>
     public bool IsToolDragging => _tools.IsDragging;
 
+    /// <summary>
+    /// Tiles whose trees are drawn see-through while a construction tool shows its preview, so the
+    /// ground under them is visible (render only; the trees themselves are unchanged).
+    /// </summary>
+    public (int X0, int Z0, int X1, int Z1)? GhostArea { get; private set; }
+
+    /// <summary>Whether the tree at <paramref name="position"/> is in the tool's preview area.</summary>
+    public bool GhostsTree(Vector3 position) => GhostArea is { } area
+        && (int)position.X >= area.X0 && (int)position.X <= area.X1
+        && (int)position.Z >= area.Z0 && (int)position.Z <= area.Z1;
+
     /// <summary>Ghost preview boxes of the current tool (feature 006).</summary>
     public ReadOnlySpan<BoxInstance> PreviewBoxes => _previewBoxes.Boxes;
 
@@ -184,10 +196,13 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
         _decor.Update(_session.Construction.Map, _session.Construction.Objects, _camera.Target, _session.SceneryVersion, density);
 
     /// <summary>Rebuilds the trees around the camera target when needed; true when they changed.</summary>
-    public bool UpdateTrees() => _trees.Update(_session.Construction.Map, _camera.Target, _session.SceneryVersion);
+    public bool UpdateTrees() => _trees.Update(_session.Construction.Map, _camera.Target, _session.SceneryVersion, _camera.Distance);
 
     /// <summary>Buttons of the top bar and toolbar (for tests and tooltips checks).</summary>
     internal List<Button> HudButtons { get; } = [];
+
+    /// <summary>Buttons of the visual options panel: trees, buildings and decoration (for tests).</summary>
+    internal List<Button> VisualButtons { get; } = [];
 
     public void Update(double deltaSeconds)
     {
@@ -847,15 +862,22 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
             Tooltip = TextRef.Of("hud.date.tooltip"),
         });
         bar.Add(new Spacer { Fill = true });
+        HudButtons.Add(bar.Add(new Button(null, () => ToggleOverlayPanel(layers: false), "eye")
+        {
+            Style = ButtonStyle.Flat,
+            IsSelected = () => _showVisualControls,
+            Tooltip = TextRef.Of("visual.options.tooltip"),
+        }));
         if (_networkOverlay is { } networkOverlay)
         {
-            HudButtons.Add(bar.Add(new Button(TextRef.Of("map.layers"), () => _showLayerControls = !_showLayerControls)
+            HudButtons.Add(bar.Add(new Button(TextRef.Of("map.layers"), () => ToggleOverlayPanel(layers: true))
             {
                 IsSelected = () => _showLayerControls,
                 Tooltip = TextRef.Of("map.layers.tooltip"),
             }));
-            AddLayerControls(root, networkOverlay);
         }
+
+        AddLayerControls(root, _networkOverlay);
         bar.Add(new Label(TextRef.Dynamic(() => (long)runner.Speed, s => s.FormatSpeed(runner.Speed))) { Color = TextColor.Muted, Margin = new Thickness(0, 0, 8, 0) });
         HudButtons.Add(bar.Add(new Button(null, () => HandleAction("pause", false), "pause")
         {
@@ -1020,14 +1042,32 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
         return root;
     }
 
-    private void AddLayerControls(Panel root, NetworkOverlay overlay)
+    private void ToggleOverlayPanel(bool layers)
+    {
+        if (layers)
+        {
+            _showLayerControls = !_showLayerControls;
+        }
+        else
+        {
+            _showVisualControls = !_showVisualControls;
+        }
+    }
+
+    private void AddLayerControls(Panel root, NetworkOverlay? overlay)
     {
         var panel = root.Add(new Panel
         {
             Style = PanelStyle.Panel, HorizontalAlignment = Alignment.End, VerticalAlignment = Alignment.Start,
             Margin = new Thickness(0, _host.Ui.Theme.TopBarHeight + 8, 8, 0), Padding = new Thickness(8),
-            VisibleWhen = () => _showLayerControls || overlay.Traffic || overlay.Routes,
+            VisibleWhen = () => _showVisualControls || (overlay is not null && (_showLayerControls || overlay.Traffic || overlay.Routes)),
         }).Add(new StackPanel { Spacing = 4 });
+        AddVisualControls(panel);
+        if (overlay is null)
+        {
+            return;
+        }
+
         var buttons = panel.Add(new StackPanel { Spacing = 3, VisibleWhen = () => _showLayerControls });
         buttons.Add(new Button(TextRef.Of("map.routes"), () => overlay.Routes = !overlay.Routes) { IsSelected = () => overlay.Routes });
         buttons.Add(new Button(TextRef.Of("map.areas"), () => overlay.Areas = !overlay.Areas) { IsSelected = () => overlay.Areas });
@@ -1086,6 +1126,47 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
             bands.Add(new Label(TextRef.Of($"map.traffic.band{band}"), TextSize.Small));
         }
     }
+
+    /// <summary>The visual options: trees, buildings and decoration, see-through or hidden (saved in the settings).</summary>
+    private void AddVisualControls(StackPanel panel)
+    {
+        var section = panel.Add(new StackPanel { Spacing = 3, VisibleWhen = () => _showVisualControls });
+        section.Add(new Label(TextRef.Of("visual.heading"), TextSize.Small));
+        VisualButtons.Add(section.Add(ModeButton("visual.trees", () => _host.Settings.Trees, mode => _host.Settings.Trees = mode)));
+        VisualButtons.Add(section.Add(ModeButton("visual.buildings", () => _host.Settings.Buildings, mode => _host.Settings.Buildings = mode)));
+        VisualButtons.Add(section.Add(ModeButton("visual.decor", () => _host.Settings.Decor, mode => _host.Settings.Decor = mode)));
+        section.Add(new Label(TextRef.Of("visual.note"), TextSize.Small) { Wrap = true, Width = 190, Color = TextColor.Muted });
+    }
+
+    /// <summary>A button showing the current mode; each click moves to the next one and saves it.</summary>
+    private Button ModeButton(string labelKey, Func<SceneryMode> get, Action<SceneryMode> set)
+    {
+        var tooltipKey = labelKey + ".tooltip";
+        return new Button(TextRef.Dynamic(() => (long)get(), s => s.Format(labelKey, ("mode", s.Get(ModeKey(get()))))), () =>
+        {
+            set(get() switch
+            {
+                SceneryMode.Normal => SceneryMode.Transparent,
+                SceneryMode.Transparent => SceneryMode.Hidden,
+                _ => SceneryMode.Normal,
+            });
+            _host.ApplySettings();
+        }, null)
+        {
+            Tooltip = TextRef.Dynamic(() => (long)get(), s => s.Format(tooltipKey, ("mode", s.Get(ModeKey(get()))))),
+        };
+    }
+
+    private static string ModeKey(SceneryMode mode) => mode switch
+    {
+        SceneryMode.Transparent => "visual.mode.transparent",
+        SceneryMode.Hidden => "visual.mode.hidden",
+        _ => "visual.mode.normal",
+    };
+
+    /// <summary>Road and rail tools draw their preview as a blue path with a dark edge (play-test review).</summary>
+    private static bool IsPathPreview(ConstructionTool? tool) =>
+        tool is { Removes: false } && (tool.IsPath || (tool.IsRail && !tool.IsStation && !tool.IsDepot));
 
     private void CentreOnSegment(Vector3? centre)
     {
@@ -1171,12 +1252,14 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
         var toolChanged = _tools.UpdatePreview(state);
         if (toolChanged || (!_tools.HasPreview && highlightKey != _highlightKey))
         {
+            UpdateGhostArea();
             _highlightKey = highlightKey;
             _boxesVersion++;
             _catchment.Reset();
             if (_tools.HasPreview)
             {
-                _previewBoxes.Build(_tools.Preview, _tools.PreviewResult.Succeeded, state.Map, _host.Ui.Theme, _tools.Active?.Removes == true);
+                _previewBoxes.Build(_tools.Preview, _tools.PreviewResult.Succeeded, state.Map, _host.Ui.Theme,
+                    _tools.Active?.Removes == true, IsPathPreview(_tools.Active));
                 if (stations is not null && _tools.Active == ConstructionTool.RailStation && _tools.Preview.HasArea)
                 {
                     // Feature 015: the catchment of the whole platform rectangle.
@@ -1213,6 +1296,56 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
         _cursorLabel.Visible = _tools.HasPreview && overWorld;
         var scale = _host.Ui.Scale;
         _cursorLabel.Margin = new Thickness((cursor.X / scale) + 18, (cursor.Y / scale) + 18, 0, 0);
+    }
+
+    /// <summary>
+    /// Marks the tiles under the active tool's preview (plus a small margin) so their trees are drawn
+    /// see-through: while building, the ground and the ghost must be visible. The area is the cursor
+    /// tile, the dragged area and the bounds of the planned changes.
+    /// </summary>
+    private void UpdateGhostArea()
+    {
+        if (_tools.Active is null || !_tools.HasPreview)
+        {
+            GhostArea = null;
+            return;
+        }
+
+        int x0 = int.MaxValue, z0 = int.MaxValue, x1 = int.MinValue, z1 = int.MinValue;
+        if (_tools.HoverTile is { } hover)
+        {
+            (x0, z0, x1, z1) = (hover.X, hover.Z, hover.X, hover.Z);
+        }
+
+        if (_tools.Preview.HasArea)
+        {
+            var area = _tools.Preview.Area;
+            (x0, z0, x1, z1) = (Math.Min(x0, area.X0), Math.Min(z0, area.Z0), Math.Max(x1, area.X1), Math.Max(z1, area.Z1));
+        }
+
+        var width = _session.Construction.Map.Width;
+        foreach (var change in _tools.Preview.Changes)
+        {
+            var x = change.Index % width;
+            var z = change.Index / width;
+            (x0, z0, x1, z1) = (Math.Min(x0, x), Math.Min(z0, z), Math.Max(x1, x), Math.Max(z1, z));
+        }
+
+        foreach (var problem in _tools.Preview.Problems)
+        {
+            var x = problem.Index % width;
+            var z = problem.Index / width;
+            (x0, z0, x1, z1) = (Math.Min(x0, x), Math.Min(z0, z), Math.Max(x1, x), Math.Max(z1, z));
+        }
+
+        if (x0 > x1)
+        {
+            GhostArea = null;
+            return;
+        }
+
+        const int Margin = 2;
+        GhostArea = (x0 - Margin, z0 - Margin, x1 + Margin, z1 + Margin);
     }
 
     private Panel BuildCursorLabel()

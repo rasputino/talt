@@ -81,7 +81,8 @@ internal sealed class ModelBatch
     }
 
     /// <summary>Adds one object; returns false when it was culled.</summary>
-    public bool Add(ModelMeshHandle model, Vector3 position, float yaw, Vector3 tint, float variation)
+    /// <param name="ghost">Draws it see-through (dithered; the ground shows through).</param>
+    public bool Add(ModelMeshHandle model, Vector3 position, float yaw, Vector3 tint, float variation, bool ghost = false)
     {
         if (!model.IsValid || model.Id >= _variants)
         {
@@ -108,7 +109,7 @@ internal sealed class ModelBatch
             Array.Resize(ref _keys, Count * 2);
         }
 
-        _pending[Count] = new ModelInstance(new Vector4(position, yaw), new Vector4(tint, variation));
+        _pending[Count] = new ModelInstance(new Vector4(position, yaw), new Vector4(tint, ghost ? -MathF.Max(variation, 0.001f) : variation));
         _keys[Count] = (model.Id * ModelMesh.LevelCount) + level;
         Count++;
         return true;
