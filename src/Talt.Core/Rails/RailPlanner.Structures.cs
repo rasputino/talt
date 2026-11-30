@@ -610,7 +610,12 @@ public sealed partial class RailPlanner
 
     // ----- Depots -----
 
-    /// <summary>Plans a rail depot on (x, z) with its entrance towards <paramref name="direction"/> (<c>buildRailDepot</c>, FR-008).</summary>
+    /// <summary>
+    /// Plans a rail depot on (x, z) with its entrance towards <paramref name="direction"/> (<c>buildRailDepot</c>, FR-008).
+    /// The depot is joined to the tile in front of its entrance when that tile can take the link; otherwise the short
+    /// connector of <see cref="RailDepotAccess"/> is built to the nearest track of the company, so a depot placed beside
+    /// a line can be entered at once. Both are part of the same action and its cost.
+    /// </summary>
     public void PlanDepot(ConstructionState state, int companyId, int x, int z, int direction, ConstructionPlan plan)
     {
         Begin(state, companyId, plan);
@@ -643,13 +648,11 @@ public sealed partial class RailPlanner
         _owner[slot] = TileOwner.Company(companyId);
         plan.Cost += _rules.DepotCost;
         var front = Neighbour(tile, direction);
-        if (front >= 0 && Piece(front).HasRail && Height(front) == height && Piece(front).Signal == 0 && Piece(front).LongDir == 0
-            && (KindAt(front) == TileObjectKind.Rail && OwnerAt(front).IsCompany(companyId))
-            && RailGeometry.IsValidShape((byte)(Piece(front).Links | Dir8.Bit(Dir8.Opposite(direction)))))
+        if (front >= 0 && RailDepotAccess.CanJoin(state, companyId, front, direction, height))
         {
             Link(tile, direction, front);
         }
-        else
+        else if (!TryPlanWye(tile, x, z, direction) && !TryPlanAccess(tile, x, z, direction))
         {
             // Not joined yet: the depot keeps its entrance direction as its only link once track arrives (the track tool
             // joins it). Until then a lone link marks the direction.
@@ -658,6 +661,52 @@ public sealed partial class RailPlanner
 
         VerifyView();
         Emit();
+    }
+
+    /// <summary>
+    /// Builds the two-way connector into the current plan when there is room for it: one fork tile in front of the
+    /// entrance that joins the company's track diagonally on both sides, so trains enter from either direction.
+    /// </summary>
+    private bool TryPlanWye(int tile, int x, int z, int direction)
+    {
+        if (!RailDepotAccess.TryFindWye(_state, _companyId, x, z, direction, out var wye))
+        {
+            return false;
+        }
+
+        var fork = Track(wye.Fork);
+        NewTrack(fork, 0); // The connector uses the depot's own track type (index 0, as above).
+        Link(tile, direction, wye.Fork);
+        LinkTowards(wye.Fork, wye.FirstJunction);
+        LinkTowards(wye.Fork, wye.SecondJunction);
+        return true;
+    }
+
+    /// <summary>Links two adjacent tiles of the plan in the direction from the first to the second.</summary>
+    private void LinkTowards(int from, int to) =>
+        Link(from, Dir8.FromOffset((to % Width) - (from % Width), (to / Width) - (from / Width)), to);
+
+    /// <summary>
+    /// Finds and builds the depot's connector track into the nearest track of the company, into the current plan;
+    /// false when no track is within reach.
+    /// </summary>
+    private bool TryPlanAccess(int tile, int x, int z, int direction)
+    {
+        Span<int> access = stackalloc int[RailDepotAccess.PathCapacity];
+        if (!RailDepotAccess.TryFind(_state, _companyId, x, z, direction, access, out var count, out _))
+        {
+            return false;
+        }
+
+        _pathTiles[0] = tile;
+        for (var i = 0; i < count; i++)
+        {
+            _pathTiles[i + 1] = access[i];
+        }
+
+        _pathCount = count + 1;
+        ApplyPath(0); // The connector uses the depot's own track type (index 0, as NewTrack above).
+        return true;
     }
 
     /// <summary>Plans removing a rail depot tile (<c>removeRailDepot</c>); its track goes and the front loses its link.</summary>
@@ -678,12 +727,33 @@ public sealed partial class RailPlanner
             return;
         }
 
+        var direction = _state.RailDepots.DirectionAtTile(tile);
         var slot = Track(tile);
         RemovePiece(tile);
-        plan.Cost = _rules.DepotRemoveCost;
         _kind[slot] = TileObjectKind.None;
         _owner[slot] = TileOwner.None;
+        RemoveForkIfBroken(tile, direction);
+        plan.Cost = _rules.DepotRemoveCost; // The depot's price includes taking its access away.
         Emit();
+    }
+
+    /// <summary>
+    /// A two-way access leaves a fork tile in front of the depot with a diagonal link to the track on each side; without
+    /// the depot it is a 90° kink, so the whole access goes with the depot. One-way connectors keep their stub.
+    /// </summary>
+    private void RemoveForkIfBroken(int tile, int direction)
+    {
+        var front = direction < 0 ? -1 : Neighbour(tile, direction);
+        if (front < 0 || KindAt(front) != TileObjectKind.Rail || !Piece(front).HasRail)
+        {
+            return;
+        }
+
+        var links = _piece[Track(front)].Links;
+        if (links != 0 && !RailGeometry.IsValidShape(links))
+        {
+            RemovePiece(front);
+        }
     }
 
     /// <summary>Plans removing a rail platform tile: its track goes and the neighbours lose their links to it.</summary>

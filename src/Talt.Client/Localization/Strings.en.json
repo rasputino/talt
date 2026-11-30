@@ -911,7 +911,7 @@
   "tool.electrify.tooltip": "Electrify: drag along your track so electric locomotives can use it",
   "tool.signal.tooltip": "Signal: click plain track; each click turns it (one way, other way, both ways) and then removes it",
   "tool.railStation.tooltip": "Rail station: click the corner of its platforms; its type, size and orientation are in its window",
-  "tool.railDepot.tooltip": "Rail depot: on a free tile next to a track end; trains are bought, composed and serviced here",
+  "tool.railDepot.tooltip": "Rail depot: on a free tile beside track; its access track is built (one free tile towards the line gives access from both directions). Trains are bought, composed and serviced here",
   "tool.removeRailDepot.tooltip": "Remove a rail depot (it must be empty)",
   "tool.railType.tooltip": "Track type: {type} (click to change)",
   "tool.signalKind.tooltip": "Signal type: {kind} (click to change)",

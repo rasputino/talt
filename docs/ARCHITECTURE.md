@@ -870,6 +870,26 @@ Specs in `specs/015-railways/` (spec with five clarifications, plan, research R1
   `setSignal`, `buildRailStation`, `buildRailDepot`, `removeRailDepot`, plus the train commands `buyRailVehicle`,
   `sellRailVehicle`, `startTrain`, `sendTrainToDepot`, `assignTrainLine`, `setTrainCargo`, `setTrainServiceInterval`,
   `cloneTrain`, all in `CommandSerializer`.
+- **Automatic depot access** (playtest review, group D): a depot has one link and the switch rule forbids 90° kinks, so a
+  depot beside a through line could not join the tile its entrance points at and stayed unusable. `RailDepotAccess`
+  (public, shared by the command and the tool) looks for the depot's access in this order:
+  1. the tile in front of the entrance, when it can take the link (a track end, a platform along its axis: the old
+     behaviour);
+  2. **both directions** (`TryFindWye`): when the front tile is free level land, it becomes a fork that joins the
+     company's track diagonally on both sides, so trains reach the depot from either direction of the line. It costs the
+     same one track tile as the one-way connector and needs one free tile between the depot and the line;
+  3. **one direction** (`TryFind`): a search of at most two new level tiles leaving the depot by its entrance and turning
+     at most 45° per step, ending on the nearest plain track or platform along its axis. The cheapest wins, ties go to
+     the lower entrance direction (N, E, S, W) and then to the search order. A depot glued to a through line can only
+     serve one direction this way: serving both would need a loop of six tiles round the shed.
+  `ChooseDirection` ranks a two-way access first, then cost, and the client's depot tool uses it, so the preview and the
+  recorded command carry the same direction. `RailPlanner.PlanDepot` joins or builds the connector with the track tool's
+  primitives: same tile changes, same cost (track and cleared trees) and one atomic, charged action whose preview shows
+  the total. Connectors are level and keep the track tool's slope and diagonal-crossing rules: a depot on a slope still
+  needs the player's ramp. Removing the depot takes the fork with it when it would otherwise be a 90° kink (a two-way
+  access leaves no leftover); a one-way stub stays as track. Depots remain outside undo (the registry is not tile data,
+  as for stations and road depots). No golden scenario, session or save builds a depot through this path, so every
+  fingerprint golden is unchanged.
 - **Data**: `Rails/Data/rail.json` (`RailRules`): track types with speed, cost and maintenance, signals, bridges, tunnels,
   depot, station limits, physics, stop timing, routing budgets and the rolling stock (four locomotives incl. a railcar,
   five wagon categories). `stations.json` has the `rail-platform` piece; its rule fingerprint and finance maintenance
@@ -897,12 +917,15 @@ Specs in `specs/015-railways/` (spec with five clarifications, plan, research R1
   trains standing there. A halted train may also plan from its tail, reversed (termini, dead ends).
 - **Client**: `RoadRenderer` takes an `ITileLayerSource`; `RailMesher` draws ballast, sleepers, rails, ramps, bridge decks
   and pillars, tunnel mouths, wire posts and signals (heads coloured by kind) on the road renderer's blocks and areas.
-  Trains are model instances (`train:<model id>` from `tools/Talt.ModelGen/Trains.cs`), interpolated between ticks.
-  A fourth toolbar column holds the rail tools (track, bridge, tunnel, removal, electrify, signal, station, depot, depot
-  removal) and their options (track type, signal kind). The rail station opens its own window (its data-driven type,
-  platforms, platform length and orientation, all clamped to `rail.json`; the rotate-placement key turns it) and its
-  preview is planned again on every change. Windows also cover trains, rail depots (the consist editor: new train from
-  a locomotive, add wagons one or five at a time, remove parts) and the train list.
+  A ramp tile also gets an earth fill: one vertical wedge on each side of the bed from the ground at the low edge up to
+  the bed at the high edge, so the raised rail does not float over the flat tile it starts on (playtest review, group D;
+  `RoadMesher` already closed its ramps the same way). Trains are model instances (`train:<model id>` from
+  `tools/Talt.ModelGen/Trains.cs`), interpolated between ticks. A fourth toolbar column holds the rail tools (track,
+  bridge, tunnel, removal, electrify, signal, station, depot, depot removal) and their options (track type, signal kind).
+  The rail station opens its own window (its data-driven type, platforms, platform length and orientation, all clamped to
+  `rail.json`; the rotate-placement key turns it) and its preview is planned again on every change. Windows also cover
+  trains, rail depots (the consist editor: new train from a locomotive, add wagons one or five at a time, remove parts)
+  and the train list.
 - **Debug**: `--seed-trains <n>` (client and headless) lays clockwise racetrack loops (`TrainSeeder`) with two stations,
   one-way path signals, a depot and up to eight trains each. The commands are previewed one by one on the unbuilt map,
   which only holds on level land: on slopes a corner diagonal could meet a straight ending on a ramp (refused once the
@@ -935,6 +958,12 @@ The parallel tick's allocation is `Parallel.For` bookkeeping; the sequential tic
 (`TrainSeederTests.TheTrainTickAllocatesNothingInSteadyState`). Headless on the generated map
 `T2-1024x1024-s7-r50-h28-w25-l7` with 400 seeded trains: 0.73 ms per tick and no invariant failure over 8 000 ticks.
 Goldens: all earlier ones unchanged (map-less, windows-reference and every map golden).
+
+Automatic depot access (playtest review, 2026-11-29; `RailDepotBenchmarks`, short job, same machine, a depot glued to a
+1 001-tile line on a flat 2048² map, i.e. the worst case with no room for the two-way fork): choosing the entrance (four
+fork checks plus the connector searches) **0.95 µs** and planning the depot with its connector **0.48 µs**, both **0 B**
+allocated — far inside SC-001's 1 ms construction preview budget. The mesher adds two triangles per ramp tile; no
+rendering number moves measurably.
 
 ## Determinism
 

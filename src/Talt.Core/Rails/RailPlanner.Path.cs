@@ -71,6 +71,18 @@ public sealed partial class RailPlanner
             return;
         }
 
+        ApplyPath(type);
+        VerifyView();
+        Emit();
+    }
+
+    /// <summary>
+    /// Builds and links the tiles of the last found path (the track tool's search, or the depot access connector):
+    /// new tiles are charged, reused ones only take the new link, and a straight link that changes height pays the
+    /// slope. The first tile may already hold a piece (a depot being joined).
+    /// </summary>
+    private void ApplyPath(int type)
+    {
         for (var i = 0; i < _pathCount; i++)
         {
             var tile = _pathTiles[i];
@@ -89,14 +101,11 @@ public sealed partial class RailPlanner
                     Link(tile, d, next);
                     if (Dir8.IsStraight(d) && Height(next) != Height(tile))
                     {
-                        plan.Cost += _rules.SlopeCost;
+                        _plan.Cost += _rules.SlopeCost;
                     }
                 }
             }
         }
-
-        VerifyView();
-        Emit();
     }
 
     private bool FindPath(int start, int goal)

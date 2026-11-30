@@ -911,7 +911,7 @@
   "tool.electrify.tooltip": "Electrificar: arrastra a lo largo de tu vía para que las locomotoras eléctricas puedan usarla",
   "tool.signal.tooltip": "Señal: haz clic en vía sin desvíos; cada clic la gira (un sentido, el otro, ambos) y después la quita",
   "tool.railStation.tooltip": "Estación de ferrocarril: elige tipo, andenes, longitud y orientación en su ventana; haz clic en la esquina de los andenes",
-  "tool.railDepot.tooltip": "Depósito ferroviario: en una casilla libre junto al final de una vía; aquí se compran, componen y revisan los trenes",
+  "tool.railDepot.tooltip": "Depósito ferroviario: en una casilla libre junto a una vía; se construye la vía de acceso (con una casilla libre hacia la vía, el acceso sirve a los dos sentidos). Aquí se compran, componen y revisan los trenes",
   "tool.removeRailDepot.tooltip": "Quitar un depósito ferroviario (debe estar vacío)",
   "tool.railType.tooltip": "Tipo de vía: {type} (clic para cambiar)",
   "tool.signalKind.tooltip": "Tipo de señal: {kind} (clic para cambiar)",
