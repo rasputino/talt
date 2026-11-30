@@ -91,11 +91,13 @@ figures). Construction tools (toolbar or keys): `PageUp` raise land, `PageDown` 
 seconds. Station tools (third column): `G` bus stop and `H` truck stop (a drive-through stop on a straight
 road, a bay beside one; the preview shows the catchment and the cargo received and accepted), `K` warehouse
 (`Shift+K` changes its size: small, medium, very large), `Shift+H` removes a station piece; clicking a station
-opens its window with waiting cargo, ratings, last month's figures, the catchment toggle and renaming. Hover to see a green/red preview with the cost, drag over an area, release to build, `Esc` or
+opens its window with waiting cargo, ratings, last month's figures, the catchment toggle and renaming. Rail
+stations (`4`) open a small options window (platforms, platform length and orientation) outside
+the toolbar; `P` turns the placement 90° and the preview follows at once. Hover to see a green/red preview with the cost, drag over an area, release to build, `Esc` or
 the right button to cancel; building works while paused. Default keys:
 Space pause, `1`/`2`/`3` speed ×1/×3/×8, `F` fast forward (once unlocked), `N` add a vehicle, `Delete`
 remove the last vehicle you added, `Shift+Delete` close all windows, `F10` settings, `F3` render
-statistics, `Esc` close window / pause menu, mouse and WASD/arrows/Q/E for the camera. All keys can be
+statistics, `P` rotate the placement, `Esc` close window / pause menu, mouse and WASD/arrows/Q/E for the camera. All keys can be
 changed in Settings → Key bindings; settings (language, currency, interface size, display, audio
 volumes and mute) are saved in your user profile. Audio starts in the main menu, follows the camera
 with countryside, water and town ambience plus nearby vehicle engines, and plays original music from a

@@ -9,6 +9,7 @@ using Talt.Tests.Support;
 namespace Talt.Client.Tests.Construction;
 
 /// <summary>Tool selection, preview, drag, confirm and cancel (US1, US4; contracts/construction-api.md).</summary>
+[Collection(nameof(RailToolOptions))] // Shares the rail station options' static state with RailStationToolTests.
 public class ToolControllerTests
 {
     private static readonly MapData SharedMap = MapGenerator.Generate(new MapSettings(128, 128, Seed: 4, Roughness: 40, MaxHeight: 30, WaterAmount: 10, SeaLevel: 4));

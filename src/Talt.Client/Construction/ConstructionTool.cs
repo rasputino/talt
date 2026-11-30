@@ -238,7 +238,7 @@ internal sealed record ConstructionTool(
         IsRail = true,
     };
 
-    /// <summary>Rail station of the chosen shape; the cursor tile is its minimum corner.</summary>
+    /// <summary>Rail station of the chosen platforms and length; the cursor tile is its minimum corner.</summary>
     public static ConstructionTool RailStation { get; } = new("railStation", "toolRailStation", DragShape.Tile,
         static (planner, state, company, a, _, plan) => planner.Rails.PlanStation(state, company,
             RulesOf(state).FindPiece(StationPieceKind.Rail, StationPieceForm.Platform), a.X, a.Z, RailToolOptions.Axis, RailToolOptions.Platforms, RailToolOptions.Length, plan),
