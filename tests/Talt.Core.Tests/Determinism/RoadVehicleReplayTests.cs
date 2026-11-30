@@ -12,14 +12,17 @@ namespace Talt.Core.Tests.Determinism;
 /// same state; parallel and sequential runs agree tick for tick and the fingerprint is pinned so every CI platform must
 /// agree.
 /// </summary>
-/// <remarks>Regenerate the golden only when vehicle rules or their data file change on purpose (or anything earlier goldens depend on).</remarks>
+/// <remarks>Regenerate the golden only when vehicle rules or their data file change on purpose (or anything earlier goldens depend on).
+/// Changed by the town street playtest review: towns now grow on their own street lattice, so every map game's
+/// roads, buildings and town state differ.
+/// </remarks>
 public class RoadVehicleReplayTests
 {
     // Feature 013 changed it on purpose: passengers have destinations and travel by route (91E0F1189491671C before).
     // Feature 016 extends the hashed road model rules and sale windows (396343F72649C68E before).
     // Feature 017 includes attributed line accounts, dispatch clocks, road passages, and company, station and town histories.
     // Feature 020 includes the first recorded arrival and monthly delivery records.
-    private const string ExpectedAtTick4000 = "614A8B39DCD36EC2";
+    private const string ExpectedAtTick4000 = "58083240A3D3F67D";
 
     private static readonly ScenarioSettings Settings = new(
         Seed: 12,

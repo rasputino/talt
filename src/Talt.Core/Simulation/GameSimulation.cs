@@ -63,16 +63,12 @@ public sealed partial class GameSimulation : IStateHashable
                 : IndustryFleet.Create(content, map, settings.StartYear, Random.Fork(0x1D_05));
         if (construction is not null)
         {
-            // Feature 007: town streets on the town sites (after industries, which they avoid), then the
-            // routing graph; later industry openings skip tiles with objects or bridges.
+            // Feature 007: the routing graph; later industry openings skip tiles with objects or bridges.
             construction.Year = Date.Year;
             construction.AttachIndustries(Industries);
-            if (!restoring)
-            {
-                RoadSeeder.SeedTowns(construction);
-            }
 
-            // Feature 008: a town on every town site, grown to its starting size on those streets.
+            // Feature 008: a town on every town site. Each town lays its own street lattice when it is founded
+            // (playtest review: towns grow in regular blocks), so no street grid is seeded before it.
             Towns = restoring
                 ? TownRegistry.CreateForRestore(construction, settings.EffectiveTowns, Random.Fork(0x70_57_4E))
                 : TownRegistry.Found(construction, settings.EffectiveTowns, Random.Fork(0x70_57_4E), Date.Year);

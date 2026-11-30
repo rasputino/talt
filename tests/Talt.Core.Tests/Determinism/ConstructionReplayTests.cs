@@ -12,6 +12,8 @@ namespace Talt.Core.Tests.Determinism;
 /// and replays to the same state, and its fingerprint is pinned so every CI platform must agree.
 /// </summary>
 /// <remarks>
+/// Changed by the town street playtest review: towns now grow on their own street lattice, so every map game's
+/// roads, buildings and town state differ.
 /// Regenerate the golden only when construction rules, finance (the ledger is hashed, feature 011), industries or
 /// map generation change on purpose.
 /// It changed when features 006 and 009 were merged: games with a map now also have industries; and with
@@ -22,7 +24,7 @@ namespace Talt.Core.Tests.Determinism;
 public class ConstructionReplayTests
 {
     // Feature 017 extends the active company ledger with delivered cargo and valuation slots, including the open month.
-    private const string ExpectedAtTick600 = "C03B9058C016351E";
+    private const string ExpectedAtTick600 = "C82FFBA2D75FDE78";
 
     private static readonly ScenarioSettings Settings = new(
         Seed: 9,

@@ -423,9 +423,10 @@ Towns are the source and destination of passengers and mail and accept goods and
 `specs/008-towns/` (research R1–R15).
 
 - **State**: `TownRegistry` (namespace `Talt.Core.Towns`) is created by `GameSimulation` only for games with a
-  map, after industries and `RoadSeeder.SeedTowns`, and attached to `ConstructionState.Towns`. Towns are
+  map, after industries, and attached to `ConstructionState.Towns`. Towns are
   structure-of-arrays with town id = slot = `TileOwner.Town(id).Index` (site order; towns are never removed):
-  centre, street pattern (grid/organic), name, population, building count, per-month production and acceptance
+  centre, street pattern (grid/organic), the street lattice (block size on each axis and its phase), name,
+  population, building count, per-month production and acceptance
   totals, growth points, last month's generated/transported passengers and mail, service per mille, and a
   flat rating table `town × company` (0–1 000, start 500). Buildings live in `TownBuildings` (SoA, stable ids,
   swap-with-last removal, tile → id dictionary for rare queries). Every footprint tile is a tile object
@@ -433,13 +434,24 @@ Towns are the source and destination of passengers and mail and accept goods and
   blocking, industry openings) treat buildings without new checks.
 - **Data** (constitution VII): `Towns/Data/town-buildings.json` (14 original types in 5 categories: footprint
   1–2 tiles, storeys, residents, passengers/mail per month, goods/food acceptance in eighths, era, minimum
-  town population, zones, weight, level, procedural model), `towns.json` (growth, starting size distribution
-  and Small/Normal/Large scale, ratings) and `town-names.json` (original English- and Spanish-style name
-  parts). `TownRules` and `TownNames` validate everything at load and name the file and field.
+  town population, zones, weight, level, procedural model), `towns.json` (growth, street lattice, starting size
+  distribution and Small/Normal/Large scale, ratings) and `town-names.json` (original English- and Spanish-style
+  name parts). `TownRules` and `TownNames` validate everything at load and name the file and field.
 - **Founding**: each town gets a unique generated name (style from `TownSettings.NameStyle`: mixed, English
-  or Spanish), a pattern and a target population (70 % villages 100–500, 25 % towns 1 000–3 000, 5 % cities
-  5 000–12 000, scaled 50/100/200 % by the size option), and is grown to it with the same growth code used
-  later; network updates are deferred to one `RebuildNetwork`.
+  or Spanish), a pattern, its target population (70 % villages 100–500, 25 % towns 1 000–3 000, 5 % cities
+  5 000–12 000, scaled 50/100/200 % by the size option) and its street lattice, and is grown to that
+  population with the same growth code used later; network updates are deferred to one `RebuildNetwork`. The
+  target population is drawn before the lattice, so how many draws the lattice takes never changes a town's
+  size.
+- **Street lattice** (playtest review, town street layout): every town picks, from `towns.json` and its own
+  random stream, a block size on each axis (`blockSize` + 0..`blockSizeVariation`; organic towns stretch their
+  blocks by up to `blockStretch` along one axis, which is their orientation; grid towns keep square blocks) and
+  the phase of its lines. `TownGrid` answers the lattice questions (a line, a block, the next crossing, the
+  distance to it), the phase is chosen to put as few crossings as possible on a slope step, water or an
+  industry in the town core, and a phase range of at least one tile means a block is never narrower than four
+  tiles. A new town lays the edges of a square patch of blocks around its centre (`foundingBlocks`, one more
+  per side from `foundingTownPopulation` and two more from `foundingCityPopulation`), middle lines first, so
+  its core is one connected network.
 - **Growth** (month event, `AdvanceMonth(date, parallel)`): phase 1 runs per town, in parallel when allowed (it
   touches only that town's slots): rotate statistics, apply the debug service share, compute service =
   transported ÷ generated, move ratings toward `500 + service × 400 / 1000` by at most 20, add growth points
@@ -447,10 +459,16 @@ Towns are the source and destination of passengers and mail and accept goods and
   sequentially in town-id order: each 1 000 points is one action, either a replacement by a higher-level
   building of the same footprint in larger towns, or a new building on a sampled plot (centre-biased; zones
   centre/inner/outer by distance ÷ radius, with taller types weighted up in the centre; plots must be free
-  buildable land within one height step, next to a road of the town; grid lines and dead-end continuations
-  stay free for streets). When plots run out the town lays a street segment (grid: along its grid lines;
-  organic: 3–7 tiles, maybe one turn, no parallel neighbours) with the feature 007 ramp rules, owned by the
-  town, possibly connecting to another road. Street changes only mark the road network
+  buildable land within one height step with access from a street: the plot touches a town road or a town
+  building that does, so blocks fill from their streets inward; the lattice lines stay free for streets).
+  When plots run out the town lays **one block edge** more: a crossing of its lattice with a missing link is
+  extended along its line to the next crossing, all at once or not at all, preferring edges whose far crossing
+  already holds a street (they close a block and make junctions). A street segment is exactly one block long,
+  so there are no 1-tile stubs, the lattice spacing means no two streets are parallel and adjacent, and a
+  segment is never a 2 × 2 all-road square. Segments follow the feature 007 ramp rules and stop at the first
+  road they meet (a player's, another town's), adding only their link; towns never build bridges or tunnels,
+  never terraform and never replace another piece. A block that water, a cliff or an industry cuts in two is
+  not opened and the town grows elsewhere. Street changes only mark the road network
   (`RoadNetwork.MarkChanged`); the touched regions are rebuilt once per month (`RebuildChanged`). Each town
   draws from its own stream forked by town id, so parallel and sequential runs are identical.
 - **Ratings and construction**: the clear tool demolishes a whole town building (cost
@@ -464,9 +482,20 @@ Towns are the source and destination of passengers and mail and accept goods and
 - **Settings and replays**: `ScenarioSettings.Towns` (`TownSettings`); recorded sessions write a `towns` object
   only for map games. Client options `--town-names`, `--town-size`, `--town-service` and new-game choosers
   "Town names" and "Town size"; the headless runner takes the same options and prints a town summary.
-- **Fingerprint**: `GameSimulation` hashes the registry (settings, rules fingerprint, all arrays, names,
-  streams, buildings) after construction state, only when it exists: map-less goldens are unchanged; the map
-  goldens of `ConstructionReplayTests` and `RoadReplayTests` changed on purpose.
+- **Saves** (feature 014): the `TOWN` section is version 2 since the street lattice; version 1 saves (any save
+  from before the playtest review) are migrated on load by deriving the lattice phase from each town centre
+  and using the default block size, so their old streets stay and the town can keep growing in blocks. The
+  stored fingerprint of such a save no longer matches the migrated state, so those continuations pin new
+  values (the fixtures keep their old sections to test the migration).
+- **Fingerprint**: `GameSimulation` hashes the registry (settings, rules fingerprint, all arrays including the
+  lattice, names, streams, buildings) after construction state, only when it exists: map-less goldens are
+  unchanged; the map goldens of every replay test and the replay and save goldens of CI changed on purpose
+  with the street lattice.
+- **Layout tests** (`tests/Talt.Core.Tests/Towns/TownLayoutTests.cs`): over six seed × size combinations and
+  after ten years of growth, every town's own streets are measured (`TownLayoutProbe`): no 2 × 2 all-road
+  squares, no adjacent parallel streets, no 1-tile stubs, a junction share between 3 % and 30 % of the street
+  tiles, and every building reachable from a street through streets and buildings. The same seed must lay the
+  same streets and the same lattice, and parallel ticks must equal sequential ones.
 - **Client**: `TownRenderer` keeps one instance buffer per 128 × 128-tile area (walls first, roofs after),
   rebuilt within 2 ms per frame only when visible and changed (`TownBuildings.TrackChanges` →
   `TryTakeChangedTiles`); fog and frustum culling; areas farther than 320 tiles draw walls only.
@@ -478,20 +507,23 @@ Towns are the source and destination of passengers and mail and accept goods and
 
 ### Town numbers
 
-`TownBenchmarks` (2026-11-24, AMD Ryzen 7 160, 8 cores / 16 threads; one invocation per iteration and 10
-iterations, so each measured month follows the previous one) on a 4096 × 4096 map with 534 towns and
-49 121 buildings at founding:
+`TownBenchmarks` (2026-11-29, AMD Ryzen 7 160, 8 cores / 16 threads; one invocation per iteration and 10
+iterations, so each measured month follows the previous one) on a 4096 × 4096 map with 534 towns:
 
 | Benchmark | Mean | Allocated | Budget |
 |---|---|---|---|
-| `MonthlyUpdateServed` (every town at 100 % service: growth, streets, network) | 15.5 ms | 74 KB | < 50 ms (SC-002) |
-| `MonthlyUpdateUnserved` (statistics and ratings only) | 95 µs | 2.8 KB | informational |
-| `CreateGameWithTowns` (industries, streets, founding 534 towns, road network) | 153 ms | 162 MB once | informational |
+| `MonthlyUpdateServed` (every town at 100 % service: growth, streets, network) | 10.5 ms | 14 KB | < 50 ms (SC-002) |
+| `MonthlyUpdateUnserved` (statistics and ratings only) | 122 µs | 3.2 KB | informational |
+| `CreateGameWithTowns` (industries, streets, founding 534 towns, road network) | 135 ms | 394 MB once | informational |
 
-The served month allocates only when building storage, the tile → building dictionary or network regions
-grow; the unserved month's 2.8 KB is `Parallel.For` bookkeeping. Towns run only on month boundaries, so the
-tick budget is unchanged. Headless, 1024 × 1024 map, 44 towns, ten years at 60 % service: population
-58 296 → 172 969 with a 0.003 ms average tick.
+The street lattice made the served month cheaper (18.6 ms → 10.5 ms on the same machine) and game creation
+faster (187 ms → 135 ms): a month now lays fewer, longer segments and the grid hands each building a plot
+next to a street instead of resampling the whole radius. The served month allocates only when building
+storage, the tile → building dictionary or network regions grow; the unserved month's 3 KB is `Parallel.For`
+bookkeeping and its time is within noise of before (115 µs → 122 µs). The creation allocation is the
+generated map and the road network of 534 towns, the same as before the change. Towns run only on month
+boundaries, so the tick budget is unchanged. Headless, 1024 × 1024 map, 44 towns, ten years at 60 % service:
+58 296 → 172 969 population with a 0.003 ms average tick (before the review).
 
 ## Stations and cargo handling (feature 010)
 
@@ -740,7 +772,10 @@ and earn money through features 010 and 011. Spec and design: `specs/012-road-ve
   stations are added in order, Esc ends (a new line is created then). Stuck, no-route and skipped-stop notices become
   messages; picking: `DepotPickLayer`, vehicle picks open the vehicle window. Debug: `--seed-vehicles <n>` and
   `--check-overlaps` in client and headless (`--road-grid` in headless too; a road grid is not a command, so such runs do
-  not replay), headless prints a vehicle summary and `second-half-avg-tick-ms`.
+  not replay), headless prints a vehicle summary and `second-half-avg-tick-ms`. `VehicleSeeder` samples a lattice of
+  bays every 40 tiles and pairs neighbouring bays of the same road component; since the street lattice made towns
+  more compact, a bay left alone in its component gets a partner bay in the same road component, so a seeded line
+  exists on every map.
 
 ### Road vehicle numbers
 

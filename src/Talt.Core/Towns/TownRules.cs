@@ -14,10 +14,13 @@ public sealed record TownGrowthRules(
     int GrowthPerMilleOfBuildings,
     int ReplaceChancePercent,
     int ReplaceMinPopulation,
-    int GridSpacing,
+    int BlockSize,
+    int BlockSizeVariation,
+    int BlockStretch,
+    int FoundingBlocks,
+    int FoundingTownPopulation,
+    int FoundingCityPopulation,
     int GridPatternPercent,
-    int StreetSegmentMin,
-    int StreetSegmentMax,
     int FoundingAttemptBudget,
     int IndustryClearancePopulation)
 {
@@ -148,7 +151,7 @@ public sealed class TownRules
         var g = json.Object(root, "growth", "");
         json.Known(g, "growth.", "radiusBase", "radiusPerSqrtPopulation", "centreZonePercent", "innerZonePercent",
             "attemptsPerAction", "failuresBeforeStreet", "growthPerMilleOfBuildings", "replaceChancePercent",
-            "replaceMinPopulation", "gridSpacing", "gridPatternPercent", "streetSegmentMin", "streetSegmentMax",
+            "replaceMinPopulation", "blockSize", "blockSizeVariation", "blockStretch", "foundingBlocks", "foundingTownPopulation", "foundingCityPopulation", "gridPatternPercent",
             "foundingAttemptBudget", "industryClearancePopulation");
         var growth = new TownGrowthRules(
             json.Int(g, "radiusBase", "growth.", 1, 64),
@@ -160,10 +163,13 @@ public sealed class TownRules
             json.Int(g, "growthPerMilleOfBuildings", "growth.", 0, 1000),
             json.Int(g, "replaceChancePercent", "growth.", 0, 100),
             json.Int(g, "replaceMinPopulation", "growth.", 0, 1_000_000),
-            json.Int(g, "gridSpacing", "growth.", 2, 32),
+            json.Int(g, "blockSize", "growth.", 4, 12),
+            json.Int(g, "blockSizeVariation", "growth.", 0, 4),
+            json.Int(g, "blockStretch", "growth.", 0, 4),
+            json.Int(g, "foundingBlocks", "growth.", 1, 8),
+            json.Int(g, "foundingTownPopulation", "growth.", 0, 1_000_000),
+            json.Int(g, "foundingCityPopulation", "growth.", 0, 1_000_000),
             json.Int(g, "gridPatternPercent", "growth.", 0, 100),
-            json.Int(g, "streetSegmentMin", "growth.", 1, 64),
-            json.Int(g, "streetSegmentMax", "growth.", 1, 64),
             json.Int(g, "foundingAttemptBudget", "growth.", 1, 1_000_000),
             json.Int(g, "industryClearancePopulation", "growth.", 1, 10_000_000));
         if (growth.CentreZonePercent >= growth.InnerZonePercent)
@@ -171,9 +177,14 @@ public sealed class TownRules
             throw json.Invalid("'growth.centreZonePercent' must be below 'growth.innerZonePercent'");
         }
 
-        if (growth.StreetSegmentMin > growth.StreetSegmentMax)
+        if (growth.FoundingTownPopulation > growth.FoundingCityPopulation)
         {
-            throw json.Invalid("'growth.streetSegmentMin' must not exceed 'growth.streetSegmentMax'");
+            throw json.Invalid("'growth.foundingTownPopulation' must not exceed 'growth.foundingCityPopulation'");
+        }
+
+        if (growth.BlockSize + growth.BlockSizeVariation + growth.BlockStretch > 20)
+        {
+            throw json.Invalid("'growth.blockSize' + 'growth.blockSizeVariation' + 'growth.blockStretch' must not exceed 20");
         }
 
         var sizesElement = json.ArrayOf(root, "sizes", "");
@@ -363,7 +374,8 @@ public sealed class TownRules
         {
             g.RadiusBase, g.RadiusPerSqrtPopulation, g.CentreZonePercent, g.InnerZonePercent, g.AttemptsPerAction,
             g.FailuresBeforeStreet, g.GrowthPerMilleOfBuildings, g.ReplaceChancePercent, g.ReplaceMinPopulation,
-            g.GridSpacing, g.GridPatternPercent, g.StreetSegmentMin, g.StreetSegmentMax, g.FoundingAttemptBudget,
+            g.BlockSize, g.BlockSizeVariation, g.BlockStretch, g.FoundingBlocks, g.FoundingTownPopulation,
+            g.FoundingCityPopulation, g.GridPatternPercent, g.FoundingAttemptBudget,
             g.IndustryClearancePopulation,
         })
         {

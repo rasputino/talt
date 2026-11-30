@@ -1,6 +1,7 @@
 using Talt.Core.Construction;
 using Talt.Core.Determinism;
 using Talt.Core.Maps;
+using Talt.Core.Roads;
 using Talt.Core.Simulation;
 
 namespace Talt.Core.Towns;
@@ -44,6 +45,10 @@ public sealed partial class TownRegistry : IStateHashable
     private readonly int[] _centreZ;
     private readonly int[] _siteIndex;
     private readonly byte[] _pattern;
+    private readonly byte[] _gridX;
+    private readonly byte[] _gridZ;
+    private readonly byte[] _blockX;
+    private readonly byte[] _blockZ;
     private readonly string[] _names;
     private readonly DeterministicRandom[] _townRandom;
     private readonly int[] _population;
@@ -53,6 +58,7 @@ public sealed partial class TownRegistry : IStateHashable
     private readonly int[] _goodsAcceptance;
     private readonly int[] _foodAcceptance;
     private readonly int[] _growthPoints;
+    private readonly int[] _targets;
     private readonly int[] _passengersGeneratedLastMonth;
     private readonly int[] _mailGeneratedLastMonth;
     private readonly int[] _passengersTransportedThisMonth;
@@ -82,6 +88,12 @@ public sealed partial class TownRegistry : IStateHashable
         _centreZ = new int[townCount];
         _siteIndex = new int[townCount];
         _pattern = new byte[townCount];
+        _gridX = new byte[townCount];
+        _gridZ = new byte[townCount];
+        _blockX = new byte[townCount];
+        _blockZ = new byte[townCount];
+        Array.Fill(_blockX, (byte)rules.Growth.BlockSize); // Until founding or loading picks the town's own blocks.
+        Array.Fill(_blockZ, (byte)rules.Growth.BlockSize);
         _names = new string[townCount];
         _townRandom = new DeterministicRandom[townCount];
         _population = new int[townCount];
@@ -91,6 +103,7 @@ public sealed partial class TownRegistry : IStateHashable
         _goodsAcceptance = new int[townCount];
         _foodAcceptance = new int[townCount];
         _growthPoints = new int[townCount];
+        _targets = new int[townCount];
         _passengersGeneratedLastMonth = new int[townCount];
         _mailGeneratedLastMonth = new int[townCount];
         _passengersTransportedThisMonth = new int[townCount];
@@ -174,6 +187,9 @@ public sealed partial class TownRegistry : IStateHashable
     public (int X, int Z) CentreOf(int town) => (_centreX[town], _centreZ[town]);
 
     public StreetPattern PatternOf(int town) => (StreetPattern)_pattern[town];
+
+    /// <summary>The street lattice of a town: its block size and the phase of its lines.</summary>
+    internal TownGrid GridOf(int town) => new(_gridX[town], _gridZ[town], _blockX[town], _blockZ[town]);
 
     public int PopulationOf(int town) => _population[town];
 
@@ -335,6 +351,10 @@ public sealed partial class TownRegistry : IStateHashable
         hasher.Append<int>(_centreZ);
         hasher.Append<int>(_siteIndex);
         hasher.Append<byte>(_pattern);
+        hasher.Append<byte>(_gridX);
+        hasher.Append<byte>(_gridZ);
+        hasher.Append<byte>(_blockX);
+        hasher.Append<byte>(_blockZ);
         hasher.Append<int>(_population);
         hasher.Append<int>(_buildingCount);
         hasher.Append<int>(_passengerProduction);
@@ -459,12 +479,22 @@ public sealed partial class TownRegistry : IStateHashable
             _names[town] = Names.Generate(_settings.NameStyle, nameRandom, used);
             var random = _townRandom[town];
             _pattern[town] = (byte)(random.NextInt(100) < growth.GridPatternPercent ? StreetPattern.Grid : StreetPattern.Organic);
+
+            // The target population is drawn before the lattice, so the size a site gets does not depend on how
+            // many draws the grid takes: a town keeps the size its stream would give it.
+            _targets[town] = TargetPopulation(town, site);
+            ChooseGrid(town);
         }
 
         _founding = true;
         for (var town = 0; town < sites.Count; town++)
         {
-            var target = TargetPopulation(town, sites[town]);
+            LayFoundingStreets(town);
+        }
+
+        for (var town = 0; town < sites.Count; town++)
+        {
+            var target = _targets[town];
             var budget = growth.FoundingAttemptBudget;
             var failures = 0;
             while (_population[town] < target && budget-- > 0 && failures < 64)
@@ -485,6 +515,107 @@ public sealed partial class TownRegistry : IStateHashable
 
         _founding = false;
         Buildings.DiscardChangedTiles();
+    }
+
+    /// <summary>
+    /// Picks the town's street lattice at founding: its block size (data, with a deterministic per-town
+    /// variation), its orientation (organic towns stretch their blocks along one axis, grid towns keep square
+    /// blocks) and its phase on each axis. The phase is chosen so that as few crossings as possible fall on a
+    /// slope step, on water or on an industry in the town core: a crossing of two streets cannot be a ramp
+    /// (the ramp rule of feature 007), so the phase that fits the ground best gives the town the most regular
+    /// blocks. Ties keep the phase the town's own random stream drew first, so towns still start their grids at
+    /// different places.
+    /// </summary>
+    private void ChooseGrid(int town)
+    {
+        var growth = Rules.Growth;
+        var random = _townRandom[town];
+        var blockX = growth.BlockSize + random.NextInt(growth.BlockSizeVariation + 1);
+        var blockZ = growth.BlockSize + random.NextInt(growth.BlockSizeVariation + 1);
+        if ((StreetPattern)_pattern[town] == StreetPattern.Grid)
+        {
+            blockZ = blockX; // Grid towns keep square blocks of the same size all over.
+        }
+        else if (growth.BlockStretch > 0 && random.NextInt(2) == 0)
+        {
+            blockX += growth.BlockStretch;
+        }
+        else if (growth.BlockStretch > 0)
+        {
+            blockZ += growth.BlockStretch;
+        }
+
+        var firstX = random.NextInt(blockX);
+        var firstZ = random.NextInt(blockZ);
+        var bestX = firstX;
+        var bestZ = firstZ;
+        var best = CoreCrossingCost(town, new TownGrid(firstX, firstZ, blockX, blockZ));
+        for (var step = 1; step < blockX * blockZ && best > 0; step++)
+        {
+            var x = (firstX + (step % blockX)) % blockX;
+            var z = (firstZ + (step / blockX)) % blockZ;
+            var cost = CoreCrossingCost(town, new TownGrid(x, z, blockX, blockZ));
+            if (cost < best)
+            {
+                best = cost;
+                bestX = x;
+                bestZ = z;
+            }
+        }
+
+        _blockX[town] = (byte)blockX;
+        _blockZ[town] = (byte)blockZ;
+        _gridX[town] = (byte)bestX;
+        _gridZ[town] = (byte)bestZ;
+    }
+
+    /// <summary>How badly a lattice phase fits the ground of the town core: crossings on slope steps, water or industries.</summary>
+    private int CoreCrossingCost(int town, in TownGrid grid)
+    {
+        const int CoreTiles = 16;
+        var cost = 0;
+        var fromColumn = grid.ColumnOf(_centreX[town] - CoreTiles);
+        var toColumn = grid.ColumnOf(_centreX[town] + CoreTiles);
+        var fromRow = grid.RowOf(_centreZ[town] - CoreTiles);
+        var toRow = grid.RowOf(_centreZ[town] + CoreTiles);
+        for (var column = fromColumn; column <= toColumn; column++)
+        {
+            for (var row = fromRow; row <= toRow; row++)
+            {
+                var x = grid.LineX(column);
+                var z = grid.LineZ(row);
+                if (!_map.Contains(x, z))
+                {
+                    cost += 4;
+                    continue;
+                }
+
+                var tile = _map.Index(x, z);
+                if (_map.IsWater(tile) || _state.IsIndustry(x, z))
+                {
+                    cost += 4;
+                    continue;
+                }
+
+                var height = _map.Heights[tile];
+                for (var d = 0; d < 8; d += 2)
+                {
+                    var nx = x + Dir8.OffsetX(d);
+                    var nz = z + Dir8.OffsetZ(d);
+                    if (!_map.Contains(nx, nz))
+                    {
+                        continue;
+                    }
+
+                    if (_map.HeightAt(nx, nz) == height + 1)
+                    {
+                        cost++; // Two streets cannot meet on a ramp.
+                    }
+                }
+            }
+        }
+
+        return cost;
     }
 
     private int TargetPopulation(int town, Site site)

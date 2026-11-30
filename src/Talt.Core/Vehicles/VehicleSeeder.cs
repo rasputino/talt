@@ -18,6 +18,15 @@ public static class VehicleSeeder
     /// <summary>Most seeded vehicles on one line.</summary>
     public const int MaxPerLine = 8;
 
+    /// <summary>Longest line the seeder pairs, in tiles.</summary>
+    private const int MaxLineTiles = 120;
+
+    /// <summary>A seeded bay: its station, its depot (−1 when none fits), the road component of its bay and its tile.</summary>
+    private readonly record struct SeedSite(int Station, int Depot, int Component, int X, int Z)
+    {
+        public bool HasDepot => Depot >= 0;
+    }
+
     public static IReadOnlyList<ISimulationCommand> Plan(GameSimulation simulation, int vehicles, int spacing = 40, int companyId = Company.PlayerId)
     {
         ArgumentNullException.ThrowIfNull(simulation);
@@ -40,82 +49,68 @@ public static class VehicleSeeder
         var bay = stations.Rules.FindPiece("bus-bay");
         var columns = map.Width / spacing;
         var rows = map.Depth / spacing;
-        var site = new int[columns * rows]; // Station id per lattice point, or −1.
-        var siteComponent = new int[columns * rows]; // Road component of the bay's road, so lines only join connected bays.
         var components = new Dictionary<int, int>();
-        Array.Fill(site, -1);
-        var depotOf = new Dictionary<int, int>();
         var used = new HashSet<int>();
         var nextStation = stations.NextStationId;
         var nextDepot = system.Depots.NextId;
         var depotCommands = new List<ISimulationCommand>();
+        var sites = new List<SeedSite>(); // Seeded bays, with their road component so lines only join connected ones.
         for (var row = 0; row < rows; row++)
         {
             for (var column = 0; column < columns; column++)
             {
                 var cx = (column * spacing) + (spacing / 2);
                 var cz = (row * spacing) + (spacing / 2);
-                if (!TryFind(cx, cz, 10, (x, z) =>
-                    {
-                        if (stations.JoinTarget(companyId, x, z) != -1 || Near(used, map.Width, x, z, 2))
-                        {
-                            return false;
-                        }
+                TrySeedBay(cx, cz, 14);
+            }
+        }
 
-                        StationPlanner.PlanPiece(state, companyId, bay, x, z, plan);
-                        return plan.IsValid;
-                    }, out var bx, out var bz))
+        // A town whose streets touch only one sampling point still gets a partner bay in its own network, so a
+        // compact town seeds a line too (the sampling lattice alone left lone bays on them).
+        var seeded = sites.Count;
+        for (var i = 0; i < seeded; i++)
+        {
+            var site = sites[i];
+            var alone = true;
+            foreach (var other in sites)
+            {
+                if (other.Station != site.Station && other.Component == site.Component)
                 {
-                    continue;
+                    alone = false;
+                    break;
                 }
+            }
 
-                used.Add(map.Index(bx, bz));
-                commands.Add(new BuildStationCommand(companyId, "bus-bay", bx, bz));
-                siteComponent[(row * columns) + column] = RoadComponent(state, components, map.Index(bx, bz));
-                var stationId = nextStation++;
-                site[(row * columns) + column] = stationId;
-                if (TryFind(bx, bz, 6, (x, z) =>
-                    {
-                        if (Near(used, map.Width, x, z, 1))
-                        {
-                            return false;
-                        }
-
-                        DepotPlanner.PlanDepot(state, companyId, system.Rules, x, z, plan);
-                        return plan.IsValid;
-                    }, out var dx, out var dz))
-                {
-                    used.Add(map.Index(dx, dz));
-                    depotCommands.Add(new BuildDepotCommand(companyId, dx, dz));
-                    depotOf[stationId] = nextDepot++;
-                }
+            if (alone)
+            {
+                TrySeedBay(site.X, site.Z, 18, separation: 5, component: site.Component);
             }
         }
 
         commands.AddRange(depotCommands);
 
-        // A line from every station with a depot to its nearest other seeded station (lattice distance, then row order).
+        // A line from every station with a depot to its nearest other seeded station of its own road component.
         var lines = new List<(int A, int B, int Depot)>();
         var paired = new HashSet<long>();
-        for (var i = 0; i < site.Length; i++)
+        for (var i = 0; i < sites.Count; i++)
         {
-            var a = site[i];
-            if (a < 0 || !depotOf.TryGetValue(a, out var depot))
+            var a = sites[i].Station;
+            if (a < 0 || !sites[i].HasDepot)
             {
                 continue;
             }
 
             var best = -1;
             var bestDistance = int.MaxValue;
-            for (var j = 0; j < site.Length; j++)
+            for (var j = 0; j < sites.Count; j++)
             {
-                if (j == i || site[j] < 0 || siteComponent[j] != siteComponent[i])
+                if (j == i || sites[j].Component != sites[i].Component)
                 {
                     continue;
                 }
 
-                var distance = Math.Abs((j % columns) - (i % columns)) + Math.Abs((j / columns) - (i / columns));
-                if (distance < bestDistance && distance <= 3)
+                var distance = Math.Abs(sites[j].X - sites[i].X) + Math.Abs(sites[j].Z - sites[i].Z);
+                if (distance < bestDistance && distance <= MaxLineTiles)
                 {
                     bestDistance = distance;
                     best = j;
@@ -124,7 +119,7 @@ public static class VehicleSeeder
 
             if (best >= 0 && paired.Add(((long)Math.Min(i, best) << 32) | (uint)Math.Max(i, best)))
             {
-                lines.Add((a, site[best], depot));
+                lines.Add((a, sites[best].Station, sites[i].Depot));
             }
         }
 
@@ -156,6 +151,48 @@ public static class VehicleSeeder
         }
 
         return commands;
+
+        // Places one bay, and a depot beside it when one fits, and records the site.
+        bool TrySeedBay(int x, int z, int radius, int separation = 2, int component = -1)
+        {
+            if (!TryFind(x, z, radius, (tx, tz) =>
+                {
+                    if (stations.JoinTarget(companyId, tx, tz) != -1 || Near(used, map.Width, tx, tz, separation)
+                        || (component >= 0 && RoadComponent(state, components, map.Index(tx, tz)) != component))
+                    {
+                        return false;
+                    }
+
+                    StationPlanner.PlanPiece(state, companyId, bay, tx, tz, plan);
+                    return plan.IsValid;
+                }, out var bx, out var bz))
+            {
+                return false;
+            }
+
+            used.Add(map.Index(bx, bz));
+            commands.Add(new BuildStationCommand(companyId, "bus-bay", bx, bz));
+            var stationId = nextStation++;
+            var depot = -1;
+            if (TryFind(bx, bz, 6, (tx, tz) =>
+                {
+                    if (Near(used, map.Width, tx, tz, 1))
+                    {
+                        return false;
+                    }
+
+                    DepotPlanner.PlanDepot(state, companyId, system.Rules, tx, tz, plan);
+                    return plan.IsValid;
+                }, out var dx, out var dz))
+            {
+                used.Add(map.Index(dx, dz));
+                depotCommands.Add(new BuildDepotCommand(companyId, dx, dz));
+                depot = nextDepot++;
+            }
+
+            sites.Add(new SeedSite(stationId, depot, RoadComponent(state, components, map.Index(bx, bz)), bx, bz));
+            return true;
+        }
     }
 
     /// <summary>
