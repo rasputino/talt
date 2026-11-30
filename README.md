@@ -28,6 +28,8 @@ dotnet run --project tools/Talt.Headless -c Release -- load game.talt --ticks 10
 Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download) and a GPU with Vulkan,
 Metal or DirectX 12 support.
 
+### Commands
+
 ```
 dotnet build
 dotnet test
@@ -41,70 +43,180 @@ dotnet run tools/audio/generate-audio.cs   # regenerate the original audio asset
 Example: `dotnet run --project src/Talt.Client -c Release -- 16 20000` shows a 512 × 512 map with
 20 000 vehicles.
 
-Without game arguments the client opens on the main menu (new game, settings, quit). Any game
-argument (map size, vehicles, seed, `--record`, `--print-fingerprint-at`, `--play`) starts a game
-straight away.
+### Starting the client
 
-New map from the command line (seed, size, roughness, height, water, sea level; the settings text is printed
-so a map can be shared): `dotnet run --project src/Talt.Client -c Release -- --map 1024x512 --seed 7 --water 35`.
+- Without game arguments the client opens on the main menu (new game, settings, quit).
+- Any game argument (map size, vehicles, seed, `--record`, `--print-fingerprint-at`, `--play`)
+  starts a game straight away.
+- New map from the command line (seed, size, roughness, height, water, sea level; the settings
+  text is printed so a map can be shared):
 
-Client options: `--start-year <year>`, `--language en|es` and `--ui-scale <0.75–2>` (for this run),
-`--unlock-fast-forward` / `--lock-fast-forward` (saved in your settings), `--record [file]`,
-`--print-fingerprint-at <tick>`, `--stats` (render statistics from the start), `--graphics low|medium|high` (one run), `--measure-effects [seconds]` (graphics effect costs, then exit), `--day-night`, `--time-of-day <0-1>`, `--camera <x,z>`, `--zoom <distance|max>`
-(initial camera distance), `--ui-test-windows <n>` (opens sample windows to measure the interface),
-`--no-audio` (starts silently, for CI and machines without a sound device), `--road-grid <spacing>`
-(debug: lays a full road grid every `<spacing>` tiles, to check the frame rate with a dense network).
-Towns (feature 008): `--town-names mixed|english|spanish` and `--town-size small|normal|large` (also on the
-new-game screen), and `--town-service <0–100>` (debug: counts that percentage of every town's passengers and
-mail as transported each month, so towns grow before stations exist).
-Stations (feature 010): `--station-service <0–100>` (debug: every station's cargo counts as served and that
-percentage of the waiting cargo is collected every five days, so cargo flows before vehicles exist) and
-`--seed-stations <n>` (debug: builds up to n bays beside industries and town roads at the start, as recorded
-commands). The headless runner takes the same two options and prints a station summary.
-New Game offers free Career and Sandbox games with customizable difficulty, and two fixed scenarios.
-Open Finance (F2) to see scenario progress and annual rating components. Turning on infinite money
-permanently marks future results as practice. The pause menu opens Company News and its category filters.
+  ```
+  dotnet run --project src/Talt.Client -c Release -- --map 1024x512 --seed 7 --water 35
+  ```
 
-The client and headless runner accept `--sandbox` (infinite money and no bankruptcy), `--inflation`
-(rising prices and payments), and `--infinite-money`. The debug option `--station-service-pays`
-pays the automatic station service for a 40-tile trip. The headless runner reports cash, loan,
-company value, income and expenses.
-Road vehicles (feature 012): `--seed-vehicles <n>` (debug: bus bays on a 40-tile lattice, a depot beside each, lines
-between neighbouring connected bays and up to n buses, at most eight per line, as recorded commands; turns infinite
-money on) and `--check-overlaps` (debug: checks after every tick that no two vehicles overlap in a lane; the client
-pauses with a message, the headless runner stops with exit code 1). The headless runner also takes `--road-grid
-<spacing>` and prints a vehicle summary and the average tick of the run's second half.
-In game: build a depot (J) beside a road, open it to buy a bus or truck, press "New line" in the vehicle window and
-click your stations in order (Esc ends); the vehicle starts. F4 opens the line and fleet directory. Sort lines by profit or load factor, open a line to set the departure interval, or select a fleet row to locate its vehicle. The Map layers button shows physical routes, station catchments and traffic from the last complete month. The heatmap first becomes available on February 1 in a new game.
+- New Game offers free Career and Sandbox games with customizable difficulty, and two fixed
+  scenarios. Open Finance (F2) to see scenario progress and annual rating components. Turning on
+  infinite money permanently marks future results as practice. The pause menu opens Company News
+  and its category filters.
 
-Ships and aircraft (feature 021, version 2): select a shore tile for a dock or a level area for an airport. Open the terminal to buy a vehicle, choose its cargo and assign a line through compatible terminals. Trace straight canals on level land. Drag from the low tile to the adjacent high tile to place a lock. Small airports have one short runway and one gate. Large airports support long-runway aircraft, two simultaneous runway operations and four gates.
+### Client options
 
-Railways (feature 015): `--seed-trains <n>` (debug: racetrack loops with two stations, one-way path signals, a depot
-and up to eight trains each, levelling sloping land under a loop first; turns infinite money on; cannot be combined with
-`--seed-vehicles`, since both predict station and line ids from the same unbuilt map). `--check-overlaps` also checks that no two trains share a tile.
+General:
 
-In game: the top bar shows money, date and speed buttons, the toolbar on the left opens settings and
-the other tools, and clicking the map selects the tile, road, vehicle, industry or town under the cursor
-(industries have their own information window with production, acceptance, recipes and last month's
-figures). The toolbar has one construction column per category (terrain, roads, stations, rail and
-terminals): the buttons of the first column show a column and hide the open one, so the left edge stays
-narrow, and a key still selects a tool whose column is hidden. Construction tools (toolbar or keys):
-`PageUp` raise land, `PageDown` lower land, `L` level, `X` clear trees and demolish anything the company
-built (roads, track and signals, stations, depots and terminals, each with the rules of its own removal),
-`Backspace` undo the last construction for a few seconds. Station tools: `G` bus stop and `H` truck stop (a drive-through stop on a straight
-road, a bay beside one; the preview shows the catchment and the cargo received and accepted), `K` warehouse
-(`Shift+K` changes its size: small, medium, very large); clicking a station
-opens its window with waiting cargo, ratings, last month's figures, the catchment toggle and renaming. Rail
-stations (`4`) open a small options window (platforms, platform length and orientation) outside
-the toolbar; `P` turns the placement 90° and the preview follows at once. Hover to see a green/red preview with the cost, drag over an area, release to build, `Esc` or
-the right button to cancel; building works while paused. Default keys:
-Space pause, `1`/`2`/`3` speed ×1/×3/×8, `F` fast forward (once unlocked), `N` add a vehicle, `Delete`
-remove the last vehicle you added, `Shift+Delete` close all windows, `F10` settings, `F3` render
-statistics, `P` rotate the placement, `Esc` close window / pause menu, mouse and WASD/arrows/Q/E for the camera. All keys can be
-changed in Settings → Key bindings; settings (language, currency, interface size, display, audio
-volumes and mute) are saved in your user profile. Audio starts in the main menu, follows the camera
-with countryside, water and town ambience plus nearby vehicle engines, and plays original music from a
-playlist; settings has separate master, music, effects and ambient volumes.
+| Option | Effect |
+| --- | --- |
+| `--start-year <year>` | Starting year |
+| `--language en\|es` | Language (this run) |
+| `--ui-scale <0.75–2>` | Interface size (this run) |
+| `--graphics low\|medium\|high` | Graphics quality (this run) |
+| `--unlock-fast-forward` / `--lock-fast-forward` | Unlock or lock fast forward (saved in your settings) |
+| `--record [file]` | Record the session |
+| `--no-audio` | Start silently, for CI and machines without a sound device |
+
+Camera and time of day:
+
+| Option | Effect |
+| --- | --- |
+| `--day-night` | Enable the day/night cycle |
+| `--time-of-day <0-1>` | Initial time of day |
+| `--camera <x,z>` | Initial camera position |
+| `--zoom <distance\|max>` | Initial camera distance |
+
+Debugging and measuring:
+
+| Option | Effect |
+| --- | --- |
+| `--print-fingerprint-at <tick>` | Print the simulation fingerprint at a tick |
+| `--stats` | Show render statistics from the start |
+| `--measure-effects [seconds]` | Measure graphics effect costs, then exit |
+| `--ui-test-windows <n>` | Open sample windows to measure the interface |
+| `--road-grid <spacing>` | Lay a full road grid every `<spacing>` tiles, to check the frame rate with a dense network |
+
+Towns (feature 008):
+
+| Option | Effect |
+| --- | --- |
+| `--town-names mixed\|english\|spanish` | Town name style (also on the new-game screen) |
+| `--town-size small\|normal\|large` | Town size (also on the new-game screen) |
+| `--town-service <0–100>` | Debug: counts that percentage of every town's passengers and mail as transported each month, so towns grow before stations exist |
+
+Stations (feature 010):
+
+| Option | Effect |
+| --- | --- |
+| `--station-service <0–100>` | Debug: every station's cargo counts as served and that percentage of the waiting cargo is collected every five days, so cargo flows before vehicles exist |
+| `--seed-stations <n>` | Debug: builds up to n bays beside industries and town roads at the start, as recorded commands |
+| `--station-service-pays` | Debug: pays the automatic station service for a 40-tile trip |
+
+The headless runner takes `--station-service` and `--seed-stations` too and prints a station summary.
+
+Economy (client and headless runner):
+
+| Option | Effect |
+| --- | --- |
+| `--sandbox` | Infinite money and no bankruptcy |
+| `--inflation` | Rising prices and payments |
+| `--infinite-money` | Infinite money |
+
+The headless runner reports cash, loan, company value, income and expenses.
+
+Road vehicles (feature 012):
+
+| Option | Effect |
+| --- | --- |
+| `--seed-vehicles <n>` | Debug: bus bays on a 40-tile lattice, a depot beside each, lines between neighbouring connected bays and up to n buses, at most eight per line, as recorded commands; turns infinite money on |
+| `--check-overlaps` | Debug: checks after every tick that no two vehicles overlap in a lane; the client pauses with a message, the headless runner stops with exit code 1 |
+
+The headless runner also takes `--road-grid <spacing>` and prints a vehicle summary and the
+average tick of the run's second half.
+
+Railways (feature 015):
+
+| Option | Effect |
+| --- | --- |
+| `--seed-trains <n>` | Debug: racetrack loops with two stations, one-way path signals, a depot and up to eight trains each, levelling sloping land under a loop first; turns infinite money on; cannot be combined with `--seed-vehicles`, since both predict station and line ids from the same unbuilt map |
+| `--check-overlaps` | Also checks that no two trains share a tile |
+
+## How to play
+
+### Interface
+
+The top bar shows money, date and speed buttons. The toolbar on the left opens settings and the
+other tools. Clicking the map selects the tile, road, vehicle, industry or town under the cursor;
+industries have their own information window with production, acceptance, recipes and last
+month's figures.
+
+The toolbar has one construction column per category (terrain, roads, stations, rail and
+terminals). The buttons of the first column show a column and hide the open one, so the left edge
+stays narrow, and a key still selects a tool whose column is hidden.
+
+### Construction
+
+Hover to see a green/red preview with the cost, drag over an area, release to build, `Esc` or the
+right button to cancel. Building works while paused.
+
+| Key | Tool |
+| --- | --- |
+| `PageUp` / `PageDown` | Raise / lower land |
+| `L` | Level |
+| `X` | Clear trees and demolish anything the company built (roads, track and signals, stations, depots and terminals, each with the rules of its own removal) |
+| `Backspace` | Undo the last construction for a few seconds |
+| `G` / `H` | Bus stop / truck stop (a drive-through stop on a straight road, a bay beside one; the preview shows the catchment and the cargo received and accepted) |
+| `K` | Warehouse (`Shift+K` changes its size: small, medium, very large) |
+| `4` | Rail station (opens a small options window for platforms, platform length and orientation) |
+| `J` | Depot |
+| `P` | Rotate the placement 90°; the preview follows at once |
+
+Clicking a station opens its window with waiting cargo, ratings, last month's figures, the
+catchment toggle and renaming.
+
+### Road vehicles and lines
+
+1. Build a depot (`J`) beside a road and open it to buy a bus or truck.
+2. Press "New line" in the vehicle window and click your stations in order (`Esc` ends). The
+   vehicle starts.
+3. `F4` opens the line and fleet directory. Sort lines by profit or load factor, open a line to
+   set the departure interval, or select a fleet row to locate its vehicle.
+
+The Map layers button shows physical routes, station catchments and traffic from the last complete
+month. The heatmap first becomes available on February 1 in a new game.
+
+### Ships and aircraft (feature 021, version 2)
+
+- Select a shore tile for a dock or a level area for an airport.
+- Open the terminal to buy a vehicle, choose its cargo and assign a line through compatible
+  terminals.
+- Trace straight canals on level land. Drag from the low tile to the adjacent high tile to place
+  a lock.
+- Small airports have one short runway and one gate. Large airports support long-runway aircraft,
+  two simultaneous runway operations and four gates.
+
+### Default keys
+
+All keys can be changed in Settings → Key bindings.
+
+| Key | Action |
+| --- | --- |
+| `Space` | Pause |
+| `1` / `2` / `3` | Speed ×1 / ×3 / ×8 |
+| `F` | Fast forward (once unlocked) |
+| `N` | Add a vehicle |
+| `Delete` | Remove the last vehicle you added |
+| `Shift+Delete` | Close all windows |
+| `F10` | Settings |
+| `F3` | Render statistics |
+| `Esc` | Close window / pause menu |
+| Mouse, `WASD` / arrows, `Q` / `E` | Camera |
+
+### Settings and audio
+
+Settings (language, currency, interface size, display, audio volumes and mute) are saved in your
+user profile. Audio starts in the main menu, follows the camera with countryside, water and town
+ambience plus nearby vehicle engines, and plays original music from a playlist; settings has
+separate master, music, effects and ambient volumes.
+
+### Headless runner
 
 `Talt.Headless` runs and replays simulations without a window (`run`, `replay`). `run --map-text
 <T2-...>` generates the map and its industries; a run without it stays map-less and keeps the
