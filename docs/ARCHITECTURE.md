@@ -899,8 +899,10 @@ Specs in `specs/015-railways/` (spec with five clarifications, plan, research R1
   and pillars, tunnel mouths, wire posts and signals (heads coloured by kind) on the road renderer's blocks and areas.
   Trains are model instances (`train:<model id>` from `tools/Talt.ModelGen/Trains.cs`), interpolated between ticks.
   A fourth toolbar column holds the rail tools (track, bridge, tunnel, removal, electrify, signal, station, depot, depot
-  removal) and their options (track type, signal kind, station size and axis); windows for trains, rail depots (the
-  consist editor: new train from a locomotive, add wagons one or five at a time, remove parts) and the train list.
+  removal) and their options (track type, signal kind). The rail station opens its own window (its data-driven type,
+  platforms, platform length and orientation, all clamped to `rail.json`; the rotate-placement key turns it) and its
+  preview is planned again on every change. Windows also cover trains, rail depots (the consist editor: new train from
+  a locomotive, add wagons one or five at a time, remove parts) and the train list.
 - **Debug**: `--seed-trains <n>` (client and headless) lays clockwise racetrack loops (`TrainSeeder`) with two stations,
   one-way path signals, a depot and up to eight trains each. The commands are previewed one by one on the unbuilt map,
   which only holds on level land: on slopes a corner diagonal could meet a straight ending on a ramp (refused once the

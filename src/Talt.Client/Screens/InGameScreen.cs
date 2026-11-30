@@ -7,6 +7,7 @@ using Talt.Client.Picking;
 using Talt.Client.Rendering;
 using Talt.Client.Ui;
 using Talt.Client.Ui.Widgets;
+using Talt.Client.Ui.Windows;
 using Talt.Core.Construction;
 using Talt.Core.Roads;
 using Talt.Core.Simulation;
@@ -63,6 +64,7 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
     private bool _rightCancelledDrag; // The press already cancelled a drag, so its release does not also put the tool away.
     private bool _pausedByMenu;
     private bool _gameOverShown;
+    private UiWindow? _railStationOptions; // Its options window, open exactly while its tool is active (review C).
 
     // Line-building mode (feature 012, FR-036): clicked stations go to a line (existing, or new on Esc).
     private readonly List<int> _lineModeStations = [];
@@ -213,6 +215,7 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
         ShowLatestNews();
         DrainVehicleNotices();
         ExpireMessages();
+        SyncRailStationOptions(); // Esc, a right click or another tool put the station tool away.
     }
 
     /// <summary>Finds the object under the cursor and prepares the highlight boxes (call after the vehicles are built).</summary>
@@ -309,7 +312,10 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
                 RailToolOptions.CycleSignal();
                 return true;
             case "railStationShape":
-                RailToolOptions.CycleStation();
+                OpenRailStationOptions();
+                return true;
+            case "rotatePlacement":
+                RotatePlacement();
                 return true;
             case "trains":
                 OpenTrains();
@@ -1157,6 +1163,63 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
         if (_tools.Active is not null)
         {
             _selected = PickResult.None;
+        }
+
+        SyncRailStationOptions();
+    }
+
+    /// <summary>
+    /// Keeps the rail station options window and the station tool together (playtest review C): the window is open
+    /// exactly while the tool is active, so putting the tool away (its button, another tool, Esc or a right click)
+    /// closes it, and closing it (its X or Esc) puts the tool away instead of leaving its button lit.
+    /// </summary>
+    private void SyncRailStationOptions()
+    {
+        if (_tools.Active == ConstructionTool.RailStation)
+        {
+            OpenRailStationOptions();
+        }
+        else if (_railStationOptions is { } window && _host.Ui.Windows.IsOpen(window))
+        {
+            _host.Ui.Windows.Close(window);
+        }
+    }
+
+    /// <summary>Opens (or focuses) the rail station options window (playtest review C).</summary>
+    private void OpenRailStationOptions()
+    {
+        var stationRules = _session.Simulation.Stations?.Rules ?? Talt.Core.Stations.StationRules.Default;
+        var window = RailStationWindow.Create(_host.Ui, stationRules, _session.Construction.RailRules);
+        var opened = _host.Ui.Windows.Open(window);
+        if (opened == window)
+        {
+            window.Closed += closed =>
+            {
+                if (_railStationOptions == closed)
+                {
+                    _railStationOptions = null;
+                }
+
+                if (_tools.Active == ConstructionTool.RailStation)
+                {
+                    _tools.Select(null); // Closing the options leaves the tool, so its button goes dark.
+                }
+            };
+        }
+
+        _railStationOptions = opened;
+    }
+
+    /// <summary>
+    /// The "rotate placement" key turns the station the rail station tool would build, and its preview with it.
+    /// Other placements take their orientation from the map (a stop sits on its road, depots face their road or
+    /// track, docks and airports have no orientation), so there is nothing else to turn yet.
+    /// </summary>
+    private void RotatePlacement()
+    {
+        if (_tools.Active == ConstructionTool.RailStation)
+        {
+            RailToolOptions.Rotate();
         }
     }
 

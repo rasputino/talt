@@ -5,13 +5,18 @@ using Talt.Core.Roads;
 namespace Talt.Client.Construction;
 
 /// <summary>
-/// Choices of the rail tools (feature 015): track type, signal kind, station shape (platforms, length, axis). Interface
-/// state, not simulation state: the choices travel in each command.
+/// Choices of the rail tools (feature 015): track type, signal kind and the rail station's type, platforms,
+/// platform length and axis. Interface state, not simulation state: the choices travel in each command.
+/// Platforms and length are independent and clamped to the limits of <c>rail.json</c> (playtest review C).
 /// </summary>
 internal static class RailToolOptions
 {
-    private static readonly (int Platforms, int Length)[] Shapes = [(1, 4), (2, 5), (2, 8), (3, 6), (4, 8), (1, 12)];
-    private static int _shape;
+    /// <summary>Defaults of a new game: one platform of four tiles along X (the first shape of feature 015).</summary>
+    private const int DefaultPlatforms = 1;
+    private const int DefaultLength = 4;
+
+    private static int _platforms = DefaultPlatforms;
+    private static int _length = DefaultLength;
 
     /// <summary>Incremented when a choice changes (previews are planned again).</summary>
     public static int Version { get; private set; }
@@ -23,9 +28,9 @@ internal static class RailToolOptions
     /// <summary>Platforms run along X (0) or Z (1).</summary>
     public static int Axis { get; private set; }
 
-    public static int Platforms => Shapes[_shape].Platforms;
+    public static int Platforms => _platforms;
 
-    public static int Length => Shapes[_shape].Length;
+    public static int Length => _length;
 
     public static int TypeFor(ConstructionState state)
     {
@@ -68,18 +73,63 @@ internal static class RailToolOptions
         Version++;
     }
 
-    /// <summary>Next station shape; after the last shape the axis turns.</summary>
-    public static void CycleStation()
+    /// <summary>Most platforms a station may have, from <c>rail.json</c>.</summary>
+    public static int MaxPlatforms(RailRules rules)
     {
-        _shape++;
-        if (_shape == Shapes.Length)
-        {
-            _shape = 0;
-            Axis ^= 1;
-        }
-
-        Version++;
+        ArgumentNullException.ThrowIfNull(rules);
+        return Math.Max(1, rules.MaxPlatforms);
     }
+
+    /// <summary>Longest platform, in tiles, from <c>rail.json</c>.</summary>
+    public static int MaxLength(RailRules rules)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        return Math.Max(1, rules.MaxPlatformLength);
+    }
+
+    /// <summary>Sets the number of platforms, kept within the data limits; a no-op change keeps the version.</summary>
+    public static void SetPlatforms(RailRules rules, int platforms)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        var value = Math.Clamp(platforms, 1, MaxPlatforms(rules));
+        if (value != _platforms)
+        {
+            _platforms = value;
+            Version++;
+        }
+    }
+
+    /// <summary>Sets the platform length in tiles, kept within the data limits.</summary>
+    public static void SetLength(RailRules rules, int length)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        var value = Math.Clamp(length, 1, MaxLength(rules));
+        if (value != _length)
+        {
+            _length = value;
+            Version++;
+        }
+    }
+
+    /// <summary>Adds <paramref name="delta"/> platforms (the dialog's + and − buttons).</summary>
+    public static void NudgePlatforms(RailRules rules, int delta) => SetPlatforms(rules, _platforms + delta);
+
+    /// <summary>Adds <paramref name="delta"/> tiles of platform length.</summary>
+    public static void NudgeLength(RailRules rules, int delta) => SetLength(rules, _length + delta);
+
+    /// <summary>Sets the axis: 0 runs the platforms along X, 1 along Z.</summary>
+    public static void SetAxis(int axis)
+    {
+        var value = axis == 1 ? 1 : 0;
+        if (value != Axis)
+        {
+            Axis = value;
+            Version++;
+        }
+    }
+
+    /// <summary>Turns the station 90°: its platforms run along X after along Z, and the other way round.</summary>
+    public static void Rotate() => SetAxis(Axis == 0 ? 1 : 0);
 
     /// <summary>The signal a click on a tile sets: the chosen kind facing one way, then the other, then both, then none.</summary>
     public static (SignalKind Kind, int Faces) NextSignal(ConstructionState state, (int X, int Z) tile)
@@ -139,5 +189,16 @@ internal static class RailToolOptions
 
         var index = state.RailDepots.IndexAtTile(state.Map.Index(tile.X, tile.Z));
         return index < 0 ? -1 : state.RailDepots.IdAt(index);
+    }
+
+    /// <summary>Tests: back to the defaults of a new game.</summary>
+    internal static void Reset()
+    {
+        _platforms = DefaultPlatforms;
+        _length = DefaultLength;
+        TypeId = "normal";
+        Signal = SignalKind.Block;
+        Axis = 0;
+        Version++;
     }
 }
