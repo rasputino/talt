@@ -32,6 +32,20 @@ public class WorldBuilderTests
     }
 
     [Fact]
+    public void TreeTiles_HaveAForestFloor_AndRemovingTheTreeRestoresTheGrass()
+    {
+        var map = MapTestSettings.Generate(Tall);
+        var world = WorldBuilder.Build(map);
+        var (x, z) = FindTreeTile(map);
+        var height = map.HeightAt(x, z);
+        Assert.Equal(VoxelMaterial.ForestFloor, world.GetVoxel(x, height - 1, z));
+
+        map.SetScenery(map.Index(x, z), Scenery.None);
+        WorldBuilder.RebuildColumn(map, world, x, z, height);
+        Assert.Equal(VoxelMaterial.Grass, world.GetVoxel(x, height - 1, z));
+    }
+
+    [Fact]
     public void HeightmapFromMapData_EqualsTheOneWalkedFromVoxels()
     {
         var map = MapTestSettings.Generate(Tall);
@@ -129,6 +143,22 @@ public class WorldBuilderTests
         var heightmap = Heightmap.FromMapData(MapTestSettings.Generate(Tall));
         heightmap.Refresh(map, x, z);
         Assert.Equal(before + delta, heightmap.Get(x, z));
+    }
+
+    private static (int X, int Z) FindTreeTile(MapData map)
+    {
+        for (var z = 0; z < map.Depth; z++)
+        {
+            for (var x = 0; x < map.Width; x++)
+            {
+                if (Scenery.Kind(map.SceneryData[map.Index(x, z)]) != 0)
+                {
+                    return (x, z);
+                }
+            }
+        }
+
+        throw new InvalidOperationException("The test map has no trees.");
     }
 
     private static (int X, int Z) FindTallColumn(MapData map)

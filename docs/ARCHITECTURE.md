@@ -997,10 +997,12 @@ Design: `specs/006-construction-framework/` (research R1–R14, data model, cont
   without advancing time; they are recorded at the current tick and replay identically.
 - **Drawing.** `TerrainSync` drains the changed tiles after commands, rewrites their voxel columns with
   `WorldBuilder.RebuildColumn` (creating the chunk above when needed), refreshes the heightmap and
-  notifies the renderer. `BoxRenderer` draws instanced boxes: trees (opaque, `TreeInstances` gathers up
-  to 48 000 trees within 160 tiles of the camera target, rebuilt every 16 tiles of movement or when
-  scenery changes) and the translucent ghost preview (`PreviewBoxes`: green, red where blocked, orange
-  where skipped). A label next to the cursor shows the cost in the display currency and the reason.
+  notifies the renderer. `BoxRenderer` draws instanced boxes: trees (`TreeInstances` gathers up to
+  48 000 trees within 160 tiles of the camera target, rebuilt every 16 tiles of movement, a 15 % zoom
+  change or a scenery change, thinned uniformly by a per-tile hash when the camera is far away) and the
+  translucent ghost preview (`PreviewBoxes`: green, red where blocked, orange where skipped; station
+  catchments get a dark outline, see "Play-test review" below). A label next to the cursor shows the
+  cost in the display currency and the reason.
 - **Picking fix.** The terrain ray cast was limited to the first 32 voxels of height, so hills above
   could not be picked; it now covers the world's highest chunk.
 
@@ -1286,6 +1288,57 @@ allocated once at start; the client logs about 80 ms including file reads, SC-00
 0.32 ms, 0 B. In game the model batch takes about 2.4 ms per frame at the default zoom on a 2048 map
 (26 000 instances); the frame still allocates 0 B.
 
+### Play-test review: distant forests, visual options and catchments
+
+Play-test fixes that touch presentation only: no simulation state, save data or fingerprint changes.
+
+- **Forest floor.** Trees are scenery, not voxels, so far away only the 160-tile ring of tree models
+  showed and forests read as one dense patch next to bare areas. The top voxel of a grass tile with a
+  tree now uses `VoxelMaterial.ForestFloor` (a dark green, in `MaterialPalette`), so the whole forest
+  is tinted at every distance: the terrain LOD's most-frequent-material vote keeps the forest dark
+  further out, and the material is just another palette entry. `WorldBuilder` sets it from the map's
+  scenery in both the initial build and `RebuildColumn`; `TerrainSync` rebuilds a column when a tree
+  is removed from a tile whose floor still shows it. This changes no simulation data, so goldens and
+  save files are untouched.
+- **Uniform thinning.** `TreeInstances` used to fill up ring by ring and drop the outermost rings at
+  the 48 000 cap, which left a dense disc around the target. It now keeps a tile with a stable hash of
+  the tile and map seed when the camera is farther than 300 tiles: the keep ratio is
+  (300 / distance)², at least 1.2 %. Trees stay evenly spread over the whole forest instead of one
+  patch, and their count falls as the camera pulls back: on the 1024² test map at maximum zoom the
+  tree instances drop from about 30 000 to about 600 (the forest colour then comes from the floor,
+  and the thinned trees still give it texture). A zoom change of 15 % or a 16-tile move rebuilds the
+  set; nothing allocates.
+- **Visual options.** An eye button next to "Map layers" opens a section (same top-right panel) with
+  three rows: trees, buildings and industries, bushes and rocks. Each cycles normal → see-through →
+  hidden. The choices live in `PlayerSettings` (`trees`, `buildings`, `decor`, version 7) and are
+  saved with `ApplySettings` like the rest. "See-through" is a screen-door dither: `ModelBatch.Add`
+  takes a `ghost` flag that stores a negative variation, `models.wgsl` drops a checkerboard of
+  fragments for those instances (no sorting, no new pipeline, no shader change beyond the fragment
+  test) and the ground shows through. Hidden scenery is not added to the batch at all.
+- **Ghost trees while building.** `InGameScreen` marks the bounds of the active tool's preview (the
+  dragged area, or the bounds of its planned changes, plus a two-tile margin) as `GhostArea`; the
+  frame's model batch adds trees inside it with the ghost flag. The ground under a road, rail,
+  station or terraform preview is always visible, whatever the visual options say, and nothing is
+  rebuilt when the tool's preview changes.
+- **Catchments.** The catchment overlay was white at 22 % alpha, invisible on snow. `Theme` gains
+  `catchmentFill` (saturated blue) and `catchmentEdge` (dark navy); `PreviewBoxes.AppendArea` fills the
+  tiles and draws a dark strip on every side that leaves the catchment, which also makes the boundary
+  read on sand, rock and snow. The network overlay's "Station catchments" layer alternates two blue
+  tones per tile (a pattern) instead of the old faint white.
+- **Path previews.** Road, bridge, tunnel, motorway, one-way and every rail tool draw the planned path
+  with the same blue (`theme.pathFill`) and a dark outline (`theme.pathEdge`, every side that leaves the
+  marked tiles), because green over grass was easy to lose; blocked tiles stay red, skipped ones orange
+  and removal tools keep the removal colour. Only these tools pass `path: true` to
+  `PreviewBoxes.Build`, so terraform and station footprints are unchanged.
+- **Numbers** (Windows, AMD Radeon integrated GPU, Vulkan, 1024² map, seed 7, Medium preset, window
+  1600 × 900 requested and 1294 × 758 on this 1536 × 960 screen, `--measure-effects 2`, vertical sync
+  off, camera still; run-to-run noise about ±1 ms): at maximum zoom the full preset goes from
+  9.5–14.6 ms (about 105 FPS in the cleanest run) without the thinning to 5.1–6.0 ms (167–197 FPS)
+  with it, and the stats drop from 29 789 model instances (1 148 658 triangles, 2.5 ms batch) to 5 922
+  (121 310 triangles, 0.4 ms batch; most of the rest are bushes and rocks within 120 tiles). At the
+  default camera distance the keep ratio is 73 %, so the frame stays close (14.7 → 13.5 ms); at close
+  zoom every tree is still drawn. The forest floor costs no extra geometry or draw calls.
+
 ### World rendering (feature 003)
 
 - **Regions.** `WorldRenderer` groups chunks into regions of 4 × 4 × 4 chunks (128³ voxels): 1 024
@@ -1412,6 +1465,7 @@ The client draws its own interface on top of the world (research in `specs/005-u
   every text of every screen resolves in both languages and fixed-width labels fit.
 - **Settings**: `PlayerSettings` reads each property on its own (invalid values fall back alone and are
   reported once), saves after every change through a temporary file, and keeps the feature 001 file.
+  Version 7 adds the visual options (trees, buildings and decoration: normal, see-through or hidden).
 
 **New-game screen and map generation (T069, after feature 004):** `DefaultNewGameOptionsSource` is bound
 to 004's `MapSettings`: width and depth (256–4096), roughness, maximum height, water and sea level as

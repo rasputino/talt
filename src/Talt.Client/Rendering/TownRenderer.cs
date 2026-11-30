@@ -183,7 +183,8 @@ internal sealed unsafe class TownRenderer : IDisposable
     }
 
     /// <summary>Buildings with models in the areas visible this frame, added to the frame's model batch.</summary>
-    public void AppendModels(ModelBatch batch)
+    /// <param name="ghost">Draws them see-through (visual options).</param>
+    public void AppendModels(ModelBatch batch, bool ghost = false)
     {
         ArgumentNullException.ThrowIfNull(batch);
         var buildings = _towns.Buildings;
@@ -205,7 +206,7 @@ internal sealed unsafe class TownRenderer : IDisposable
                 // Square footprints may face any side; others turn by half turns so the footprint stays.
                 var turns = type.Width == type.Depth ? (int)(hash % 4) : (int)(hash % 2) * 2;
                 var position = new Vector3(buildings.XAt(slot) + (type.Width / 2f), buildings.BaseHeightAt(slot), buildings.ZAt(slot) + (type.Depth / 2f));
-                batch.Add(entry.Variant(id), position, turns * MathF.PI / 2f, Vector3.One, (hash & 0xffff) / 65535f);
+                batch.Add(entry.Variant(id), position, turns * MathF.PI / 2f, Vector3.One, (hash & 0xffff) / 65535f, ghost);
             }
         }
     }

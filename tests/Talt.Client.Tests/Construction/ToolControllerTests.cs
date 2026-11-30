@@ -253,6 +253,33 @@ public class ToolControllerTests
     }
 
     [Fact]
+    public void CatchmentBoxes_HaveATintAndADarkOutline_SoTheyReadOnSnow()
+    {
+        // Play-test review: the light catchment overlay was invisible on snow.
+        var state = NewState();
+        var theme = Talt.Client.Ui.Theme.Load();
+        var boxes = new PreviewBoxes();
+        var tiles = new List<int> { state.Map.Index(10, 10), state.Map.Index(11, 10), state.Map.Index(10, 11) };
+
+        boxes.AppendArea(tiles, state.Map, theme);
+
+        var fill = boxes.Boxes.ToArray().Count(b => b.Color == Linear(theme.CatchmentFill));
+        var edge = boxes.Boxes.ToArray().Count(b => b.Color == Linear(theme.CatchmentEdge));
+        Assert.Equal(3, fill);
+        Assert.True(edge >= 6, $"a 3-tile catchment has 8 border sides, found {edge}");
+        static System.Numerics.Vector4 Linear(Talt.Client.Ui.UiColor color)
+        {
+            static float Channel(byte value)
+            {
+                var c = value / 255f;
+                return c <= 0.04045f ? c / 12.92f : MathF.Pow((c + 0.055f) / 1.055f, 2.4f);
+            }
+
+            return new System.Numerics.Vector4(Channel(color.R), Channel(color.G), Channel(color.B), color.A / 255f);
+        }
+    }
+
+    [Fact]
     public void WithoutATool_PressIsLeftToTheCamera()
     {
         var tools = new ToolController();
@@ -313,7 +340,7 @@ public class ToolControllerTests
         var trees = new TreeInstances(radius: 20, maxTrees: 100);
         var center = new Vector3(64, 0, 64);
 
-        Assert.True(trees.Update(map, center, sceneryVersion: 0));
+        Assert.True(trees.Update(map, center, sceneryVersion: 0, cameraDistance: 100));
         Assert.Equal(trees.TreeCount * 2, trees.Boxes.Length);
         Assert.True(trees.TreeCount <= 100);
         foreach (var box in trees.Boxes)
@@ -322,8 +349,30 @@ public class ToolControllerTests
             Assert.True(box.Max.Y > box.Min.Y);
         }
 
-        Assert.False(trees.Update(map, center + new Vector3(3, 0, 3), sceneryVersion: 0));
-        Assert.True(trees.Update(map, center, sceneryVersion: 1));
-        Assert.True(trees.Update(map, center + new Vector3(TreeInstances.RebuildStep, 0, 0), sceneryVersion: 1));
+        Assert.False(trees.Update(map, center + new Vector3(3, 0, 3), sceneryVersion: 0, cameraDistance: 100));
+        Assert.True(trees.Update(map, center, sceneryVersion: 1, cameraDistance: 100));
+        Assert.True(trees.Update(map, center + new Vector3(TreeInstances.RebuildStep, 0, 0), sceneryVersion: 1, cameraDistance: 100));
+    }
+
+    [Fact]
+    public void DistantTrees_AreThinnedEvenlyRatherThanByRing()
+    {
+        var map = SharedMap;
+        var center = new Vector3(64, 0, 64);
+        var near = new TreeInstances(radius: 20, maxTrees: 100);
+        var far = new TreeInstances(radius: 20, maxTrees: 100);
+        Assert.True(near.Update(map, center, sceneryVersion: 0, cameraDistance: 100));
+        Assert.True(far.Update(map, center, sceneryVersion: 0, cameraDistance: 3000));
+
+        Assert.True(far.TreeCount > 0);
+        Assert.True(far.TreeCount < near.TreeCount);
+        // Some of the surviving trees are far from the centre: the ring was not simply cut short.
+        var spread = false;
+        foreach (var box in far.Boxes)
+        {
+            spread |= MathF.Abs(box.Min.X - 64f) > 8f || MathF.Abs(box.Min.Z - 64f) > 8f;
+        }
+
+        Assert.True(spread);
     }
 }
