@@ -30,8 +30,8 @@ internal sealed class PreviewBoxes
     public void Clear() => _count = 0;
 
     /// <param name="removes">
-    /// A removal tool (feature 007 hand test, 2026-11-24): removed pieces are drawn in the removal colour and the
-    /// neighbours that only lose a link are not marked, so the preview shows exactly what disappears.
+    /// A removal action (feature 007 hand test, 2026-11-24): only the tiles that lose something are marked, so
+    /// the preview shows exactly what disappears and not the neighbours that only lose a link.
     /// </param>
     public void Build(ConstructionPlan plan, bool allowed, MapData map, Theme theme, bool removes = false)
     {
@@ -48,9 +48,9 @@ internal sealed class PreviewBoxes
         foreach (var change in plan.Changes)
         {
             var i = change.Index;
-            if (removes && allowed && (change.NewRoad.HasRoad || !change.OldRoad.HasRoad))
+            if (removes && allowed && !Loses(change))
             {
-                continue; // Keeps its piece (only a link or a passing bridge goes away).
+                continue; // Keeps its piece (only a link goes away).
             }
 
             _marked.Add(i, out _);
@@ -119,6 +119,16 @@ internal sealed class PreviewBoxes
             Add(x, z, map.SurfaceHeightAt(x, z), color);
         }
     }
+
+    /// <summary>
+    /// True when the action takes something away from the tile: its object, a tree, its road or its track.
+    /// A neighbour that only loses a link keeps its piece and is not marked as removed.
+    /// </summary>
+    private static bool Loses(in TileChange change) =>
+        change.OldObject != change.NewObject
+        || (change.OldRoad.HasRoad && !change.NewRoad.HasRoad)
+        || (change.OldRail.HasRail && !change.NewRail.HasRail)
+        || (change.OldScenery != Scenery.None && change.NewScenery == Scenery.None);
 
     private void Add(int x, int z, int height, Vector4 color)
     {

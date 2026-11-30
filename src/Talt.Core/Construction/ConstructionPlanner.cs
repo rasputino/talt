@@ -38,6 +38,10 @@ public sealed class ConstructionPlanner
     private const int MaxLevelRounds = 8;
 
     private readonly TileSet _tiles = new(4096);
+    private readonly TileSet _cleared = new(1024);
+    private readonly TileSet _railTiles = new(1024);
+    private readonly TileSet _roadTiles = new(1024);
+    private readonly ConstructionPlan _removal = new();
     private int[] _value = new int[4096];
     private int[] _original = new int[4096];
     private byte[] _flags = new byte[4096];
@@ -174,8 +178,13 @@ public sealed class ConstructionPlanner
     }
 
     /// <summary>
-    /// Plans clearing an area (contracts/commands.md <c>clearArea</c>): trees are removed, objects of the
-    /// company are demolished, objects of others are skipped and shown as non-blocking problems.
+    /// Plans clearing an area (contracts/commands.md <c>clearArea</c>): trees are removed and the company's own
+    /// construction is demolished, paying the removal costs. Each kind goes with the planner of its own removal
+    /// (roads and motorways, track with its signals, stations and warehouses, road and rail depots, and terminals
+    /// such as canals, locks, docks and airports), so links, bridge and tunnel ends, cargo, vehicles and trains
+    /// stay as consistent as with the dedicated actions (playtest 2026-11-29: one demolition tool for everything).
+    /// Construction and objects of other companies are skipped and shown as non-blocking problems; town streets
+    /// go only while the town allows it and its streets stay connected.
     /// </summary>
     public void PlanClear(ConstructionState state, int companyId, TileRect area, ConstructionPlan plan)
     {
@@ -188,49 +197,85 @@ public sealed class ConstructionPlanner
         var objects = state.Objects;
         var rules = state.Rules;
         var skipped = false;
-        var roadSkipped = false;
         var townRefused = false;
         var heights = map.Heights;
         _demolishedBuildings.Clear();
+        _cleared.Clear();
+        _railTiles.Clear();
+        _roadTiles.Clear();
+
+        // Pieces the registries track (stations, depots, terminals) go each as a whole, first: what they take
+        // away cannot be planned again by the sweep below.
         for (var z = rect.Z0; z <= rect.Z1; z++)
         {
             for (var x = rect.X0; x <= rect.X1; x++)
             {
                 var i = map.Index(x, z);
+                if (_cleared.Find(i) < 0 && objects.OwnerAt(i).IsCompany(companyId)
+                    && DemolishPiece(state, companyId, i, x, z, objects.KindAt(i)))
+                {
+                    continue;
+                }
+            }
+        }
+
+        // Track and roads of the area in one plan each, so every piece and link of the sweep stays consistent.
+        // Town streets come too: the road removal decides whether the town's streets stay connected, as before.
+        for (var z = rect.Z0; z <= rect.Z1; z++)
+        {
+            for (var x = rect.X0; x <= rect.X1; x++)
+            {
+                var i = map.Index(x, z);
+                if (_cleared.Find(i) >= 0)
+                {
+                    continue;
+                }
+
+                var owner = objects.OwnerAt(i);
+                if (!owner.IsCompany(companyId) && owner.Kind != TileOwnerKind.Town)
+                {
+                    continue;
+                }
+
+                if (owner.IsCompany(companyId) && state.Rails.HasRail(i))
+                {
+                    _railTiles.Add(i, out _);
+                }
+                else if (state.Roads.HasRoad(i))
+                {
+                    _roadTiles.Add(i, out _);
+                }
+            }
+        }
+
+        if (_railTiles.Count > 0)
+        {
+            Rails.PlanRemoval(state, companyId, _railTiles, _removal);
+            MergeRemoval();
+        }
+
+        if (_roadTiles.Count > 0)
+        {
+            Roads.PlanRemoval(state, companyId, _roadTiles, _removal);
+            MergeRemoval();
+        }
+
+        // Everything else: trees, town buildings and the company's other objects.
+        for (var z = rect.Z0; z <= rect.Z1; z++)
+        {
+            for (var x = rect.X0; x <= rect.X1; x++)
+            {
+                var i = map.Index(x, z);
+                if (_cleared.Find(i) >= 0)
+                {
+                    continue; // Already demolished above, or part of a piece that goes with another of its tiles.
+                }
+
                 var kind = objects.KindAt(i);
                 var owner = objects.OwnerAt(i);
                 var scenery = map.SceneryData[i];
                 var hasTree = Scenery.Kind(scenery) != 0;
                 var height = heights[i];
-                if (kind == TileObjectKind.Road)
-                {
-                    // Roads keep their links consistent only through the road removal tool (feature 007).
-                    plan.AddProblem(i, ConstructionReasons.UseRoadRemoval, blocking: false);
-                    roadSkipped = true;
-                    continue;
-                }
-
-                if (kind is TileObjectKind.Rail or TileObjectKind.RailDepot || _state.Rails.HasRail(i))
-                {
-                    // Track keeps its links and trains through the rail tools (feature 015).
-                    plan.AddProblem(i, ConstructionReasons.UseRoadRemoval, blocking: false);
-                    continue;
-                }
-
-                if (kind == TileObjectKind.Depot)
-                {
-                    // Depots keep their vehicles and road link through the depot tool (feature 012).
-                    plan.AddProblem(i, ConstructionReasons.UseDepotTool, blocking: false);
-                    continue;
-                }
-
-                if (kind == TileObjectKind.Station)
-                {
-                    // Station bays and warehouses keep their cargo and road links through the station tool (feature 010).
-                    plan.AddProblem(i, ConstructionReasons.UseStationTool, blocking: false);
-                    continue;
-                }
-
                 if (kind == TileObjectKind.TownBuilding && owner.Kind == TileOwnerKind.Town && state.Towns is { } towns
                     && towns.Buildings.TryGetAt(i, out var buildingId))
                 {
@@ -272,13 +317,73 @@ public sealed class ConstructionPlanner
         {
             plan.Reason = townRefused ? ConstructionReasons.TownRefuses
                 : skipped ? ConstructionReasons.OwnedByOther
-                : roadSkipped ? ConstructionReasons.UseRoadRemoval
                 : ConstructionReasons.NothingToDo;
         }
         else if (plan.ChangeCount > rules.MaxTilesPerAction || plan.Cost > rules.MaxActionCost)
         {
             plan.Reason = ConstructionReasons.TooLarge;
         }
+    }
+
+    /// <summary>
+    /// Plans the demolition of a whole piece the registries track (a station piece or warehouse, a terminal, a
+    /// road or rail depot) from one of its tiles. Returns false when the tile holds no such piece.
+    /// </summary>
+    private bool DemolishPiece(ConstructionState state, int companyId, int tile, int x, int z, TileObjectKind kind)
+    {
+        if (kind == TileObjectKind.Station)
+        {
+            if (state.Terminals.TryGetAt(tile, out _))
+            {
+                // A canal, lock, dock or airport goes as a whole (its station part too).
+                Intermodal.TerminalPlanner.PlanRemoval(state, companyId, x, z, _removal);
+                MergeRemoval();
+                return true;
+            }
+
+            if (state.Stations?.HasPiece(tile) == true)
+            {
+                Stations.StationPlanner.PlanRemoval(state, companyId, x, z, _removal);
+                MergeRemoval();
+                return true;
+            }
+        }
+
+        if (kind == TileObjectKind.RailDepot && state.Rails.HasRail(tile))
+        {
+            Rails.PlanDepotRemoval(state, companyId, tile, _removal);
+            MergeRemoval();
+            return true;
+        }
+
+        if (kind == TileObjectKind.Depot && state.Depots is not null)
+        {
+            Vehicles.DepotPlanner.PlanRemoval(state, companyId, Vehicles.VehicleRules.Default, x, z, _removal);
+            MergeRemoval();
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Adds the plan of one piece's demolition to the clear plan and remembers the tiles the piece occupies, so
+    /// a warehouse or a dock is not planned again from each of its tiles.
+    /// </summary>
+    private void MergeRemoval()
+    {
+        for (var i = 0; i < _removal.ChangeCount; i++)
+        {
+            var change = _removal.Changes[i];
+            if (change.OldObject != change.NewObject
+                || (change.OldRoad.HasRoad && !change.NewRoad.HasRoad)
+                || (change.OldRail.HasRail && !change.NewRail.HasRail))
+            {
+                _cleared.Add(change.Index, out _);
+            }
+        }
+
+        _plan.AppendFrom(_removal);
     }
 
     private bool Begin(ConstructionState state, int companyId, TileRect area, ConstructionPlan plan, out TileRect rect)

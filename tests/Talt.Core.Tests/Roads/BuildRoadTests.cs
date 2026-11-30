@@ -129,15 +129,18 @@ public class BuildRoadTests
     }
 
     [Fact]
-    public void ClearTool_LeavesRoadsAlone()
+    public void ClearTool_DemolishesRoads()
     {
         var kit = new RoadKit();
         kit.Road(5, 5, 20, 5);
 
         var result = kit.Run(new ClearAreaCommand(Company.PlayerId, 4, 4, 21, 6));
 
-        Assert.Equal(ConstructionReasons.UseRoadRemoval, result.ReasonCode);
-        Assert.True(kit.Roads.HasRoad(kit.Tile(10, 5)));
+        // Playtest 2026-11-29: the clear tool takes away the company's roads instead of sending the player
+        // to a dedicated removal tool (its 17 tiles cost 17 removals).
+        Assert.True(result.Succeeded, result.ReasonCode);
+        Assert.False(kit.Roads.HasRoad(kit.Tile(10, 5)));
+        Assert.Equal(0, kit.Roads.RoadTileCount);
     }
 
     [Fact]

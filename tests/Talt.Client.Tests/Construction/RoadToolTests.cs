@@ -96,14 +96,14 @@ public class RoadToolTests
         }
 
         var tools = new ToolController();
-        tools.Select(ConstructionTool.RemoveRoad);
+        tools.Select(ConstructionTool.Clear);
         tools.Press((12, 5));
         tools.Hover((14, 5));
         tools.UpdatePreview(state);
         var theme = Talt.Client.Ui.Theme.Load();
         var boxes = new PreviewBoxes();
 
-        boxes.Build(tools.Preview, tools.PreviewResult.Succeeded, state.Map, theme, ConstructionTool.RemoveRoad.Removes);
+        boxes.Build(tools.Preview, tools.PreviewResult.Succeeded, state.Map, theme, ConstructionTool.Clear.Removes);
         var removal = boxes.Boxes.ToArray();
         boxes.Build(tools.Preview, tools.PreviewResult.Succeeded, state.Map, theme);
         var building = boxes.Boxes.ToArray();
@@ -113,6 +113,7 @@ public class RoadToolTests
         Assert.All(removal, b => Assert.True(b.Color.X > 0.5f && b.Color.Y > 0.4f && b.Color.Z < 0.2f, $"{b.Color}"));
         Assert.NotEqual(building[0].Color, removal[0].Color);
         Assert.False(ConstructionTool.Road.Removes);
+        Assert.True(ConstructionTool.Clear.Removes);
     }
 
     [Fact]

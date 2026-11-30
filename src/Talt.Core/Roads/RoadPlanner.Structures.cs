@@ -264,10 +264,7 @@ public sealed partial class RoadPlanner
 
         var (direction, steps) = LineOf(a, b, straightOnly: false);
         var start = _map.Index(a.X, a.Z);
-        var removed = 0;
-        var skippedTown = false;
-        var skippedRefused = false;
-        var skippedOther = false;
+        _removal.Clear();
         for (var i = 0; i <= steps; i++)
         {
             var tile = Step(start, direction, i);
@@ -276,6 +273,38 @@ public sealed partial class RoadPlanner
                 break;
             }
 
+            _removal.Add(tile, out _);
+        }
+
+        RemoveTiles(plan);
+    }
+
+    /// <summary>
+    /// Plans removing the company's pieces on a set of tiles at once (the clear tool sweeps an area). One
+    /// call keeps every piece and link of the sweep consistent with each other.
+    /// </summary>
+    public void PlanRemoval(ConstructionState state, int companyId, TileSet tiles, ConstructionPlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(tiles);
+        Begin(state, companyId, plan);
+        _removal.Clear();
+        for (var i = 0; i < tiles.Count; i++)
+        {
+            _removal.Add(tiles[i], out _);
+        }
+
+        RemoveTiles(plan);
+    }
+
+    private void RemoveTiles(ConstructionPlan plan)
+    {
+        var removed = 0;
+        var skippedTown = false;
+        var skippedRefused = false;
+        var skippedOther = false;
+        for (var k = 0; k < _removal.Count; k++)
+        {
+            var tile = _removal[k];
             var piece = Piece(tile);
             if (!piece.HasRoad)
             {
@@ -283,7 +312,7 @@ public sealed partial class RoadPlanner
             }
 
             var owner = OwnerAt(tile);
-            if (owner.IsCompany(companyId))
+            if (owner.IsCompany(_companyId))
             {
                 plan.Cost += _rules.RemoveCost;
                 RemovePiece(tile);
@@ -291,7 +320,7 @@ public sealed partial class RoadPlanner
             }
             else if (owner.Kind == TileOwnerKind.Town)
             {
-                if (state.Towns is { } towns && !towns.MayDemolish(owner.Index, companyId))
+                if (_state.Towns is { } towns && !towns.MayDemolish(owner.Index, _companyId))
                 {
                     // Feature 008: the town's rating of the company is too low (FR-019).
                     plan.AddProblem(tile, ConstructionReasons.TownRefuses, blocking: false);

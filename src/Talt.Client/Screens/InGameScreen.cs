@@ -47,6 +47,12 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
     private readonly Panel _confirmInfinite;
     private readonly ToolController _tools = new();
     private readonly PreviewBoxes _previewBoxes = new();
+
+    /// <summary>Open construction column of the toolbar; -1 hides every construction column (playtest 2026-11-29).</summary>
+    private int _openColumn = (int)ToolColumn.Terrain;
+
+    /// <summary>The toolbar columns, in the order of their category buttons.</summary>
+    private static readonly ToolColumn[] ToolColumns = Enum.GetValues<ToolColumn>();
     private readonly TreeInstances _trees = new();
     private readonly DecorScatter _decor = new();
     private readonly Panel _cursorLabel;
@@ -144,6 +150,9 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
 
     /// <summary>The construction tool and its preview (feature 006).</summary>
     internal ToolController Tools => _tools;
+
+    /// <summary>The toolbar construction column open right now, or -1 (playtest 2026-11-29).</summary>
+    internal int OpenColumn => _openColumn;
 
     /// <summary>True while a tool drag is in progress (picking must keep running then).</summary>
     public bool IsToolDragging => _tools.IsDragging;
@@ -284,11 +293,9 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
 
                 return true;
             case "toolDepot":
-            case "toolRemoveDepot":
             case "toolRail":
             case "toolRailBridge":
             case "toolRailTunnel":
-            case "toolRemoveRail":
             case "toolElectrify":
             case "toolSignal":
             case "toolRailStation":
@@ -297,9 +304,7 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
             case "toolDock":
             case "toolSmallAirport":
             case "toolLargeAirport":
-            case "toolRemoveTerminal":
             case "toolRailDepot":
-            case "toolRemoveRailDepot":
                 ToggleTool(actionId);
                 return true;
             case "railType":
@@ -327,7 +332,6 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
             case "toolRoad":
             case "toolBridge":
             case "toolTunnel":
-            case "toolRemoveRoad":
             case "toolOneWay":
             case "toolMotorway":
             case "toolMotorwayExit":
@@ -335,7 +339,6 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
             case "toolBusStop":
             case "toolTruckStop":
             case "toolWarehouse":
-            case "toolRemoveStation":
                 ToggleTool(actionId);
                 return true;
             case "warehouseSize":
@@ -898,51 +901,47 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
             HudButtons.Add(tools.Add(ToolButton("removeVehicle", _session.SubmitRemoveVehicle, "toolbar.removeVehicle.tooltip", "removeVehicle")));
         }
 
-        // Construction tools: terrain (feature 006) in this column, roads (feature 007) in a second one.
-        var roadToolbar = root.Add(new Panel
+        // Construction tools in one column per category (playtest 2026-11-29): the first column carries a
+        // button per category, shows its column and hides whichever column was open, so the five columns no
+        // longer take the left edge all the time. Shortcuts keep selecting a tool of a hidden column.
+        var columnTools = new StackPanel[ToolColumns.Length];
+        var columnArea = root.Add(new StackPanel(Orientation.Horizontal) { Spacing = 6 });
+        columnArea.HorizontalAlignment = Alignment.Start;
+        columnArea.VerticalAlignment = Alignment.Start;
+        columnArea.Margin = new Thickness(12 + theme.ToolbarWidth, theme.TopBarHeight + 8, 0, 0);
+        for (var i = 0; i < ToolColumns.Length; i++)
         {
-            Style = PanelStyle.Panel,
-            HorizontalAlignment = Alignment.Start,
-            VerticalAlignment = Alignment.Start,
-            Width = theme.ToolbarWidth,
-            Margin = new Thickness(12 + theme.ToolbarWidth, theme.TopBarHeight + 8, 0, 0),
-            Padding = new Thickness(4),
-        });
-        var roadTools = roadToolbar.Add(new StackPanel(Orientation.Vertical) { Spacing = 4 });
-        // Station tools (feature 010) in a third column.
-        var stationToolbar = root.Add(new Panel
-        {
-            Style = PanelStyle.Panel,
-            HorizontalAlignment = Alignment.Start,
-            VerticalAlignment = Alignment.Start,
-            Width = theme.ToolbarWidth,
-            Margin = new Thickness(18 + (2 * theme.ToolbarWidth), theme.TopBarHeight + 8, 0, 0),
-            Padding = new Thickness(4),
-        });
-        var stationTools = stationToolbar.Add(new StackPanel(Orientation.Vertical) { Spacing = 4 });
-        // Rail tools (feature 015) in a fourth column.
-        var railToolbar = root.Add(new Panel
-        {
-            Style = PanelStyle.Panel,
-            HorizontalAlignment = Alignment.Start,
-            VerticalAlignment = Alignment.Start,
-            Width = theme.ToolbarWidth,
-            Margin = new Thickness(24 + (3 * theme.ToolbarWidth), theme.TopBarHeight + 8, 0, 0),
-            Padding = new Thickness(4),
-        });
-        var railTools = railToolbar.Add(new StackPanel(Orientation.Vertical) { Spacing = 4 });
-        var terminalTools = root.Add(new Panel
-        {
-            Style = PanelStyle.Panel, HorizontalAlignment = Alignment.Start, VerticalAlignment = Alignment.Start,
-            Width = theme.ToolbarWidth, Margin = new Thickness(30 + (4 * theme.ToolbarWidth), theme.TopBarHeight + 8, 0, 0),
-            Padding = new Thickness(4),
-        }).Add(new StackPanel(Orientation.Vertical) { Spacing = 4 });
+            var index = i;
+            var panel = columnArea.Add(new Panel
+            {
+                Style = PanelStyle.Panel,
+                VerticalAlignment = Alignment.Start,
+                Width = theme.ToolbarWidth,
+                Padding = new Thickness(4),
+                VisibleWhen = () => _openColumn == index,
+            });
+            columnTools[i] = panel.Add(new StackPanel(Orientation.Vertical) { Spacing = 4 });
+        }
+
+        var roadTools = columnTools[(int)ToolColumn.Roads];
+        var stationTools = columnTools[(int)ToolColumn.Stations];
+        var railTools = columnTools[(int)ToolColumn.Rail];
+        var terminalTools = columnTools[(int)ToolColumn.Terminals];
         foreach (var tool in ConstructionTool.All)
         {
             var button = ToolButton(tool.Id, () => ToggleTool(tool.ActionId), $"tool.{tool.Id}.tooltip", tool.ActionId);
             button.IsSelected = () => _tools.Active == tool;
-            var column = tool.IsTerminal ? terminalTools : tool.IsRail ? railTools : tool.IsStation || tool.IsDepot ? stationTools : tool.Shape == DragShape.Area || tool == ConstructionTool.Clear ? tools : roadTools;
-            HudButtons.Add(column.Add(button));
+            HudButtons.Add(columnTools[(int)tool.Column].Add(button));
+        }
+
+        // One button per construction category: it opens its column, or closes it when it is the open one.
+        // The icon is named after the column ("groupTerrain", "groupRoads"...).
+        foreach (var column in ToolColumns)
+        {
+            var chosen = column;
+            var button = ToolButton($"group{chosen}", () => ToggleColumn(chosen), $"toolbar.column.{ColumnKey(chosen)}.tooltip");
+            button.IsSelected = () => _openColumn == (int)chosen;
+            HudButtons.Add(tools.Add(button));
         }
 
         var stationRules = _session.Simulation.Stations?.Rules ?? Talt.Core.Stations.StationRules.Default;
@@ -1133,7 +1132,7 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
             Height = 36,
         };
 
-    private static Button ToolButton(string icon, Action onClick, string tooltip, string action) =>
+    private static Button ToolButton(string icon, Action onClick, string tooltip, string? action = null) =>
         new(null, onClick, icon)
         {
             Style = ButtonStyle.Flat,
@@ -1141,6 +1140,20 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
             ShortcutAction = action,
             Height = 36,
         };
+
+    /// <summary>The toolbar columns, in the order of the category buttons.</summary>
+    private static string ColumnKey(ToolColumn column) => column switch
+    {
+        ToolColumn.Roads => "roads",
+        ToolColumn.Stations => "stations",
+        ToolColumn.Rail => "rail",
+        ToolColumn.Terminals => "terminals",
+        _ => "terrain",
+    };
+
+    /// <summary>Shows a construction column, hiding the one that was open; on the open one, hides them all.</summary>
+    private void ToggleColumn(ToolColumn column) =>
+        _openColumn = _openColumn == (int)column ? -1 : (int)column;
 
     private void ToggleTool(string actionId)
     {
@@ -1157,6 +1170,7 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
         if (_tools.Active is not null)
         {
             _selected = PickResult.None;
+            _openColumn = (int)_tools.Active.Column; // A shortcut also shows a tool of a hidden column.
         }
     }
 

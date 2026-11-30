@@ -272,8 +272,9 @@ Design: `specs/007-roads/` (clarifications, research R1–R12, data model, contr
   pieces), road type, flags (bridge end, tunnel portal, motorway connector, bridge above / tunnel below
   along X or Z), and for bridge and tunnel ends the long link's direction and span. A one-way link has the
   link bit on both tiles and the exit bit on one. Owners are 006's `TileObjects` (`TileObjectKind.Road`,
-  company or town), so terraform and clear rules apply unchanged; the clear tool leaves roads to the removal
-  tool. `TileChange` and `TileSnapshot` carry the road piece, so commit and undo restore roads exactly.
+  company or town), so terraform and clear rules apply unchanged; the clear tool takes the company's roads
+  with `RoadPlanner.PlanRemoval` (playtest 2026-11-29). `TileChange` and `TileSnapshot` carry the road piece,
+  so commit and undo restore roads exactly.
 - **Rules** (`RoadPlanner`, research R3): straight links climb at most one step; the lower tile is the
   ramp and must be straight; diagonals only between flat tiles at one height whose two cut corners are not
   higher and are not crossed by the other diagonal; bridge and tunnel ends straight. Terraform refuses tiles
@@ -310,11 +311,14 @@ Design: `specs/007-roads/` (clarifications, research R1–R12, data model, contr
   runs merged); meshes are built within 2 ms per frame, rebuilt only for changed blocks, released after 5 s
   unused, culled by fog and frustum (`roads.wgsl`, lit like the boxes). Voxels are no longer recoloured.
 - **Client tools.** Road (R, drag a path), bridge (B, straight line), tunnel (T, click or drag towards the
-  hill), road removal (Shift+R, straight or 45° line), one-way (O), motorway (M, straight or 45° line),
-  motorway exit (,) and entry (.), road type (Y); a second toolbar column holds them. The road information
-  window shows type, speed limit, owner and one-way / bridge / tunnel. Picking uses the road layer. The
-  removal tool previews the pieces it takes away in amber (`previewRemove` in theme.json), not in the build
-  green, and does not mark neighbours that only lose a link (hand test 2026-11-24).
+  hill), one-way (O), motorway (M, straight or 45° line),
+  motorway exit (,) and entry (.), road type (Y); the roads column of the toolbar holds them. The road
+  information window shows type, speed limit, owner and one-way / bridge / tunnel. Picking uses the road layer.
+  Roads are taken away with the clear tool (X), whose preview marks the pieces it demolishes in amber
+  (`previewRemove` in theme.json), not in the build green, and does not mark neighbours that only lose a
+  link (hand test 2026-11-24). The toolbar shows one construction column at a time (playtest 2026-11-29):
+  the buttons of the first column choose it, hidden columns keep their shortcuts and `ConstructionTool.Column`
+  says where each tool is drawn.
 
 ### Road numbers
 
@@ -517,7 +521,8 @@ the consumers around them. Spec and design: `specs/010-stations-cargo/` (researc
   → `adjacent-two-stations`; bounding box > 12 → `station-too-spread`). Warehouses (2×2, 3×3, 4×4) need flat
   empty land touching a road. Inside a town zone the town's rating must allow stations (`town-refuses`). The
   road under a drive-through stop and the link into a bay are protected (`RoadPlanner` refuses with
-  `station-road`; town streets skip station tiles); the clear tool skips stations (`use-station-tool`). Station
+  `station-road`; town streets skip station tiles); the clear tool demolishes stations and warehouses with
+  `StationPlanner.PlanRemoval`. Station
   commands (`buildStation`, `buildWarehouse`, `removeStation`; `renameStation` is a plain command) record their
   pieces in the registry through `ConstructionCommand.Committed` and clear the undo record.
 - **Coverage** (derived, never hashed; research R5): per station the industries and town buildings with a tile
@@ -542,7 +547,8 @@ the consumers around them. Spec and design: `specs/010-stations-cargo/` (researc
   origin and pickup day). Conservation is tested over 1 000 days of random operations.
 - **Fingerprint**: hashed after towns, only once a station was ever built, so every earlier golden (map-less and
   map) is unchanged. Data: `Stations/Data/stations.json` (`StationRules`, validated, fingerprinted).
-- **Client**: a third toolbar column (bus stop, truck stop, warehouse with a size option, remove station); the
+- **Client**: the stations column of the toolbar (bus stop, truck stop, warehouse with a size option; the clear
+  tool demolishes them); the
   preview adds the catchment tiles (`PreviewBoxes.AppendArea`) and "Receives … / Accepts …" to the cursor label;
   placeholder boxes (`StationPlaceholders`) are appended to the industry placeholder instances (no new renderer;
   feature 018 replaces them); `StationPickLayer` (priority 80) and `StationWindow` (cargo table, catchment toggle
@@ -721,7 +727,8 @@ and earn money through features 010 and 011. Spec and design: `specs/012-road-ve
   `MoneyEvent.VehicleId` lets the client place the income text above the vehicle.
 - **Protection** (R12): `ConstructionState.Occupancy` (the vehicle system) refuses, in `ConstructionCommand.Check`, plans
   that remove road links, station pieces or depots on a tile under a vehicle (`vehicle-in-the-way`); road planning
-  refuses to cut a depot's link (`depot-road`); the clear tool leaves depots to the depot tool.
+  refuses to cut a depot's link (`depot-road`); the clear tool demolishes an empty depot with
+  `DepotPlanner.PlanRemoval` (a vehicle in it still refuses the action).
 - **Commands** (registered in `CommandSerializer`): `buildDepot`, `removeDepot`, `buyVehicle`, `sellVehicle`,
   `cloneVehicle`, `startVehicle`, `sendToDepot`, `setVehicleCargo`, `setServiceInterval`, `createLine`, `deleteLine`,
   `renameLine`, `editLineStops`, `assignLine`. A vehicle given a line while in a depot starts.
@@ -732,7 +739,8 @@ and earn money through features 010 and 011. Spec and design: `specs/012-road-ve
   height, hidden in depots and tunnels, broken-down and electric flags) with the existing snapshot interpolation (no
   interpolation over a jump of a tile or more), the model `vehicle:<model id>` or the generic `vehicle` model tinted
   with the model colour (compact models of half a tile, `road-*.vox`, generated by `tools/Talt.ModelGen`); smoke (grey) or sparks (yellow) boxes rise from broken-down vehicles; depots are placeholder
-  boxes (`DepotPlaceholders`). Tools: depot (J) and depot removal (Shift+J) in the stations column; lines window (F4 or
+  boxes (`DepotPlaceholders`). Tools: depot (J) in the stations column (the clear tool demolishes it when
+  empty); lines window (F4 or
   its toolbar button). Windows: `VehicleWindow` (state, load, speed, age, reliability, value, profits; start/stop, go
   to depot, clone, sell in a depot, line choice, "New line", service interval), `DepotWindow` (vehicles inside, models
   of the year with cargo choice and Buy), `LineWindow` (stops with loading rule, up, remove, add stops, rename, delete,
@@ -898,8 +906,9 @@ Specs in `specs/015-railways/` (spec with five clarifications, plan, research R1
 - **Client**: `RoadRenderer` takes an `ITileLayerSource`; `RailMesher` draws ballast, sleepers, rails, ramps, bridge decks
   and pillars, tunnel mouths, wire posts and signals (heads coloured by kind) on the road renderer's blocks and areas.
   Trains are model instances (`train:<model id>` from `tools/Talt.ModelGen/Trains.cs`), interpolated between ticks.
-  A fourth toolbar column holds the rail tools (track, bridge, tunnel, removal, electrify, signal, station, depot, depot
-  removal) and their options (track type, signal kind, station size and axis); windows for trains, rail depots (the
+  The rail column of the toolbar holds the rail tools (track, bridge, tunnel, electrify, signal, station and
+  depot; the clear tool demolishes them) and their options (track type, signal kind, station size and axis);
+  windows for trains, rail depots (the
   consist editor: new train from a locomotive, add wagons one or five at a time, remove parts) and the train list.
 - **Debug**: `--seed-trains <n>` (client and headless) lays clockwise racetrack loops (`TrainSeeder`) with two stations,
   one-way path signals, a depot and up to eight trains each. The commands are previewed one by one on the unbuilt map,
@@ -986,6 +995,15 @@ Design: `specs/006-construction-framework/` (research R1–R14, data model, cont
   Trees on changed tiles are removed and paid; Rock becomes Grass where dug; Cliff/Buildable flags are
   recomputed around the changes. Terraform actions are all-or-nothing; the clear tool removes trees and
   the company's objects and leaves others' objects standing (shown orange).
+- **Demolition.** `ClearAreaCommand` takes away every kind of the company's construction with the planner
+  of its own removal (playtest 2026-11-29): station pieces and warehouses, terminals (canals, locks, docks,
+  airports), road and rail depots first; then the track of the area in one `RailPlanner` plan and the roads
+  in one `RoadPlanner` plan (both take a `TileSet`, so links, signals, bridge and tunnel ends stay
+  consistent across the sweep); then trees, town buildings and the other objects. Sub-plans are merged with
+  `ConstructionPlan.AppendFrom` (their problems become non-blocking) and `Committed` keeps the registries
+  that live outside the tiles (station pieces, depots, terminals) in step, clearing the undo record when it
+  had to. The dedicated removal commands stay in the simulation for recorded sessions but are no longer
+  tools of the toolbar.
 - **Costs and limits** come from `construction.json` (starting balance 500 000, 250 per tile per step,
   40 per tree, demolish costs by object kind, undo window 200 ticks, max height 120, 16 384 tiles per
   action), validated at load with the field's name in the error.
@@ -1356,9 +1374,9 @@ live in `src/Talt.Client/Input/Data/actions.json`):
 | F3 | Render statistics in the title bar and console (on / off) |
 | PageUp / PageDown / L / X | Construction tools: raise, lower, level, clear (feature 006) |
 | Backspace | Undo the last construction (within 10 s of game time) |
-| R / B / T / Shift+R / O | Road tools: road, bridge, tunnel, remove road, one-way (feature 007) |
-| G / H / K / Shift+H / Shift+K | Station tools: bus stop, truck stop, warehouse, remove station, warehouse size (feature 010) |
-| J / Shift+J / F4 | Depot, remove depot, lines window (feature 012); Esc ends the line-building mode |
+| R / B / T / O | Road tools: road, bridge, tunnel, one-way (feature 007) |
+| G / H / K / Shift+K | Station tools: bus stop, truck stop, warehouse, warehouse size (feature 010) |
+| J / F4 | Depot, lines window (feature 012); Esc ends the line-building mode |
 | M / , / . / Y | Motorway, motorway exit, motorway entry, next road type (feature 007) |
 | Left drag with a tool | Preview and build over the rectangle; release builds, Esc or right button cancels |
 | Esc | Close the front window; then clear the selection; then open / close the pause menu |
@@ -1377,7 +1395,9 @@ The client draws its own interface on top of the world (research in `specs/005-u
   pixels multiplied by the interface scale (75–200 %). `UiContext` holds the layers drawn back to front
   (screen, overlay such as the pause menu, windows, popup such as an open drop-down, tooltip), hover,
   mouse capture, keyboard focus and the tooltip timer. Widgets: panel, stack, spacer, label, button,
-  icon, check box, drop-down, text input, slider, scroll area, list, tabs, window. Widgets only take
+  icon, check box, drop-down, text input, slider, scroll area, list, tabs, window. The scroll area scrolls
+  with the wheel, by dragging its thumb and by clicking its track (playtest 2026-11-29; thumb geometry in
+  `ThumbIn`/`OffsetForThumbTop`, unit-tested). Widgets only take
   `TextRef` (a localization key, or a dynamic text composed from localized formats), never literals.
   `WindowManager` keeps z-order, cascades windows of the same kind, focuses an open window with the same
   key (one window per map object), pins, closes all unpinned, keeps title bars on screen, at most 64.

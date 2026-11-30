@@ -285,4 +285,31 @@ public class InGameScreenTests
         var (screen, _, _) = Create();
         Assert.All(screen.HudButtons, b => Assert.NotNull(b.Tooltip));
     }
+
+    [Fact]
+    public void Toolbar_OpensOneConstructionColumnAtATime_AndShortcutsWorkWhileHidden()
+    {
+        // Playtest 2026-11-29: the five columns used to be open all the time; now one is, chosen by the
+        // category buttons of the first column, and a shortcut still selects a tool of a hidden column.
+        var (screen, _, host) = Create();
+        host.Ui.Layout();
+        Assert.Equal((int)Talt.Client.Construction.ToolColumn.Terrain, screen.OpenColumn);
+        var roads = screen.HudButtons.Single(b => b.Icon == "groupRoads");
+
+        roads.Click();
+        host.Ui.Layout();
+        Assert.Equal((int)Talt.Client.Construction.ToolColumn.Roads, screen.OpenColumn);
+
+        screen.HandleAction("toolClear", false); // A shortcut for a tool of the (now hidden) terrain column.
+        host.Ui.Layout();
+        Assert.Same(Talt.Client.Construction.ConstructionTool.Clear, screen.Tools.Active);
+        Assert.Equal((int)Talt.Client.Construction.ToolColumn.Terrain, screen.OpenColumn);
+
+        roads.Click(); // Clicking the open column's button hides it.
+        host.Ui.Layout();
+        Assert.Equal((int)Talt.Client.Construction.ToolColumn.Roads, screen.OpenColumn);
+        roads.Click();
+        host.Ui.Layout();
+        Assert.Equal(-1, screen.OpenColumn);
+    }
 }

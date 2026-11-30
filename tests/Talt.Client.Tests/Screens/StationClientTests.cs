@@ -45,7 +45,7 @@ public class StationClientTests
             Assert.IsType<BuildStationCommand>(command);
         }
 
-        Assert.True(ConstructionTool.All.Count(t => t.IsStation) == 4);
+        Assert.True(ConstructionTool.All.Count(t => t.IsStation) == 3);
     }
 
     [Fact]
