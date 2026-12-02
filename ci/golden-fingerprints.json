@@ -5,11 +5,12 @@
     { "name": "reference", "args": ["run", "--map", "4096", "--vehicles", "50000", "--ticks", "10000"], "fingerprint": "C0C656C5AB2D3302" }
   ],
   "saves": [
-    { "path": "tests/Talt.Core.Tests/Saves/Fixtures/rich-v1.talt", "ticks": 1000, "loaded": "121796EEFB81A4DE", "continued": "6B8AD79757AF78BF" },
-    { "path": "tests/Talt.Core.Tests/Saves/Fixtures/rich-catalog.talt", "ticks": 1000, "loaded": "A3F08D2E768540BB", "continued": "134039C587DFC066" },
-    { "path": "tests/Talt.Core.Tests/Saves/Fixtures/rich-statistics.talt", "ticks": 1000, "loaded": "F94A00799C7BFD2C", "continued": "6461A74DEC0BD94E" },
-    { "path": "tests/Talt.Core.Tests/Saves/Fixtures/rich-modes.talt", "ticks": 1000, "loaded": "E1E438CF74D55F0A", "continued": "107A3970CE14381B" },
-    { "path": "tests/Talt.Core.Tests/Saves/Fixtures/rich-intermodal.talt", "ticks": 1000, "loaded": "0C426E5E1190AA83", "continued": "0948BA1392411594" }
+    { "path": "tests/Talt.Core.Tests/Saves/Fixtures/rich-v1.talt", "ticks": 1000, "loaded": "0619DCA76EC821EC", "continued": "FE16E24E3D5FBB09" },
+    { "path": "tests/Talt.Core.Tests/Saves/Fixtures/rich-catalog.talt", "ticks": 1000, "loaded": "9758AD9E236E71B3", "continued": "3FCFAF3F7BA6831C" },
+    { "path": "tests/Talt.Core.Tests/Saves/Fixtures/rich-statistics.talt", "ticks": 1000, "loaded": "6E6FFEDC94BEE211", "continued": "34CD7F30CBCB2025" },
+    { "path": "tests/Talt.Core.Tests/Saves/Fixtures/rich-modes.talt", "ticks": 1000, "loaded": "CC3039E766FBB6D5", "continued": "9B9E6C5CCB5CF580" },
+    { "path": "tests/Talt.Core.Tests/Saves/Fixtures/rich-intermodal.talt", "ticks": 1000, "loaded": "402A318819E93BB4", "continued": "348A336AFDA6C3A1" },
+    { "path": "tests/Talt.Core.Tests/Saves/Fixtures/rich-orders.talt", "ticks": 1000, "loaded": "64FA3DF041B23FCD", "continued": "91D140D7F600D115" }
   ],
   "replays": [
     { "name": "windows-reference", "session": "ci/sessions/windows-reference.json" },

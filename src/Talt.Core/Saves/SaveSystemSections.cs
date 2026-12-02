@@ -41,8 +41,8 @@ internal static class SaveSystemSections
         new("INDY", 1, _ => true, (s, w) => s.Industries.WriteState(w), (s, r, _) => s.Industries.ReadState(r)),
         new("STNS", 1, s => s.Stations is not null, (s, w) => s.Stations!.WriteState(w), (s, r, _) => s.Stations!.ReadState(r)),
         new("FINA", 1, s => s.Finance is not null, (s, w) => s.Finance!.WriteState(w), (s, r, _) => s.Finance!.ReadState(r)),
-        new("RVEH", 2, s => s.RoadVehicles is not null, (s, w) => s.RoadVehicles!.WriteState(w), (s, r, version) => s.RoadVehicles!.ReadState(r, version)),
-        new("TRAI", 2, s => s.Trains is not null, (s, w) => s.Trains!.WriteState(w), (s, r, version) => s.Trains!.ReadState(r, version)),
+        new("RVEH", 3, s => s.RoadVehicles is not null, (s, w) => s.RoadVehicles!.WriteState(w), (s, r, version) => s.RoadVehicles!.ReadState(r, version)),
+        new("TRAI", 3, s => s.Trains is not null, (s, w) => s.Trains!.WriteState(w), (s, r, version) => s.Trains!.ReadState(r, version)),
         new("CATL", 1, s => s.Trains is not null, (s, w) =>
         {
             var companies = s.Construction!.Companies;
@@ -75,15 +75,18 @@ internal static class SaveSystemSections
                 }
             }
         }),
-        new("LSTA", 1, s => s.Traffic is not null, (s, w) =>
+        new("LSTA", 2, s => s.Traffic is not null, (s, w) =>
         {
-            s.RoadVehicles!.Lines.WriteStatistics(w);
             s.Towns!.History.WriteState(w);
             s.Stations!.History.WriteState(w);
             s.Traffic!.WriteState(w);
-        }, (s, r, _) =>
+        }, (s, r, version) =>
         {
-            s.RoadVehicles!.Lines.ReadStatistics(r);
+            if (version < 2)
+            {
+                Vehicles.DestinationListRegistry.SkipLegacyStatistics(r); // Line statistics before feature 023.
+            }
+
             s.Towns!.History.ReadState(r);
             s.Stations!.History.ReadState(r);
             s.Traffic!.ReadState(r);
@@ -91,7 +94,7 @@ internal static class SaveSystemSections
         new("NEWS", 1, s => s.News is not null, (s, w) => s.News!.WriteState(w), (s, r, _) => s.News!.ReadState(r)),
         new("GOAL", 1, s => s.Goals is not null, (s, w) => s.Goals!.WriteState(w), (s, r, _) => s.Goals!.ReadState(r)),
         new("TERM", 1, s => s.Construction?.Terminals.Version > 0, (s, w) => s.Construction!.Terminals.WriteState(w), (s, r, _) => s.Construction!.Terminals.ReadState(r)),
-        new("IMFL", 1, s => s.Intermodal?.EverUsed == true, (s, w) => s.Intermodal!.WriteState(w), (s, r, _) => s.Intermodal!.ReadState(r)),
+        new("IMFL", 2, s => s.Intermodal?.EverUsed == true, (s, w) => s.Intermodal!.WriteState(w), (s, r, version) => s.Intermodal!.ReadState(r, version)),
         new("DMND", 1, s => s.Router is not null, (s, w) => s.Router!.WriteState(w), (s, r, _) => s.Router!.ReadState(r)),
     ];
 }

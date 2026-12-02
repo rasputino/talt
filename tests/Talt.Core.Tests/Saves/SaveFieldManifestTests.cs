@@ -43,7 +43,7 @@ public class SaveFieldManifestTests
         typeof(IndustryFleet),
         typeof(StationRegistry), typeof(CargoHold),
         typeof(FinanceSystem), typeof(RunningCosts),
-        typeof(RoadVehicleSystem), typeof(DepotRegistry), typeof(LineRegistry), Nested(typeof(LineRegistry), "Line"), Type("Talt.Core.Vehicles.LaneIndexMap"),
+        typeof(RoadVehicleSystem), typeof(DepotRegistry), typeof(DestinationListRegistry), Nested(typeof(DestinationListRegistry), "DestinationList"), Type("Talt.Core.Vehicles.LaneIndexMap"),
         typeof(TrainSystem), typeof(Train), typeof(TrainPart), typeof(RailRoute),
         typeof(DestinationTables), Nested(typeof(DestinationTables), "RuleTables"), typeof(CargoRouter), typeof(RouteTable), typeof(RoutingProblem), typeof(LinkCollector),
     ];

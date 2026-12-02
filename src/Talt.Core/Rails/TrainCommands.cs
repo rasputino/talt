@@ -205,8 +205,7 @@ public sealed record StartTrainCommand(int CompanyId, int TrainId, bool Start) :
         ArgumentNullException.ThrowIfNull(simulation);
         var reason = TrainCommand.OwnTrain(simulation, CompanyId, TrainId, out _, out var train);
         reason ??= Start && train.PowerKw <= 0 ? ConstructionReasons.NeedsLocomotive : null;
-        // Playtest 2026-12-01: a train started with nowhere to go stayed put in silence; say why instead.
-        reason ??= Start && train.Line < 0 && (train.Orders & VehicleOrders.SendToDepot) == 0 ? ConstructionReasons.NoOrders : null;
+        reason ??= Start && train.ListId < 0 ? ConstructionReasons.NoDestinations : null;
         return TrainCommand.Result(reason);
     }
 
@@ -255,45 +254,6 @@ public sealed record SendTrainToDepotCommand(int CompanyId, int TrainId) : ISimu
     }
 
     internal static SendTrainToDepotCommand Read(JsonElement e) => new(e.GetProperty("companyId").GetInt32(), e.GetProperty("trainId").GetInt32());
-}
-
-/// <summary>Assigns a train to a line, −1 unassigns (contracts/commands.md <c>assignTrainLine</c>, research R13).</summary>
-public sealed record AssignTrainLineCommand(int CompanyId, int TrainId, int LineId) : ISimulationCommand
-{
-    public const string Type = "assignTrainLine";
-
-    public string TypeName => Type;
-
-    public CommandResult Validate(GameSimulation simulation)
-    {
-        ArgumentNullException.ThrowIfNull(simulation);
-        var reason = TrainCommand.OwnTrain(simulation, CompanyId, TrainId, out var system, out var train);
-        if (reason is null && LineId >= 0)
-        {
-            reason = !system.Lines.Exists(LineId) ? ConstructionReasons.NoLine
-                : system.Lines.OwnerOf(LineId) != CompanyId ? ConstructionReasons.OwnedByOther : null;
-        }
-
-        reason ??= LineId >= 0 && train.PowerKw <= 0 ? ConstructionReasons.NeedsLocomotive : null;
-        return TrainCommand.Result(reason);
-    }
-
-    public void Apply(GameSimulation simulation)
-    {
-        ArgumentNullException.ThrowIfNull(simulation);
-        var system = simulation.Trains!;
-        system.AssignLine(system.Find(TrainId)!, LineId);
-    }
-
-    public void WriteProperties(Utf8JsonWriter writer)
-    {
-        ArgumentNullException.ThrowIfNull(writer);
-        TrainCommand.WriteIds(writer, CompanyId, TrainId);
-        writer.WriteNumber("lineId", LineId);
-    }
-
-    internal static AssignTrainLineCommand Read(JsonElement e) => new(
-        e.GetProperty("companyId").GetInt32(), e.GetProperty("trainId").GetInt32(), e.GetProperty("lineId").GetInt32());
 }
 
 /// <summary>Changes the cargo of an empty part of a train stopped in a depot (contracts/commands.md <c>setTrainCargo</c>).</summary>
@@ -415,9 +375,9 @@ public sealed record CloneTrainCommand(int CompanyId, int TrainId) : ISimulation
 
         var copy = system.Find(id)!;
         copy.ServiceInterval = train.ServiceInterval;
-        if (train.Line >= 0)
+        if (train.ListId >= 0)
         {
-            system.AssignLine(copy, train.Line);
+            system.ShareList(copy, train.ListId); // Feature 023: the copy starts with the same destinations.
         }
     }
 

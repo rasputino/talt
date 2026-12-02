@@ -23,7 +23,8 @@ public class RailReplayTests
     // Feature 016 extends the hashed road model rules and sale windows (A71D30A0AD70B669 before).
     // Feature 017 includes attributed line accounts, dispatch clocks, rail passages, and company, station and town histories.
     // Feature 020 includes the first recorded arrival and monthly delivery records.
-    private const string ExpectedAtTick3000 = "909D6B35B268F578";
+    // Feature 023 gives each train its own destination list (shared routes) and automatic spacing (909D6B35B268F578 before).
+    private const string ExpectedAtTick3000 = "DDDD0841CF9BAC81";
 
     private static readonly ScenarioSettings Settings = new(
         Seed: 41,

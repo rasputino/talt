@@ -69,17 +69,31 @@ internal sealed class VehicleKit
         return Vehicles.LastCreatedId;
     }
 
-    /// <summary>Creates a line through the stations and assigns the vehicles (which start).</summary>
+    /// <summary>
+    /// Gives each vehicle the destinations (the first by edits, the others by copying it) and starts it; returns the
+    /// shared list id (the route), or −1 without vehicles.
+    /// </summary>
     public int Line(int[] stations, params int[] vehicles)
     {
-        Assert.True(Run(new CreateLineCommand(Company.PlayerId, stations, vehicles.Length > 0 ? vehicles[0] : -1)).Succeeded, Last.ReasonCode);
-        var line = Vehicles.Lines.IdAt(Vehicles.Lines.Count - 1);
-        for (var i = 1; i < vehicles.Length; i++)
+        for (var i = 0; i < vehicles.Length; i++)
         {
-            Assert.True(Run(new AssignLineCommand(Company.PlayerId, vehicles[i], line)).Succeeded, Last.ReasonCode);
+            var self = new VehicleRef(FleetKind.Road, vehicles[i]);
+            if (i == 0)
+            {
+                foreach (var edit in EditDestinationsCommand.Append(Company.PlayerId, self, stations))
+                {
+                    Assert.True(Run(edit).Succeeded, Last.ReasonCode);
+                }
+            }
+            else
+            {
+                Assert.True(Run(new CopyDestinationsCommand(Company.PlayerId, self, new VehicleRef(FleetKind.Road, vehicles[0]))).Succeeded, Last.ReasonCode);
+            }
+
+            Assert.True(Run(new StartVehicleCommand(Company.PlayerId, vehicles[i], Start: true)).Succeeded, Last.ReasonCode);
         }
 
-        return line;
+        return vehicles.Length == 0 ? -1 : Vehicles.ListAt(Vehicles.SlotOf(vehicles[0]));
     }
 
     public int Slot(int vehicleId) => Vehicles.SlotOf(vehicleId);

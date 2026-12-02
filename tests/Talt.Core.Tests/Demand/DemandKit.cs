@@ -39,6 +39,9 @@ internal sealed class DemandKit
 
     public int LineBC { get; private set; }
 
+    /// <summary>The buses of each route (list id) made by <see cref="Line"/>.</summary>
+    public Dictionary<int, int[]> BusesOf { get; } = [];
+
     /// <summary>Three towns with a stop each, lines A–B and B–C, routes applied (one day after the lines).</summary>
     public static DemandKit ThreeTowns(int seed = 10, bool directLine = false)
     {
@@ -97,17 +100,9 @@ internal sealed class DemandKit
             ids[i] = Vehicles.LastCreatedId;
         }
 
-        Assert.True(Kit.Run(new CreateLineCommand(Company.PlayerId, stations, ids[0])).Succeeded, Kit.Last.ReasonCode);
-        var line = Vehicles.Lines.IdAt(Vehicles.Lines.Count - 1);
-        for (var i = 1; i < buses; i++)
-        {
-            Assert.True(Kit.Run(new AssignLineCommand(Company.PlayerId, ids[i], line)).Succeeded, Kit.Last.ReasonCode);
-        }
-
-        foreach (var id in ids)
-        {
-            Kit.Run(new StartVehicleCommand(Company.PlayerId, id, Start: false)); // stay in the depot: tests move cargo by hand
-        }
+        // The buses stay in the depot (not started): tests move cargo by hand.
+        var line = Talt.Core.Tests.Vehicles.DestinationsKit.Give(Kit.Simulation, Kit.Run, FleetKind.Road, stations, ids, start: false);
+        BusesOf[line] = ids;
 
         return line;
     }

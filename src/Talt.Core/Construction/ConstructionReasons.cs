@@ -34,6 +34,9 @@ public static class ConstructionReasons
     public const string InvalidIndex = "invalid-index";
     public const string TooManyStops = "too-many-stops";
     public const string LastStop = "last-stop";
+    public const string NoDestinations = "no-destinations";
+    public const string NothingToCopy = "nothing-to-copy";
+    public const string AdjacentDuplicate = "adjacent-duplicate";
     public const string WrongKind = "wrong-kind";
     public const string VehicleInTheWay = "vehicle-in-the-way";
     public const string InvalidValue = "invalid-value";
@@ -51,7 +54,6 @@ public static class ConstructionReasons
     public const string NoTrain = "no-train";
     public const string TrainTooLong = "train-too-long";
     public const string NeedsLocomotive = "needs-locomotive";
-    public const string NoOrders = "no-orders";
     public const string RailStationTrack = "rail-station-track";
     public const string TrackLoop = "track-loop";
 
@@ -170,6 +172,9 @@ public static class ConstructionReasons
         InvalidIndex => "There is no such stop in the line.",
         TooManyStops => "The line has too many stops.",
         LastStop => "A line needs at least one stop.",
+        NoDestinations => "The vehicle has no destinations.",
+        NothingToCopy => "That vehicle has no destinations this vehicle can use.",
+        AdjacentDuplicate => "The station is already next to this position.",
         WrongKind => "The line has no stop this vehicle can use.",
         VehicleInTheWay => "A vehicle is in the way.",
         InvalidValue => "The value is out of range.",
@@ -185,7 +190,6 @@ public static class ConstructionReasons
         NoTrain => "The train does not exist.",
         TrainTooLong => "The train would be too long.",
         NeedsLocomotive => "A train needs a locomotive first.",
-        NoOrders => "The train has no line or destination to start for.",
         RailStationTrack => "Station track is removed with the station.",
         TrackLoop => "The track would have to loop round to join there.",
         _ => "Refused.",
@@ -202,9 +206,8 @@ public static class ConstructionReasons
         NoRoad, NotStraightRoad, NotFlat, AdjacentTwoStations, StationTooSpread, NoStation, StationRoad, UseStationTool,
         NameTooLong, UnknownStationType, IntermodalNeedsStops, RunwayTooShort, LockOneLevel, DockAccess, StopIncompatible,
         NoDepot, UnknownModel, ModelNotAvailable, CargoNotAllowed, NoVehicle, NotInDepot, NoDepotReachable, HoldNotEmpty,
-        NoLine, InvalidIndex, TooManyStops, LastStop, WrongKind, VehicleInTheWay, InvalidValue, DepotRoad, UseDepotTool,
+        NoLine, InvalidIndex, TooManyStops, LastStop, NoDestinations, NothingToCopy, AdjacentDuplicate, WrongKind, VehicleInTheWay, InvalidValue, DepotRoad, UseDepotTool,
         TooManyVehicles,
         TrainInTheWay, NoRail, TurnTooSharp, SignalPlace, RailTypeUnavailable, UnknownRailType, NoTrain, TrainTooLong, NeedsLocomotive, RailStationTrack, TrackLoop,
-        NoOrders,
     ];
 }

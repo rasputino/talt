@@ -5,7 +5,7 @@ using Talt.Core.Vehicles;
 namespace Talt.Core.Rails;
 
 /// <summary>
-/// Trains as a source of the cargo network (feature 013, research R3): every line with trains, once per cargo their
+/// Trains as a source of the cargo network (feature 013, research R3): every destination list (route) with trains, once per cargo their
 /// wagons carry, with the stops in order, the units the wagons carry per round and the time the slowest train needs per
 /// tile. Destination cargo then rides trains through the same stations and routes as road vehicles.
 /// </summary>
@@ -15,7 +15,7 @@ public sealed partial class TrainSystem : ILinkSource
     private int _linkChanges;
 
     /// <inheritdoc />
-    public int LinkVersion => unchecked(Lines.Version + Version + _linkChanges);
+    public int LinkVersion => unchecked(Lists.Version + Version + _linkChanges);
 
     /// <inheritdoc />
     public void CollectLinks(LinkCollector collector)
@@ -24,7 +24,7 @@ public sealed partial class TrainSystem : ILinkSource
         _lineCargo.Clear();
         foreach (var train in _trains)
         {
-            if (train.Line < 0)
+            if (train.ListId < 0)
             {
                 continue;
             }
@@ -37,7 +37,7 @@ public sealed partial class TrainSystem : ILinkSource
                     continue;
                 }
 
-                var key = ((long)train.Line << 8) | (uint)part.Cargo;
+                var key = ((long)train.ListId << 8) | (uint)part.Cargo;
                 _lineCargo.TryGetValue(key, out var sum);
                 _lineCargo[key] = (sum.Units + Rules.Models[part.Model].Capacity, sum.Units == 0 ? kmh : Math.Min(sum.MinKmh, kmh));
             }
@@ -48,10 +48,10 @@ public sealed partial class TrainSystem : ILinkSource
             return;
         }
 
-        for (var i = 0; i < Lines.Count; i++)
+        for (var i = 0; i < Lists.Count; i++)
         {
-            var line = Lines.IdAt(i);
-            var stops = Lines.StopCount(line);
+            var line = Lists.IdAt(i);
+            var stops = Lists.StopCount(line);
             if (stops < 2)
             {
                 continue;
@@ -65,10 +65,10 @@ public sealed partial class TrainSystem : ILinkSource
                 }
 
                 var ticksPerTileMilli = (int)Math.Min(int.MaxValue, 1000L * FixedMath.TicksPerSecond * Rules.KmhPerTileSecond / sum.MinKmh);
-                collector.BeginLine(Lines.OwnerOf(line), cargo, ticksPerTileMilli, sum.Units);
+                collector.BeginLine(Lists.OwnerOf(line), cargo, ticksPerTileMilli, sum.Units);
                 for (var s = 0; s < stops; s++)
                 {
-                    var stop = Lines.StopAt(line, s);
+                    var stop = Lists.StopAt(line, s);
                     collector.AddStop(
                         stop.StationId,
                         loads: stop.Rule is StopRule.LoadIfAvailable or StopRule.FullLoad,
@@ -80,19 +80,13 @@ public sealed partial class TrainSystem : ILinkSource
         }
     }
 
-    /// <summary>The station of the stop after the train's current one on its line, or −1.</summary>
+    /// <summary>The station of the stop after the train's current one on its list, or −1.</summary>
     private int NextStopStation(Train train)
     {
-        var line = train.Line;
-        if (line < 0 || !Lines.Exists(line))
-        {
-            return -1;
-        }
-
-        var count = Lines.StopCount(line);
-        return count < 2 ? -1 : Lines.StopAt(line, (train.StopIndex + 1) % count).StationId;
+        var count = Lists.StopCount(train.ListId);
+        return count < 2 ? -1 : Lists.StopAt(train.ListId, (train.StopIndex + 1) % count).StationId;
     }
 
-    /// <summary>Lines, wagons' cargo or line assignments changed: routes are rebuilt.</summary>
+    /// <summary>Lists, wagons' cargo or list assignments changed: routes are rebuilt.</summary>
     internal void OnLinksChanged() => _linkChanges++;
 }

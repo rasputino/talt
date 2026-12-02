@@ -55,7 +55,7 @@ public enum RoadVehicleStatus : byte
     BrokenDown,
     Stuck,
     NoRoute,
-    NoOrders,
+    NoDestinations,
 }
 
 /// <summary>Rendering only: what the client needs to draw a vehicle.</summary>
@@ -104,7 +104,7 @@ public sealed partial class RoadVehicleSystem : IStateHashable, IVehicleOccupanc
     private int[] _model = new int[64];
     private int[] _cargo = new int[64];
     private int[] _homeDepot = new int[64];
-    private int[] _line = new int[64];
+    private int[] _list = new int[64];
     private int[] _stopIndex = new int[64];
     private VehicleTargetKind[] _targetKind = new VehicleTargetKind[64];
     private int[] _targetId = new int[64];
@@ -125,6 +125,10 @@ public sealed partial class RoadVehicleSystem : IStateHashable, IVehicleOccupanc
     private int[] _runningHandle = new int[64];
     private long[] _profitThisYear = new long[64];
     private long[] _profitLastYear = new long[64];
+    private VehicleTraffic[] _traffic = new VehicleTraffic[64];
+    private VehicleTraffic[] _trafficLastYear = new VehicleTraffic[64];
+    private bool[] _hasLastYear = new bool[64];
+    private long[] _lastLoopStart = new long[64];
     private long[] _runningCarry = new long[64];
     private int[] _purchaseDay = new int[64];
 
@@ -154,7 +158,7 @@ public sealed partial class RoadVehicleSystem : IStateHashable, IVehicleOccupanc
         }
 
         Depots = new DepotRegistry();
-        Lines = new LineRegistry { CollectOpenDistances = CollectOpenDistances };
+        Lists = new DestinationListRegistry();
         state.AttachDepots(Depots);
         state.Occupancy = this;
         InitLanes();
@@ -168,7 +172,8 @@ public sealed partial class RoadVehicleSystem : IStateHashable, IVehicleOccupanc
 
     public DepotRegistry Depots { get; }
 
-    public LineRegistry Lines { get; }
+    /// <summary>Destination lists of road vehicles, trains, ships and aircraft (feature 023), owned here and shared.</summary>
+    public DestinationListRegistry Lists { get; }
 
     /// <summary>Stuck, no-route, skipped-stop and breakdown notices for the client (not state).</summary>
     public VehicleNoticeFeed Notices { get; } = new();
@@ -191,7 +196,7 @@ public sealed partial class RoadVehicleSystem : IStateHashable, IVehicleOccupanc
     internal RoadRouter Router { get; }
 
     /// <summary>True once anything existed (turns hashing on, FR-031).</summary>
-    public bool EverUsed => _nextId > 1 || Depots.EverUsed || Lines.EverUsed;
+    public bool EverUsed => _nextId > 1 || Depots.EverUsed || Lists.EverUsed;
 
     // ----- Queries (contracts/vehicles-api.md) -----
 
@@ -215,7 +220,8 @@ public sealed partial class RoadVehicleSystem : IStateHashable, IVehicleOccupanc
 
     public int CargoAt(int slot) => _cargo[slot];
 
-    public int LineAt(int slot) => _line[slot];
+    /// <summary>The vehicle's destination list id (−1 none, feature 023).</summary>
+    public int ListAt(int slot) => _list[slot];
 
     public int StopIndexAt(int slot) => _stopIndex[slot];
 
@@ -235,6 +241,20 @@ public sealed partial class RoadVehicleSystem : IStateHashable, IVehicleOccupanc
     public long ProfitThisYearAt(int slot) => _profitThisYear[slot];
 
     public long ProfitLastYearAt(int slot) => _profitLastYear[slot];
+
+    /// <summary>This year's figures including the distance driven since the last stop (spec FR-015).</summary>
+    public VehicleYearStatistics CurrentYearAt(int slot) =>
+        VehicleYearStatistics.Of(_profitThisYear[slot], _traffic[slot].WithDistance(_unpostedDistance[slot], _hold[slot].Total, ModelAt(slot).Capacity));
+
+    /// <summary>Last closed year's figures.</summary>
+    public VehicleYearStatistics PreviousYearAt(int slot) => VehicleYearStatistics.Of(_profitLastYear[slot], _trafficLastYear[slot]);
+
+    /// <summary>Whether the vehicle's traffic figures cover a closed year (false for new and migrated vehicles).</summary>
+    public bool HasPreviousYearAt(int slot) => _hasLastYear[slot];
+
+    /// <summary>Ticks the vehicle still waits at its first destination to keep spacing (spec FR-017b), 0 otherwise.</summary>
+    public long SpacingWaitAt(int slot) =>
+        _hot[slot].Has(RoadVehicleBits.AtStop) && _stopIndex[slot] == 0 && _loadTimer[slot] == 0 ? Lists.SpacingWait(_list[slot], _tick) : 0;
 
     /// <summary>The depot the vehicle is inside, or −1.</summary>
     public int DepotAt(int slot) => _depotInside[slot];
@@ -261,12 +281,19 @@ public sealed partial class RoadVehicleSystem : IStateHashable, IVehicleOccupanc
         return model.Price * percent / 100;
     }
 
+    /// <summary>Started and not in a depot, stopped or broken down (spacing, research R7).</summary>
+    internal bool InServiceAt(int slot)
+    {
+        ref readonly var h = ref _hot[slot];
+        return !h.Has(RoadVehicleBits.InDepot) && !h.Has(RoadVehicleBits.Stopped) && !h.Has(RoadVehicleBits.BrokenDown);
+    }
+
     public RoadVehicleStatus StatusAt(int slot)
     {
         ref readonly var h = ref _hot[slot];
         if (h.Has(RoadVehicleBits.InDepot))
         {
-            return h.Has(RoadVehicleBits.Stopped) || _line[slot] < 0 ? RoadVehicleStatus.InDepot : RoadVehicleStatus.Waiting;
+            return h.Has(RoadVehicleBits.Stopped) || _list[slot] < 0 ? RoadVehicleStatus.InDepot : RoadVehicleStatus.Waiting;
         }
 
         if (h.Has(RoadVehicleBits.Stopped))
@@ -301,7 +328,7 @@ public sealed partial class RoadVehicleSystem : IStateHashable, IVehicleOccupanc
 
         if (_targetKind[slot] == VehicleTargetKind.None)
         {
-            return RoadVehicleStatus.NoOrders;
+            return RoadVehicleStatus.NoDestinations;
         }
 
         return h.Speed == 0 ? RoadVehicleStatus.Waiting : RoadVehicleStatus.Driving;
@@ -321,14 +348,14 @@ public sealed partial class RoadVehicleSystem : IStateHashable, IVehicleOccupanc
         }
     }
 
-    /// <summary>Ids of the vehicles assigned to a line, in slot order.</summary>
-    public void VehiclesOnLine(int lineId, List<int> into)
+    /// <summary>Ids of the vehicles holding a destination list, in slot order.</summary>
+    public void VehiclesOnList(int listId, List<int> into)
     {
         ArgumentNullException.ThrowIfNull(into);
         into.Clear();
         for (var slot = 0; slot < Count; slot++)
         {
-            if (_line[slot] == lineId)
+            if (_list[slot] == listId)
             {
                 into.Add(_id[slot]);
             }
@@ -441,7 +468,7 @@ public sealed partial class RoadVehicleSystem : IStateHashable, IVehicleOccupanc
         _unpostedDistance[slot] = 0;
         _cargo[slot] = cargo;
         _homeDepot[slot] = depotId;
-        _line[slot] = -1;
+        _list[slot] = -1;
         _stopIndex[slot] = 0;
         _targetKind[slot] = VehicleTargetKind.None;
         _targetId[slot] = -1;
@@ -461,6 +488,10 @@ public sealed partial class RoadVehicleSystem : IStateHashable, IVehicleOccupanc
         _depotInside[slot] = depotId;
         _profitThisYear[slot] = 0;
         _profitLastYear[slot] = 0;
+        _traffic[slot] = default;
+        _trafficLastYear[slot] = default;
+        _hasLastYear[slot] = false;
+        _lastLoopStart[slot] = -1;
         _runningCarry[slot] = 0;
         _purchaseDay[slot] = dayNumber;
         _runningHandle[slot] = _finance?.RunningCosts.Register(ownerId, model.RunningCostPerYear, price) ?? -1;
@@ -496,6 +527,8 @@ public sealed partial class RoadVehicleSystem : IStateHashable, IVehicleOccupanc
         }
 
         PostDistance(slot);
+        Lists.Release(_list[slot]);
+        _list[slot] = -1;
         var last = Count - 1;
         if (slot != last)
         {
@@ -517,7 +550,7 @@ public sealed partial class RoadVehicleSystem : IStateHashable, IVehicleOccupanc
         _unpostedDistance[to] = _unpostedDistance[from];
         _cargo[to] = _cargo[from];
         _homeDepot[to] = _homeDepot[from];
-        _line[to] = _line[from];
+        _list[to] = _list[from];
         _stopIndex[to] = _stopIndex[from];
         _targetKind[to] = _targetKind[from];
         _targetId[to] = _targetId[from];
@@ -537,6 +570,10 @@ public sealed partial class RoadVehicleSystem : IStateHashable, IVehicleOccupanc
         _runningHandle[to] = _runningHandle[from];
         _profitThisYear[to] = _profitThisYear[from];
         _profitLastYear[to] = _profitLastYear[from];
+        _traffic[to] = _traffic[from];
+        _trafficLastYear[to] = _trafficLastYear[from];
+        _hasLastYear[to] = _hasLastYear[from];
+        _lastLoopStart[to] = _lastLoopStart[from];
         _runningCarry[to] = _runningCarry[from];
         _purchaseDay[to] = _purchaseDay[from];
         _slotById[_id[to]] = to;
@@ -559,7 +596,7 @@ public sealed partial class RoadVehicleSystem : IStateHashable, IVehicleOccupanc
         Array.Resize(ref _model, size);
         Array.Resize(ref _cargo, size);
         Array.Resize(ref _homeDepot, size);
-        Array.Resize(ref _line, size);
+        Array.Resize(ref _list, size);
         Array.Resize(ref _stopIndex, size);
         Array.Resize(ref _targetKind, size);
         Array.Resize(ref _targetId, size);
@@ -580,6 +617,10 @@ public sealed partial class RoadVehicleSystem : IStateHashable, IVehicleOccupanc
         Array.Resize(ref _runningHandle, size);
         Array.Resize(ref _profitThisYear, size);
         Array.Resize(ref _profitLastYear, size);
+        Array.Resize(ref _traffic, size);
+        Array.Resize(ref _trafficLastYear, size);
+        Array.Resize(ref _hasLastYear, size);
+        Array.Resize(ref _lastLoopStart, size);
         Array.Resize(ref _runningCarry, size);
         Array.Resize(ref _purchaseDay, size);
         ResizeLaneSlots(size);
@@ -614,40 +655,45 @@ public sealed partial class RoadVehicleSystem : IStateHashable, IVehicleOccupanc
         var distance = _unpostedDistance[slot];
         if (distance > 0)
         {
-            Lines.RecordDistance(_line[slot], distance, _hold[slot].Total, ModelAt(slot).Capacity);
+            _traffic[slot] = _traffic[slot].WithDistance(distance, _hold[slot].Total, ModelAt(slot).Capacity);
             _unpostedDistance[slot] = 0;
-            Lines.InvalidateOpenDistances();
         }
     }
 
-    private void CollectOpenDistances()
-    {
-        for (var slot = 0; slot < Count; slot++)
-        {
-            var distance = _unpostedDistance[slot];
-            if (distance > 0)
-            {
-                Lines.AddOpenDistance(_line[slot], distance, _hold[slot].Total, ModelAt(slot).Capacity);
-            }
-        }
-    }
-
-    /// <summary>Assigns a line (−1 none); the vehicle restarts from the line's first stop.</summary>
-    internal void AssignLine(int slot, int lineId)
+    /// <summary>
+    /// Gives the vehicle a new destination list (normalized rows, empty for none) and keeps its target where it can
+    /// (feature 023, spec FR-007, research R5). The list may be shared with identical lists of other vehicles.
+    /// </summary>
+    internal void ReplaceList(int slot, ReadOnlySpan<Destination> rows)
     {
         PostDistance(slot);
-        _line[slot] = lineId;
-        _linkChanges++;
-        _stopIndex[slot] = 0;
+        var oldId = _list[slot];
+        _list[slot] = Lists.Replace(oldId, _owner[slot], ServiceMode.Road, rows, _stopIndex[slot], out var index);
+        if (_list[slot] != oldId)
+        {
+            _linkChanges++;
+        }
+
+        _stopIndex[slot] = Math.Max(index, 0);
+        if (_hot[slot].Has(RoadVehicleBits.AtStop))
+        {
+            return; // CurrentRule ends the visit when the row there is no longer this station.
+        }
+
         if ((_orders[slot] & (VehicleOrders.SendToDepot | VehicleOrders.Repair | VehicleOrders.ServiceDue)) == 0 || _targetKind[slot] != VehicleTargetKind.Depot)
         {
             ChooseNextTarget(slot, advance: false);
         }
+    }
 
-        if (lineId >= 0 && _hot[slot].Has(RoadVehicleBits.InDepot))
-        {
-            _hot[slot].Flags &= ~RoadVehicleBits.Stopped; // A vehicle given a line in a depot starts (quickstart step 2).
-        }
+    /// <summary>A copy of another vehicle (clone): shares its list from the start (research R4).</summary>
+    internal void ShareList(int slot, int listId)
+    {
+        Lists.Retain(listId);
+        Lists.Release(_list[slot]);
+        _list[slot] = listId;
+        _stopIndex[slot] = 0;
+        _linkChanges++;
     }
 
     /// <summary>Toggles "go to depot"; returns false when no depot can be reached.</summary>
@@ -668,42 +714,6 @@ public sealed partial class RoadVehicleSystem : IStateHashable, IVehicleOccupanc
 
         _orders[slot] |= VehicleOrders.SendToDepot;
         return TargetNearestDepot(slot);
-    }
-
-    /// <summary>Lines changed: vehicles on a deleted line lose it; stop indexes are kept in range.</summary>
-    internal void OnLineChanged(int lineId, bool deleted)
-    {
-        for (var slot = 0; slot < Count; slot++)
-        {
-            if (_line[slot] != lineId)
-            {
-                continue;
-            }
-
-            if (deleted)
-            {
-                _unpostedDistance[slot] = 0;
-                Lines.InvalidateOpenDistances();
-                _line[slot] = -1;
-                if (_targetKind[slot] == VehicleTargetKind.Stop)
-                {
-                    ClearTarget(slot);
-                }
-
-                continue;
-            }
-
-            var count = Lines.StopCount(lineId);
-            if (_stopIndex[slot] >= count)
-            {
-                _stopIndex[slot] = 0;
-            }
-
-            if (_targetKind[slot] == VehicleTargetKind.Stop && !_hot[slot].Has(RoadVehicleBits.AtStop))
-            {
-                ChooseNextTarget(slot, advance: false);
-            }
-        }
     }
 
     // ----- Occupancy (research R12) -----
@@ -779,14 +789,14 @@ public sealed partial class RoadVehicleSystem : IStateHashable, IVehicleOccupanc
         hasher.Append(_deliveries);
         hasher.Append(TotalDistance);
         hasher.Append(Depots);
-        hasher.Append(Lines);
+        hasher.Append(Lists);
         hasher.Append<RoadVehicleState>(_hot.AsSpan(0, Count));
         hasher.Append<int>(_id.AsSpan(0, Count));
         hasher.Append<int>(_owner.AsSpan(0, Count));
         hasher.Append<int>(_model.AsSpan(0, Count));
         hasher.Append<int>(_cargo.AsSpan(0, Count));
         hasher.Append<int>(_homeDepot.AsSpan(0, Count));
-        hasher.Append<int>(_line.AsSpan(0, Count));
+        hasher.Append<int>(_list.AsSpan(0, Count));
         hasher.Append<int>(_stopIndex.AsSpan(0, Count));
         hasher.Append<VehicleTargetKind>(_targetKind.AsSpan(0, Count));
         hasher.Append<int>(_targetId.AsSpan(0, Count));
@@ -803,6 +813,10 @@ public sealed partial class RoadVehicleSystem : IStateHashable, IVehicleOccupanc
         hasher.Append<int>(_depotInside.AsSpan(0, Count));
         hasher.Append<long>(_profitThisYear.AsSpan(0, Count));
         hasher.Append<long>(_profitLastYear.AsSpan(0, Count));
+        hasher.Append<VehicleTraffic>(_traffic.AsSpan(0, Count));
+        hasher.Append<VehicleTraffic>(_trafficLastYear.AsSpan(0, Count));
+        hasher.Append<bool>(_hasLastYear.AsSpan(0, Count));
+        hasher.Append<long>(_lastLoopStart.AsSpan(0, Count));
         hasher.Append<long>(_runningCarry.AsSpan(0, Count));
         hasher.Append<int>(_purchaseDay.AsSpan(0, Count));
         for (var slot = 0; slot < Count; slot++)

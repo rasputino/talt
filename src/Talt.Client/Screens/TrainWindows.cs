@@ -15,9 +15,6 @@ internal interface ITrainUi : IVehicleUi
     void OpenTrain(int trainId);
 
     void OpenRailDepot(int depotId);
-
-    /// <summary>Starts the line-building mode for a new line that <paramref name="trainId"/> is assigned to when it is created.</summary>
-    void StartTrainLine(int trainId);
 }
 
 /// <summary>Texts shared by the train windows.</summary>
@@ -86,7 +83,7 @@ internal static class TrainTexts
 
 /// <summary>
 /// The train window (FR-029): state, consist, load, speed, reliability, money; start or stop, send to the depot, clone,
-/// sell (in a depot), line choice and service interval. Every action is a recorded command.
+/// sell (in a depot), its own destinations (feature 023) and service interval. Every action is a recorded command.
 /// </summary>
 internal static class TrainWindow
 {
@@ -97,7 +94,6 @@ internal static class TrainWindow
         ArgumentNullException.ThrowIfNull(ui);
         var session = ui.Session;
         var trains = session.Simulation.Trains!;
-        var lines = trains.Lines;
         var company = session.Construction.Player.Id;
         var window = new UiWindow(Kind, TextRef.Dynamic(() => trains.Version, s => TrainTexts.Name(s, trains, trainId))) { Key = $"train:{trainId}" };
         var content = new StackPanel(Orientation.Vertical) { Spacing = 4 };
@@ -133,37 +129,8 @@ internal static class TrainWindow
             VehicleGauges.AddReliability(panel, () => Find()?.Reliability ?? 0, Tick);
             VehicleGauges.AddMoney(panel, ui, () => Find() is { } t ? trains.ValueOf(t) : 0, () => Find()?.ProfitThisYear ?? 0, () => Find()?.ProfitLastYear ?? 0, Tick);
         }));
-        content.Add(new RebuildingPanel(() => lines.Version ^ ((long)trains.Version << 32), panel =>
-        {
-            if (Find() is null)
-            {
-                return;
-            }
-
-            var row = panel.Add(new StackPanel(Orientation.Horizontal) { Spacing = 6 });
-            row.Add(new Label(TextRef.Of("vehicle.line")) { Margin = new Thickness(0, 4, 0, 0) });
-            var choices = new List<DropdownChoice> { new(TextRef.Of("line.none"), -1) };
-            for (var i = 0; i < lines.Count; i++)
-            {
-                var lineId = lines.IdAt(i);
-                if (lines.OwnerOf(lineId) == company)
-                {
-                    choices.Add(new DropdownChoice(TextRef.Dynamic(() => lines.Version, s => VehicleTexts.LineName(s, lines, lineId)), lineId));
-                }
-            }
-
-            row.Add(new Dropdown(choices, () => Math.Max(0, VehicleTexts.ChoiceIndex(choices, Find()?.Line ?? -1)),
-                index => session.Submit(new AssignTrainLineCommand(company, trainId, (int)choices[index].Value))));
-            row.Add(new Button(TextRef.Of("vehicle.newLine"), () => ui.StartTrainLine(trainId)) { Tooltip = TextRef.Of("train.newLine.tooltip") });
-            row.Add(new Button(TextRef.Of("vehicle.openLine"), () =>
-            {
-                if (Find() is { Line: >= 0 } train)
-                {
-                    ui.OpenLine(train.Line);
-                }
-            })
-            { VisibleWhen = () => Find() is { Line: >= 0 } });
-        }));
+        var self = new VehicleRef(FleetKind.Train, trainId);
+        content.Add(DestinationsSection.Create(ui, self));
 
         var buttons = content.Add(new StackPanel(Orientation.Horizontal) { Spacing = 6 });
         buttons.Add(new Button(TextRef.Dynamic(Tick, s => s.Get(Find() is { } t && (t.Flags & TrainBits.Started) != 0 ? "vehicle.stop" : "vehicle.start")), () =>
@@ -172,7 +139,13 @@ internal static class TrainWindow
             {
                 session.Submit(new StartTrainCommand(company, trainId, (train.Flags & TrainBits.Started) == 0));
             }
-        }));
+        })
+        {
+            // A stopped train without destinations cannot start (spec FR-008).
+            EnabledWhen = () => Find() is { } t && ((t.Flags & TrainBits.Started) != 0 || t.ListId >= 0),
+            Tooltip = TextRef.Dynamic(() => Find()?.ListId >= 0 ? 1 : 0,
+                s => s.Get(Find()?.ListId >= 0 ? "vehicle.startStop.tooltip" : "destinations.cannotStart")),
+        });
         buttons.Add(new Button(TextRef.Of("vehicle.sendToDepot"), () => session.Submit(new SendTrainToDepotCommand(company, trainId)))
         {
             IsSelected = () => Find() is { } t && (t.Orders & VehicleOrders.SendToDepot) != 0,

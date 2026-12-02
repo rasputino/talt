@@ -22,11 +22,4 @@ public sealed class CommandMessageTests
     [Fact]
     public void OtherCommandsKeepTheirTypeKey() =>
         Assert.Equal("command.sendTrainToDepot", GameSession.AppliedKey(new SendTrainToDepotCommand(0, 1)));
-
-    [Fact]
-    public void ANewLineGoesOnlyToATrainWithoutOne()
-    {
-        Assert.Equal(-1, Talt.Client.Screens.InGameScreen.NewLineTrain(null, 4));
-        Assert.Equal(-1, Talt.Client.Screens.InGameScreen.NewLineTrain(null, -1));
-    }
 }

@@ -69,7 +69,10 @@ public sealed class JunctionTests
         kit.Line([west, south], buses[..5]);
         kit.Line([east, south], buses[5..10]);
         kit.Line([west, east], buses[10..]);
-        var stops = CountStops(kit, buses, 100);
+
+        // Automatic spacing (feature 023) holds the last of five buses at its first stop for most of a round trip
+        // before its first departure, so it needs longer than 100 days for three stops.
+        var stops = CountStops(kit, buses, 150);
         Assert.All(buses, bus => Assert.True(stops[bus] >= 3, $"bus {bus} stopped only {stops[bus]} times"));
     }
 

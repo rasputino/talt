@@ -17,7 +17,7 @@ public sealed partial class IntermodalSystem
             switch (m.Phase)
             {
                 case IntermodalPhase.Parked:
-                    if (m.Line >= 0 && ValidStops(v, m.Line))
+                    if (m.List >= 0 && ValidStops(v, m.List))
                     {
                         if (Rules.Models[v.Model].IsAircraft)
                         {
@@ -62,13 +62,13 @@ public sealed partial class IntermodalSystem
                     Sail(v, tick);
                     break;
                 case IntermodalPhase.NoRoute:
-                    if (m.OrderVersion != Lines.Version)
+                    if (m.OrderVersion != Lists.Version)
                     {
-                        m.OrderVersion = Lines.Version;
-                        if (ValidStops(v, m.Line))
+                        m.OrderVersion = Lists.Version;
+                        if (ValidStops(v, m.List))
                         {
-                            m.StopIndex = Math.Clamp(m.StopIndex, 0, Lines.StopCount(m.Line) - 1);
-                            m.Target = Lines.StopAt(m.Line, m.StopIndex).StationId;
+                            m.StopIndex = Math.Clamp(m.StopIndex, 0, Lists.StopCount(m.List) - 1);
+                            m.Target = Lists.StopAt(m.List, m.StopIndex).StationId;
                             PlanWater(v);
                         }
                         else if (AtCurrentTerminal(v))
@@ -76,7 +76,7 @@ public sealed partial class IntermodalSystem
                             Park(v);
                         }
                     }
-                    else if (m.RouteVersion != Terminals.Water.Version && ValidStops(v, m.Line))
+                    else if (m.RouteVersion != Terminals.Water.Version && ValidStops(v, m.List))
                     {
                         PlanWater(v);
                     }
@@ -142,19 +142,19 @@ public sealed partial class IntermodalSystem
     private void Service(IntermodalVehicle v, long tick)
     {
         ref var m = ref v.Motion;
-        var count = Lines.StopCount(m.Line);
-        if (count < 2 || !ValidStops(v, m.Line))
+        var count = Lists.StopCount(m.List);
+        if (count < 2 || !ValidStops(v, m.List))
         {
             Park(v);
             return;
         }
 
-        if ((uint)m.StopIndex >= (uint)count || Lines.StopAt(m.Line, m.StopIndex).StationId != m.Station)
+        if ((uint)m.StopIndex >= (uint)count || Lists.StopAt(m.List, m.StopIndex).StationId != m.Station)
         {
             m.StopIndex = -1;
             for (var i = 0; i < count; i++)
             {
-                if (Lines.StopAt(m.Line, i).StationId == m.Station)
+                if (Lists.StopAt(m.List, i).StationId == m.Station)
                 {
                     m.StopIndex = i;
                     break;
@@ -163,12 +163,18 @@ public sealed partial class IntermodalSystem
         }
 
         var next = (m.StopIndex + 1) % count;
-        var destination = Lines.StopAt(m.Line, next).StationId;
-        var rule = m.StopIndex < 0 ? StopRule.NoLoading : Lines.StopAt(m.Line, m.StopIndex).Rule;
+        var destination = Lists.StopAt(m.List, next).StationId;
+        var rule = m.StopIndex < 0 ? StopRule.NoLoading : Lists.StopAt(m.List, m.StopIndex).Rule;
         var model = Rules.Models[v.Model];
         if (m.ServiceStarted == 0)
         {
             m.ServiceStarted = 1;
+            if (m.StopIndex == 0 && v.LastLoopStart >= 0)
+            {
+                Lists.RecordLoop(m.List, tick - v.LastLoopStart); // Back at the first destination (research R7).
+                v.LastLoopStart = -1;
+            }
+
             if (rule != StopRule.NoLoading && v.Hold.Count != 0)
             {
                 var paid = _game.Finance!.TotalPaid;
@@ -182,15 +188,16 @@ public sealed partial class IntermodalSystem
         if (rule is StopRule.LoadIfAvailable or StopRule.FullLoad && v.Hold.Total < model.Capacity)
         {
             var amount = _game.Stations!.Load(m.Station, v.Cargo, model.Capacity - v.Hold.Total, v.Hold, model.SpeedKmh, destination);
-            Lines.RecordBoarding(m.Line, amount, _game.Content.Cargo(v.Cargo).Category == Content.CargoCategory.Passenger);
+            v.Traffic = v.Traffic.WithBoarding(amount, _game.Content.Cargo(v.Cargo).Category == Content.CargoCategory.Passenger);
             if (rule == StopRule.FullLoad && v.Hold.Total < model.Capacity) return;
         }
 
-        if (m.StopIndex == 0 && Lines.IntervalDays(m.Line) > 0)
+        if (m.StopIndex == 0)
         {
-            var key = (m.Line, model.IsAircraft);
-            if (_departures.TryGetValue(key, out var last) && tick - last < (long)Lines.IntervalDays(m.Line) * GameClock.TicksPerDay) return;
-            _departures[key] = tick;
+            // Automatic spacing at the first destination (spec FR-017a/b, research R7).
+            if (Lists.SpacingWait(m.List, tick) > 0) return;
+            Lists.RecordDeparture(m.List, tick);
+            v.LastLoopStart = tick;
         }
 
         m.StopIndex = next;
@@ -216,7 +223,7 @@ public sealed partial class IntermodalSystem
         ref var m = ref v.Motion;
         Terminals.Water.CancelPassage(v.Id);
         m.RouteVersion = Terminals.Water.Version;
-        m.OrderVersion = Lines.Version;
+        m.OrderVersion = Lists.Version;
         m.RoutePos = 0;
         m.SegmentProgress = 0;
         if (!Terminals.TryGetStation(m.Target, out var target) || !Terminals.Water.TryFindRoute(m.Tile, target.AccessTile, v.Route))
@@ -262,7 +269,7 @@ public sealed partial class IntermodalSystem
         m.X = Center(m.Tile % Map.Width) + (next % Map.Width - m.Tile % Map.Width) * m.SegmentProgress;
         m.Z = Center(m.Tile / Map.Width) + (next / Map.Width - m.Tile / Map.Width) * m.SegmentProgress;
         m.Altitude = Ground(m.Tile) + (int)((long)(Ground(next) - Ground(m.Tile)) * m.SegmentProgress / FixedMath.UnitsPerTile);
-        Lines.RecordDistance(m.Line, step, v.Hold.Total, Rules.Models[v.Model].Capacity);
+        v.Traffic = v.Traffic.WithDistance(step, v.Hold.Total, Rules.Models[v.Model].Capacity);
         if (m.SegmentProgress == FixedMath.UnitsPerTile)
         {
             Place(v, next);
@@ -286,7 +293,7 @@ public sealed partial class IntermodalSystem
         m.Tile = Map.Index(m.X / FixedMath.UnitsPerTile, m.Z / FixedMath.UnitsPerTile);
         var height = Math.Min(FixedMath.TilesToUnits(Rules.CruiseHeight), m.LegProgress);
         m.Altitude = Ground(m.Tile) + height;
-        Lines.RecordDistance(m.Line, step, v.Hold.Total, Rules.Models[v.Model].Capacity);
+        v.Traffic = v.Traffic.WithDistance(step, v.Hold.Total, Rules.Models[v.Model].Capacity);
         if (m.LegProgress == m.LegLength)
         {
             m.Phase = IntermodalPhase.WaitingForLanding;

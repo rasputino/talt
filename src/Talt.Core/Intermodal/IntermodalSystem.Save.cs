@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using Talt.Core.Determinism;
 using Talt.Core.Saves;
+using Talt.Core.Vehicles;
 
 namespace Talt.Core.Intermodal;
 
@@ -25,6 +26,10 @@ public sealed partial class IntermodalSystem
             writer.Write(v.Motion);
             writer.WriteList(v.Route);
             v.Hold.WriteState(writer);
+            writer.Write(v.Traffic);
+            writer.Write(v.TrafficLastYear);
+            writer.WriteBool(v.HasLastYear);
+            writer.WriteLong(v.LastLoopStart);
         }
 
         writer.WriteInt(_airports.Count);
@@ -34,18 +39,10 @@ public sealed partial class IntermodalSystem
             writer.WriteInt(_airports.GetKeyAtIndex(i));
             _airports.GetValueAtIndex(i).WriteState(writer);
         }
-
-        writer.WriteInt(_departures.Count);
-        for (var i = 0; i < _departures.Count; i++)
-        {
-            var key = _departures.GetKeyAtIndex(i);
-            writer.WriteInt(key.Line);
-            writer.WriteBool(key.Air);
-            writer.WriteLong(_departures.GetValueAtIndex(i));
-        }
     }
 
-    internal void ReadState(SaveReader reader)
+    /// <summary>Reads <c>IMFL</c>; version 1 (before feature 023) maps old line ids to destination lists.</summary>
+    internal void ReadState(SaveReader reader, int version)
     {
         _nextId = reader.ReadInt(1, int.MaxValue);
         if (EverUsed) _game.Router!.AddSource(this);
@@ -66,10 +63,22 @@ public sealed partial class IntermodalSystem
             v.Motion = reader.Read<IntermodalMotion>();
             reader.ReadListInto(v.Route);
             v.Hold.ReadState(reader);
+            if (version >= 2)
+            {
+                v.Traffic = reader.Read<VehicleTraffic>();
+                v.TrafficLastYear = reader.Read<VehicleTraffic>();
+                v.HasLastYear = reader.ReadBool();
+                v.LastLoopStart = reader.ReadLong();
+            }
+            else
+            {
+                v.Motion.List = Lists.AcquireLegacy(v.Motion.List, owner, ModeOf(v));
+            }
+
             if (_game.Construction!.FindCompany(owner) is null)
                 throw reader.Fail("ship or aircraft owned by a missing company");
-            if (v.LineId >= 0 && (!Lines.Exists(v.LineId) || Lines.OwnerOf(v.LineId) != owner))
-                throw reader.Fail("ship or aircraft on a missing or foreign line");
+            if (v.ListId >= 0 && (!Lists.Exists(v.ListId) || Lists.OwnerOf(v.ListId) != owner || Lists.ModeOf(v.ListId) != ModeOf(v)))
+                throw reader.Fail("ship or aircraft on a missing or foreign destination list");
             if (!Enum.IsDefined(v.Phase) || !Terminals.TryGetStation(v.StationId, out var home) ||
                 Rules.Models[model].IsAircraft != (home.Runways > 0) ||
                 (v.TargetStationId >= 0 && !Terminals.TryGetStation(v.TargetStationId, out _)) ||
@@ -116,11 +125,16 @@ public sealed partial class IntermodalSystem
             }
         }
 
-        var clocks = reader.ReadInt(0, int.MaxValue);
-        for (var i = 0; i < clocks; i++)
+        if (version < 2)
         {
-            var key = (reader.ReadInt(), reader.ReadBool());
-            if (!_departures.TryAdd(key, reader.ReadLong())) throw reader.Fail("duplicate dispatch interval");
+            // The old per-line dispatch clocks: spacing is automatic now (feature 023).
+            var clocks = reader.ReadInt(0, int.MaxValue);
+            for (var i = 0; i < clocks; i++)
+            {
+                reader.ReadInt();
+                reader.ReadBool();
+                reader.ReadLong();
+            }
         }
     }
 
@@ -145,6 +159,10 @@ public sealed partial class IntermodalSystem
             hasher.Append<IntermodalMotion>(MemoryMarshal.CreateReadOnlySpan(ref v.Motion, 1));
             hasher.Append<int>(CollectionsMarshal.AsSpan(v.Route));
             v.Hold.AppendTo(hasher);
+            v.Traffic.AppendTo(hasher);
+            v.TrafficLastYear.AppendTo(hasher);
+            hasher.Append(v.HasLastYear ? 1 : 0);
+            hasher.Append(v.LastLoopStart);
         }
 
         hasher.Append(_airports.Count);
@@ -152,15 +170,6 @@ public sealed partial class IntermodalSystem
         {
             hasher.Append(_airports.GetKeyAtIndex(i));
             _airports.GetValueAtIndex(i).AppendTo(hasher);
-        }
-
-        hasher.Append(_departures.Count);
-        for (var i = 0; i < _departures.Count; i++)
-        {
-            var key = _departures.GetKeyAtIndex(i);
-            hasher.Append(key.Line);
-            hasher.Append(key.Air ? 1 : 0);
-            hasher.Append(_departures.GetValueAtIndex(i));
         }
     }
 }

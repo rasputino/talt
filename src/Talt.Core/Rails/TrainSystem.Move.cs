@@ -21,6 +21,12 @@ public sealed partial class TrainSystem
             RecountBlocks();
         }
 
+        if (_stations.Version != _stationsVersion)
+        {
+            _stationsVersion = _stations.Version;
+            DropRemovedStations();
+        }
+
         var batches = (_trains.Count + BatchSize - 1) / BatchSize;
         if (parallel && batches > 1)
         {
@@ -46,7 +52,7 @@ public sealed partial class TrainSystem
                 }
             }
 
-            if (train.ServiceDistance > 0 && train.Line >= 0 && train.TargetKind == RouteGoalKind.Station)
+            if (train.ServiceDistance > 0 && train.ListId >= 0 && train.TargetKind == RouteGoalKind.Station)
             {
                 var load = 0;
                 var capacity = 0;
@@ -59,7 +65,7 @@ public sealed partial class TrainSystem
                     }
                 }
 
-                Lines.RecordDistance(train.Line, train.ServiceDistance, load, capacity);
+                train.Traffic = train.Traffic.WithDistance(train.ServiceDistance, load, capacity);
             }
 
             Sequential(train);

@@ -141,18 +141,32 @@ internal sealed class RailKit
         return id;
     }
 
-    /// <summary>Creates a line through the stations and assigns the trains (which start).</summary>
+    /// <summary>
+    /// Gives each train the destinations (the first by edits, the others by copying it) and starts it; returns the
+    /// shared list id (the route), or −1 without trains.
+    /// </summary>
     public int Line(int[] stations, params int[] trains)
     {
-        Ok(new Talt.Core.Vehicles.CreateLineCommand(Company.PlayerId, stations));
-        var lines = Simulation.RoadVehicles!.Lines;
-        var line = lines.IdAt(lines.Count - 1);
-        foreach (var train in trains)
+        for (var i = 0; i < trains.Length; i++)
         {
-            Ok(new AssignTrainLineCommand(Company.PlayerId, train, line));
+            var self = new Talt.Core.Vehicles.VehicleRef(Talt.Core.Vehicles.FleetKind.Train, trains[i]);
+            if (i == 0)
+            {
+                foreach (var edit in Talt.Core.Vehicles.EditDestinationsCommand.Append(Company.PlayerId, self, stations))
+                {
+                    Ok(edit);
+                }
+            }
+            else
+            {
+                Ok(new Talt.Core.Vehicles.CopyDestinationsCommand(Company.PlayerId, self,
+                    new Talt.Core.Vehicles.VehicleRef(Talt.Core.Vehicles.FleetKind.Train, trains[0])));
+            }
+
+            Ok(new StartTrainCommand(Company.PlayerId, trains[i], Start: true));
         }
 
-        return line;
+        return trains.Length == 0 ? -1 : Simulation.Trains!.Find(trains[0])!.ListId;
     }
 
     /// <summary>Runs ticks checking the safety invariant after every one.</summary>

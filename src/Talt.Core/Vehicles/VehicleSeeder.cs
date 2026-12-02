@@ -131,23 +131,32 @@ public static class VehicleSeeder
         // At most this many vehicles per line, so seeded games do not start out gridlocked.
         vehicles = Math.Min(vehicles, lines.Count * MaxPerLine);
         var nextVehicle = system.NextId;
-        var nextLine = system.Lines.NextId;
         var assignments = new List<(int Vehicle, int Line)>();
         for (var v = 0; v < vehicles; v++)
         {
             var line = v % lines.Count;
             commands.Add(new BuyVehicleCommand(companyId, lines[line].Depot, bus.Id));
-            assignments.Add((nextVehicle++, nextLine + line));
+            assignments.Add((nextVehicle++, line));
         }
 
-        foreach (var (a, b, _) in lines)
-        {
-            commands.Add(new CreateLineCommand(companyId, [a, b]));
-        }
-
+        // Feature 023: the first bus of each pair of stops gets both, the others copy it (one shared route), then all start.
+        var firstOf = new int[lines.Count];
+        Array.Fill(firstOf, -1);
         foreach (var (vehicle, line) in assignments)
         {
-            commands.Add(new AssignLineCommand(companyId, vehicle, line));
+            var self = new VehicleRef(FleetKind.Road, vehicle);
+            if (firstOf[line] < 0)
+            {
+                firstOf[line] = vehicle;
+                commands.Add(new EditDestinationsCommand(companyId, self, DestinationEdit.Add, 0, lines[line].A));
+                commands.Add(new EditDestinationsCommand(companyId, self, DestinationEdit.Add, 1, lines[line].B));
+            }
+            else
+            {
+                commands.Add(new CopyDestinationsCommand(companyId, self, new VehicleRef(FleetKind.Road, firstOf[line])));
+            }
+
+            commands.Add(new StartVehicleCommand(companyId, vehicle, Start: true));
         }
 
         return commands;

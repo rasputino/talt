@@ -16,7 +16,7 @@ All commands are recorded in sessions and registered in `CommandSerializer`. Con
 | `removeRailDepot` | companyId, depotId | when empty |
 | `buyRailVehicle` | companyId, depotId, model, cargo, trainId | new train (trainId −1) or appended to a train stopped in the depot |
 | `sellRailVehicle` | companyId, trainId, part | part −1 sells the whole train; train must be in its depot |
-| `startTrain` | companyId, trainId, start | start/stop; starting is refused with `no-orders` when the train has no line and is not sent to a depot (playtest 2026-12-01) |
+| `startTrain` | companyId, trainId, start | start/stop |
 | `sendTrainToDepot` | companyId, trainId | toggles |
 | `assignTrainLine` | companyId, trainId, lineId | −1 unassigns |
 | `setTrainCargo` | companyId, trainId, part, cargo | in depot, empty part |

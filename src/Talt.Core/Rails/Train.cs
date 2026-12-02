@@ -23,7 +23,7 @@ public enum TrainStatus : byte
     GoingToDepot,
     BrokenDown,
     NoRoute,
-    NoOrders,
+    NoDestinations,
     Stuck,
 }
 
@@ -113,7 +113,8 @@ public sealed partial class Train
 
     public List<TrainPart> Parts { get; } = [];
 
-    public int Line { get; internal set; } = -1;
+    /// <summary>The train's destination list id (shared with identical lists, feature 023), −1 none.</summary>
+    public int ListId { get; internal set; } = -1;
 
     public int StopIndex { get; internal set; }
 
@@ -178,6 +179,17 @@ public sealed partial class Train
     public long ProfitThisYear { get; internal set; }
 
     public long ProfitLastYear { get; internal set; }
+
+    /// <summary>Traffic carried this year (feature 023 FR-016).</summary>
+    public VehicleTraffic Traffic { get; internal set; }
+
+    public VehicleTraffic TrafficLastYear { get; internal set; }
+
+    /// <summary>Whether a full previous year of statistics exists.</summary>
+    public bool HasLastYear { get; internal set; }
+
+    /// <summary>Tick of its last departure from its first destination, −1 none (spacing round trip).</summary>
+    internal long LastLoopStart { get; set; } = -1;
 
     // Derived from the parts (not hashed).
     public int Length { get; internal set; }
@@ -365,7 +377,7 @@ public sealed partial class Train
             h.Append(part.Hold);
         }
 
-        h.Append(Line);
+        h.Append(ListId);
         h.Append(StopIndex);
         h.Append(Depot);
         h.Append(HomeDepot);
@@ -401,5 +413,9 @@ public sealed partial class Train
         h.Append(BreakdownTicks);
         h.Append(ProfitThisYear);
         h.Append(ProfitLastYear);
+        Traffic.AppendTo(h);
+        TrafficLastYear.AppendTo(h);
+        h.Append(HasLastYear ? 1 : 0);
+        h.Append(LastLoopStart);
     }
 }

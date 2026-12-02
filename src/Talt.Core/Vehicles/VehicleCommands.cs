@@ -186,9 +186,9 @@ public sealed record CloneVehicleCommand(int CompanyId, int VehicleId) : ISimula
         var id = VehicleCommand.Purchase(simulation, CompanyId, depot, model, cargo, price);
         var copy = system.SlotOf(id);
         system.SetServiceInterval(copy, system.ServiceIntervalAt(slot));
-        if (system.LineAt(slot) >= 0)
+        if (system.ListAt(slot) >= 0)
         {
-            system.AssignLine(copy, system.LineAt(slot));
+            system.ShareList(copy, system.ListAt(slot)); // Feature 023: the copy starts with the same destinations.
         }
     }
 
@@ -228,7 +228,8 @@ public sealed record StartVehicleCommand(int CompanyId, int VehicleId, bool Star
     public CommandResult Validate(GameSimulation simulation)
     {
         ArgumentNullException.ThrowIfNull(simulation);
-        var reason = VehicleCommand.OwnVehicle(simulation, CompanyId, VehicleId, out _, out _);
+        var reason = VehicleCommand.OwnVehicle(simulation, CompanyId, VehicleId, out var system, out var slot);
+        reason ??= Start && system.ListAt(slot) < 0 ? ConstructionReasons.NoDestinations : null;
         return reason is null ? CommandResult.Success : VehicleCommand.Rejected(reason);
     }
 

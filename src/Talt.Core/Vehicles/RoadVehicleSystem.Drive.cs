@@ -67,7 +67,6 @@ public sealed partial class RoadVehicleSystem
 
         (_hot, _next) = (_next, _hot);
 
-        Lines.InvalidateOpenDistances();
 
         // Phase 2: lane lists. All leavers first, then all arrivals, so a list never holds a stale member while
         // another is inserted (research R7). Batches hold their slots in order, so this is slot order.

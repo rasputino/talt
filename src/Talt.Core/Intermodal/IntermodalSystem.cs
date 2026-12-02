@@ -17,7 +17,6 @@ public sealed partial class IntermodalSystem : IStateHashable, ILinkSource
     private readonly List<IntermodalVehicle> _vehicles = [];
     private readonly Dictionary<int, IntermodalVehicle> _byId = [];
     private readonly SortedList<int, AirportOperations> _airports = [];
-    private readonly SortedList<(int Line, bool Air), long> _departures = [];
     private readonly List<int> _linkRoute = [];
     private readonly Dictionary<(int Line, int Cargo), (int Speed, int Capacity)> _lineSupply = [];
     private IntermodalMotion[] _motion = new IntermodalMotion[16];
@@ -28,12 +27,12 @@ public sealed partial class IntermodalSystem : IStateHashable, ILinkSource
 
     private TerminalRegistry Terminals => _game.Construction!.Terminals;
     private MapData Map => _game.Construction!.Map;
-    private LineRegistry Lines => _game.RoadVehicles!.Lines;
+    private DestinationListRegistry Lists => _game.RoadVehicles!.Lists;
     private IntermodalRules Rules => Terminals.Rules;
     public int Count => _vehicles.Count;
     public int Version { get; private set; }
     public bool EverUsed => _nextId > 1;
-    public int LinkVersion => EverUsed ? unchecked(Version + Lines.Version + Terminals.Water.Version) : 0;
+    public int LinkVersion => EverUsed ? unchecked(Version + Lists.Version + Terminals.Water.Version) : 0;
     public IntermodalVehicle At(int slot) => _vehicles[slot];
     public IntermodalVehicle? Find(int id) => _byId.GetValueOrDefault(id);
     public AirportTraffic AirportTraffic(int stationId) => _airports.TryGetValue(stationId, out var airport) ? airport.Traffic : default;
@@ -53,25 +52,26 @@ public sealed partial class IntermodalSystem : IStateHashable, ILinkSource
         return true;
     }
 
-    internal void OnTerminalRemoved(int stationId) => _airports.Remove(stationId);
-
-    internal void ResetDispatch(int line)
+    /// <summary>A terminal is demolished: it leaves every ship's and aircraft's list (spec FR-006).</summary>
+    internal void OnTerminalRemoved(int stationId)
     {
-        _departures.Remove((line, false));
-        _departures.Remove((line, true));
-    }
-
-    internal void OnLineDeleted(int line)
-    {
-        ResetDispatch(line);
+        _airports.Remove(stationId);
+        Span<Destination> rows = stackalloc Destination[DestinationListRegistry.MaxDestinations];
         foreach (var v in _vehicles)
         {
-            if (v.LineId != line) continue;
-            v.Motion.Line = -1;
-            if (v.Phase is IntermodalPhase.Servicing or IntermodalPhase.WaitingForDeparture || v.Phase == IntermodalPhase.NoRoute && AtCurrentTerminal(v))
-                Park(v);
+            var current = Lists.RowsOf(v.ListId);
+            var kept = 0;
+            foreach (var row in current)
+            {
+                if (row.StationId != stationId) rows[kept++] = row;
+            }
+
+            if (kept != current.Length) ReplaceList(v, rows[..DestinationSequence.Normalize(rows, kept)]);
         }
     }
+
+    /// <summary>The service mode of a vehicle's lists.</summary>
+    internal ServiceMode ModeOf(IntermodalVehicle v) => Rules.Models[v.Model].IsAircraft ? ServiceMode.Aircraft : ServiceMode.Ship;
 
     internal bool BlocksWaterTile(int tile)
     {
@@ -115,7 +115,7 @@ public sealed partial class IntermodalSystem : IStateHashable, ILinkSource
         var v = Add(_nextId++, companyId, model, cargo, price);
         v.Motion = new IntermodalMotion
         {
-            Station = station, Target = -1, Line = -1, Gate = -1, Runway = -1, StopIndex = -1,
+            Station = station, Target = -1, List = -1, Gate = -1, Runway = -1, StopIndex = -1,
             Tile = facility.AccessTile, RouteVersion = -1, PurchaseDay = _game.Date.DayNumber,
         };
         Place(v, facility.AccessTile);
@@ -134,18 +134,47 @@ public sealed partial class IntermodalSystem : IStateHashable, ILinkSource
         return vehicle;
     }
 
-    internal string? CheckOrders(int company, int vehicleId, int lineId, bool sale)
+    internal string? CheckSale(int company, int vehicleId)
     {
         var reason = CheckEditable(company, vehicleId);
         if (reason is not null) return reason;
         var vehicle = _byId[vehicleId];
-        var stranded = vehicle.Phase == IntermodalPhase.NoRoute;
-        if (stranded && (sale || lineId < 0) && !AtCurrentTerminal(vehicle)) return ConstructionReasons.NotInDepot;
-        if (sale) return vehicle.Hold.Total != 0 ? ConstructionReasons.HoldNotEmpty : null;
-        if (lineId == -1) return null;
-        if (!Lines.Exists(lineId)) return ConstructionReasons.NoLine;
-        if (Lines.OwnerOf(lineId) != company) return ConstructionReasons.OwnedByOther;
-        return StopProblem(vehicle, lineId);
+        if (vehicle.Phase == IntermodalPhase.NoRoute && !AtCurrentTerminal(vehicle)) return ConstructionReasons.NotInDepot;
+        return vehicle.Hold.Total != 0 ? ConstructionReasons.HoldNotEmpty : null;
+    }
+
+    /// <summary>Why <paramref name="station"/> cannot be a destination of vehicle <paramref name="v"/>, or null (feature 021, 023).</summary>
+    internal string? DestinationProblem(IntermodalVehicle v, int station)
+    {
+        if (!Terminals.TryGetStation(station, out var facility) || facility.Owner != v.Owner) return ConstructionReasons.StopIncompatible;
+        var problem = Incompatibility(Rules.Models[v.Model], facility);
+        return problem == ConstructionReasons.WrongKind ? ConstructionReasons.StopIncompatible : problem;
+    }
+
+    /// <summary>Gives the vehicle a new destination list (normalized rows) and retargets it (research R5).</summary>
+    internal void ReplaceList(IntermodalVehicle v, ReadOnlySpan<Destination> rows)
+    {
+        ref var m = ref v.Motion;
+        m.List = Lists.Replace(m.List, v.Owner, ModeOf(v), rows, m.StopIndex, out var index);
+        m.StopIndex = index;
+        foreach (var row in rows)
+        {
+            if (Terminals.TryGetStation(row.StationId, out var f) && f.Runways > 0) EnsureAirport(f);
+        }
+
+        // In service the visit re-finds its row (Service); at sea or in the air the vehicle reaches its target first;
+        // a stranded ship re-plans when the list version changes (Tick).
+        Version++;
+    }
+
+    /// <summary>A copy of another vehicle: shares its list from the start (research R4).</summary>
+    internal void ShareList(IntermodalVehicle v, int listId)
+    {
+        Lists.Retain(listId);
+        Lists.Release(v.ListId);
+        v.Motion.List = listId;
+        v.Motion.StopIndex = -1;
+        Version++;
     }
 
     private string? CheckEditable(int company, int id)
@@ -157,49 +186,16 @@ public sealed partial class IntermodalSystem : IStateHashable, ILinkSource
             or IntermodalPhase.NoRoute ? null : ConstructionReasons.VehicleInTheWay;
     }
 
-    internal string? CheckNewLine(int company, int vehicleId, IReadOnlyList<int> stations)
-    {
-        var reason = CheckEditable(company, vehicleId);
-        if (reason is not null) return reason;
-        var model = Rules.Models[_byId[vehicleId].Model];
-        var hasDifferentStations = false;
-        for (var i = 0; i < stations.Count; i++)
-        {
-            var station = stations[i];
-            if (!Terminals.TryGetStation(station, out var f) || f.Owner != company)
-                return ConstructionReasons.WrongKind;
-            if (Incompatibility(model, f) is { } problem) return problem;
-            hasDifferentStations |= station != stations[0];
-        }
-
-        return hasDifferentStations ? null : ConstructionReasons.IntermodalNeedsStops;
-    }
-
-    /// <summary>Why <paramref name="station"/> cannot be added to a line that ships or aircraft serve, or null.</summary>
-    internal string? CheckAddedStop(int line, int station)
-    {
-        foreach (var v in _vehicles)
-        {
-            if (v.LineId != line) continue;
-            if (!Terminals.TryGetStation(station, out var facility) || facility.Owner != v.Owner)
-                return ConstructionReasons.StopIncompatible;
-            if (Incompatibility(Rules.Models[v.Model], facility) is { } problem)
-                return problem == ConstructionReasons.WrongKind ? ConstructionReasons.StopIncompatible : problem;
-        }
-
-        return null;
-    }
-
     private bool ValidStops(IntermodalVehicle v, int line) => StopProblem(v, line) is null;
 
     private string? StopProblem(IntermodalVehicle v, int line)
     {
-        var count = Lines.StopCount(line);
+        var count = Lists.StopCount(line);
         if (count < 2) return ConstructionReasons.IntermodalNeedsStops;
         var model = Rules.Models[v.Model];
         for (var i = 0; i < count; i++)
         {
-            if (!Terminals.TryGetStation(Lines.StopAt(line, i).StationId, out var f) || f.Owner != v.Owner)
+            if (!Terminals.TryGetStation(Lists.StopAt(line, i).StationId, out var f) || f.Owner != v.Owner)
                 return ConstructionReasons.WrongKind;
             if (Incompatibility(model, f) is { } problem) return problem;
         }
@@ -222,33 +218,6 @@ public sealed partial class IntermodalSystem : IStateHashable, ILinkSource
         }
 
         return airport;
-    }
-
-    internal void Assign(int id, int line)
-    {
-        var v = _byId[id];
-        var resumeAtSea = v.Phase == IntermodalPhase.NoRoute && !AtCurrentTerminal(v);
-        Park(v);
-        v.Motion.Line = line;
-        v.Motion.StopIndex = -1;
-        if (line >= 0)
-        {
-            for (var i = 0; i < Lines.StopCount(line); i++)
-            {
-                var station = Lines.StopAt(line, i).StationId;
-                if (station == v.StationId && v.Motion.StopIndex < 0) v.Motion.StopIndex = i;
-                if (Terminals.TryGetStation(station, out var f) && f.Runways > 0) EnsureAirport(f);
-            }
-        }
-
-        if (resumeAtSea)
-        {
-            v.Motion.StopIndex = 0;
-            v.Motion.Target = Lines.StopAt(line, 0).StationId;
-            PlanWater(v);
-        }
-
-        Version++;
     }
 
     private bool AtCurrentTerminal(IntermodalVehicle v) =>
@@ -274,6 +243,8 @@ public sealed partial class IntermodalSystem : IStateHashable, ILinkSource
     {
         var v = _byId[id];
         Park(v);
+        Lists.Release(v.ListId);
+        v.Motion.List = -1;
         _game.Construction!.FindCompany(v.Owner)!.Book(LedgerCategory.VehiclePurchase, v.CurrentValue);
         _game.Finance!.RunningCosts.Unregister(v.RunningHandle);
         _byId.Remove(id);
@@ -303,6 +274,9 @@ public sealed partial class IntermodalSystem : IStateHashable, ILinkSource
                 {
                     v.ProfitLastYear = v.ProfitThisYear;
                     v.ProfitThisYear = 0;
+                    v.TrafficLastYear = v.Traffic;
+                    v.Traffic = default;
+                    v.HasLastYear = true;
                 }
             }
         }
@@ -316,36 +290,32 @@ public sealed partial class IntermodalSystem : IStateHashable, ILinkSource
         return v.PurchasePrice * percent / 100;
     }
 
-    private void RecordProfit(IntermodalVehicle v, long value)
-    {
-        v.ProfitThisYear = Money.Add(v.ProfitThisYear, value);
-        Lines.RecordProfit(v.LineId, value);
-    }
+    private static void RecordProfit(IntermodalVehicle v, long value) => v.ProfitThisYear = Money.Add(v.ProfitThisYear, value);
 
-    /// <summary>Contributes operating lines for destination cargo, including transfers across modes.</summary>
+    /// <summary>Contributes operating routes (shared destination lists) for destination cargo, including transfers across modes.</summary>
     public void CollectLinks(LinkCollector collector)
     {
         ArgumentNullException.ThrowIfNull(collector);
         _lineSupply.Clear();
         foreach (var v in _vehicles)
         {
-            var count = Lines.StopCount(v.LineId);
-            if (count < 2 || !ValidStops(v, v.LineId)) continue;
+            var count = Lists.StopCount(v.ListId);
+            if (count < 2 || !ValidStops(v, v.ListId)) continue;
             var model = Rules.Models[v.Model];
-            var key = (v.LineId, v.Cargo);
-            if (!_lineSupply.TryGetValue(key, out var supply) && !model.IsAircraft && !ConnectedByWater(v.LineId, count)) continue;
+            var key = (v.ListId, v.Cargo);
+            if (!_lineSupply.TryGetValue(key, out var supply) && !model.IsAircraft && !ConnectedByWater(v.ListId, count)) continue;
             _lineSupply[key] = (supply.Capacity > 0 ? Math.Min(supply.Speed, model.SpeedKmh) : model.SpeedKmh,
                 (int)Math.Min(int.MaxValue, (long)supply.Capacity + model.Capacity));
         }
 
         foreach (var ((line, cargo), supply) in _lineSupply)
         {
-            var count = Lines.StopCount(line);
+            var count = Lists.StopCount(line);
             var pace = (int)(1000L * FixedMath.TicksPerSecond * _game.RoadVehicles!.Rules.KmhPerTileSecond / supply.Speed);
-            collector.BeginLine(Lines.OwnerOf(line), cargo, pace, supply.Capacity);
+            collector.BeginLine(Lists.OwnerOf(line), cargo, pace, supply.Capacity);
             for (var i = 0; i < count; i++)
             {
-                var stop = Lines.StopAt(line, i);
+                var stop = Lists.StopAt(line, i);
                 collector.AddStop(stop.StationId, stop.Rule is StopRule.LoadIfAvailable or StopRule.FullLoad, stop.Rule != StopRule.NoLoading);
             }
 
@@ -355,10 +325,10 @@ public sealed partial class IntermodalSystem : IStateHashable, ILinkSource
 
     private bool ConnectedByWater(int line, int count)
     {
-        Terminals.TryGetStation(Lines.StopAt(line, count - 1).StationId, out var previous);
+        Terminals.TryGetStation(Lists.StopAt(line, count - 1).StationId, out var previous);
         for (var i = 0; i < count; i++)
         {
-            Terminals.TryGetStation(Lines.StopAt(line, i).StationId, out var current);
+            Terminals.TryGetStation(Lists.StopAt(line, i).StationId, out var current);
             if (!Terminals.Water.TryFindRoute(previous.AccessTile, current.AccessTile, _linkRoute)) return false;
             previous = current;
         }

@@ -186,11 +186,11 @@ public sealed partial class RoadVehicleSystem
         _hot[slot].RouteIndex = 0;
     }
 
-    /// <summary>Sets the target to the line's current stop (after advancing when asked), skipping stops it cannot use.</summary>
+    /// <summary>Sets the target to the list's current destination (after advancing when asked), skipping stops it cannot use.</summary>
     private void ChooseNextTarget(int slot, bool advance)
     {
-        var line = _line[slot];
-        var count = line >= 0 && Lines.Exists(line) ? Lines.StopCount(line) : 0;
+        var line = _list[slot];
+        var count = Lists.StopCount(line);
         if (count == 0)
         {
             ClearTarget(slot);
@@ -201,7 +201,7 @@ public sealed partial class RoadVehicleSystem
         var kind = Rules.Models[_model[slot]].Kind;
         for (var tries = 0; tries < count; tries++)
         {
-            var stationId = Lines.StopAt(line, index).StationId;
+            var stationId = Lists.StopAt(line, index).StationId;
             if (FindPiece(slot, stationId, kind, out var tile, out var form))
             {
                 _stopIndex[slot] = index;
@@ -452,19 +452,7 @@ public sealed partial class RoadVehicleSystem
     {
         _stationsVersion = _stations.Version;
         _depotsVersion = Depots.Version;
-        for (var i = 0; i < Lines.Count; i++)
-        {
-            var line = Lines.IdAt(i);
-            for (var s = Lines.StopCount(line) - 1; s >= 0; s--)
-            {
-                var station = Lines.StopAt(line, s).StationId;
-                if (_stations.SlotOf(station) < 0)
-                {
-                    Lines.RemoveStation(station);
-                    s = Lines.StopCount(line);
-                }
-            }
-        }
+        DropRemovedStations();
 
         for (var slot = 0; slot < Count; slot++)
         {
@@ -476,7 +464,7 @@ public sealed partial class RoadVehicleSystem
             };
             if (!valid && !_hot[slot].Has(RoadVehicleBits.AtStop))
             {
-                var stopCount = _line[slot] >= 0 && Lines.Exists(_line[slot]) ? Lines.StopCount(_line[slot]) : 0;
+                var stopCount = Lists.StopCount(_list[slot]);
                 if (_stopIndex[slot] >= stopCount)
                 {
                     _stopIndex[slot] = 0;
@@ -488,6 +476,29 @@ public sealed partial class RoadVehicleSystem
             {
                 _hot[slot].Flags &= ~RoadVehicleBits.AtStop;
                 ChooseNextTarget(slot, advance: true);
+            }
+        }
+    }
+
+    /// <summary>Removed stations leave every vehicle's list (spec FR-006); vehicles heading there go on to the next row.</summary>
+    private void DropRemovedStations()
+    {
+        Span<Destination> rows = stackalloc Destination[DestinationListRegistry.MaxDestinations];
+        for (var slot = 0; slot < Count; slot++)
+        {
+            var current = Lists.RowsOf(_list[slot]);
+            var kept = 0;
+            foreach (var row in current)
+            {
+                if (_stations.SlotOf(row.StationId) >= 0)
+                {
+                    rows[kept++] = row;
+                }
+            }
+
+            if (kept != current.Length)
+            {
+                ReplaceList(slot, rows[..DestinationSequence.Normalize(rows, kept)]);
             }
         }
     }
@@ -506,13 +517,19 @@ public sealed partial class RoadVehicleSystem
             return;
         }
 
-        if (_targetKind[slot] != VehicleTargetKind.Stop || _line[slot] < 0 || !Lines.Exists(_line[slot]))
+        if (_targetKind[slot] != VehicleTargetKind.Stop || !Lists.Exists(_list[slot]))
         {
             ClearTarget(slot);
             return;
         }
 
         StationArrival?.Invoke(_owner[slot], _targetId[slot]);
+        if (_lastLoopStart[slot] >= 0 && _stopIndex[slot] == 0 && Lists.StopAt(_list[slot], 0).StationId == _targetId[slot])
+        {
+            Lists.RecordLoop(_list[slot], _tick - _lastLoopStart[slot]); // Back at the first destination (research R7).
+            _lastLoopStart[slot] = -1;
+        }
+
         h.Flags |= RoadVehicleBits.AtStop;
         h.StillTicks = 0;
         var model = Rules.Models[_model[slot]];
@@ -535,7 +552,6 @@ public sealed partial class RoadVehicleSystem
                 // Feature 013 (research R12): transfer credits move profit between the legs of a trip, never money.
                 var earned = _finance.TotalPaid - paidBefore - result.CreditDelivered + result.CreditEarned;
                 _profitThisYear[slot] = Money.Add(_profitThisYear[slot], earned);
-                Lines.RecordProfit(_line[slot], earned);
             }
 
             if (result.Delivered > 0)
@@ -553,10 +569,15 @@ public sealed partial class RoadVehicleSystem
 
     private StopRule CurrentRule(int slot)
     {
-        var line = _line[slot];
-        return line >= 0 && Lines.Exists(line) && _stopIndex[slot] < Lines.StopCount(line)
-            ? Lines.StopAt(line, _stopIndex[slot]).Rule
-            : StopRule.LoadIfAvailable;
+        var list = _list[slot];
+        if (_stopIndex[slot] >= Lists.StopCount(list))
+        {
+            return StopRule.LoadIfAvailable;
+        }
+
+        var row = Lists.StopAt(list, _stopIndex[slot]);
+        // The list changed during the visit and no longer has this station here: finish and leave (spec FR-007).
+        return _hot[slot].Has(RoadVehicleBits.AtStop) && row.StationId != _targetId[slot] ? StopRule.NoLoading : row.Rule;
     }
 
     private void LoadStep(int slot)
@@ -577,7 +598,7 @@ public sealed partial class RoadVehicleSystem
         }
 
         var loaded = _stations.Load(_targetId[slot], _cargo[slot], Math.Min(model.LoadPerStep, space), _hold[slot], model.SpeedKmh, NextStopStation(slot));
-        Lines.RecordBoarding(_line[slot], loaded, _content.Cargo(_cargo[slot]).Category == Content.CargoCategory.Passenger);
+        _traffic[slot] = _traffic[slot].WithBoarding(loaded, _content.Cargo(_cargo[slot]).Category == Content.CargoCategory.Passenger);
         if (loaded > 0 || rule == StopRule.FullLoad)
         {
             _loadTimer[slot] = Rules.LoadIntervalTicks;
@@ -589,9 +610,16 @@ public sealed partial class RoadVehicleSystem
 
     private void Depart(int slot)
     {
-        if (_stopIndex[slot] == 0 && !Lines.TryDispatch(_line[slot], _targetId[slot], _tick, rail: false))
+        if (_stopIndex[slot] == 0 && Lists.StopCount(_list[slot]) > 0 && Lists.StopAt(_list[slot], 0).StationId == _targetId[slot])
         {
-            return;
+            // Automatic spacing at the first destination (spec FR-017a/b, research R7).
+            if (Lists.SpacingWait(_list[slot], _tick) > 0)
+            {
+                return;
+            }
+
+            Lists.RecordDeparture(_list[slot], _tick);
+            _lastLoopStart[slot] = _tick;
         }
 
         _hot[slot].Flags &= ~RoadVehicleBits.AtStop;
@@ -600,9 +628,7 @@ public sealed partial class RoadVehicleSystem
             _orders[slot] |= VehicleOrders.ServiceDue;
         }
 
-        _stopIndex[slot] = _line[slot] >= 0 && Lines.Exists(_line[slot]) && Lines.StopCount(_line[slot]) > 0
-            ? (_stopIndex[slot] + 1) % Lines.StopCount(_line[slot])
-            : 0;
+        _stopIndex[slot] = Lists.StopCount(_list[slot]) > 0 ? (_stopIndex[slot] + 1) % Lists.StopCount(_list[slot]) : 0;
         if ((_orders[slot] & (VehicleOrders.ServiceDue | VehicleOrders.SendToDepot | VehicleOrders.Repair)) != 0 && TargetNearestDepot(slot))
         {
             return;

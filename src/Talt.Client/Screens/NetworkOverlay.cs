@@ -86,7 +86,7 @@ internal sealed class NetworkOverlay : Widget
 
             if (Routing)
             {
-                ContinueRoutes(vehicles.Lines);
+                ContinueRoutes(vehicles.Lists);
             }
         }
 
@@ -151,26 +151,33 @@ internal sealed class NetworkOverlay : Widget
         Routing = true;
         for (var slot = 0; slot < vehicles.Count; slot++)
         {
-            var line = vehicles.LineAt(slot);
-            _modes[line] = _modes.GetValueOrDefault(line) | (vehicles.ModelAt(slot).Kind == StationPieceKind.Bus ? 1 : 2);
+            var list = vehicles.ListAt(slot);
+            _modes[list] = _modes.GetValueOrDefault(list) | (vehicles.ModelAt(slot).Kind == StationPieceKind.Bus ? 1 : 2);
         }
 
         for (var slot = 0; slot < trains.Count; slot++)
         {
             var train = trains.TrainAt(slot);
-            _modes[train.Line] = _modes.GetValueOrDefault(train.Line) | (train.Electric ? 8 : 4);
+            _modes[train.ListId] = _modes.GetValueOrDefault(train.ListId) | (train.Electric ? 8 : 4);
         }
+
         if (_simulation.Intermodal is { } fleet)
         {
             for (var slot = 0; slot < fleet.Count; slot++)
             {
                 var v = fleet.At(slot);
-                _modes[v.LineId] = _modes.GetValueOrDefault(v.LineId) | (_state.Terminals.Rules.Models[v.Model].IsAircraft ? 32 : 16);
+                _modes[v.ListId] = _modes.GetValueOrDefault(v.ListId) | (_state.Terminals.Rules.Models[v.Model].IsAircraft ? 32 : 16);
             }
         }
     }
 
-    private void ContinueRoutes(LineRegistry lines)
+    /// <summary>A route's colour index, derived from its list hash so it stays the same while the list lives (research R9).</summary>
+    internal static int ColorIndex(ulong hash) => (int)(hash % (ulong)LineColors.Length);
+
+    /// <summary>The colour a route is drawn with.</summary>
+    internal static UiColor RouteColor(ulong hash) => LineColors[ColorIndex(hash)];
+
+    private void ContinueRoutes(DestinationListRegistry lines)
     {
         // Yield between legs so editing a large network does not run every search in one frame.
         var start = Stopwatch.GetTimestamp();
@@ -189,7 +196,7 @@ internal sealed class NetworkOverlay : Widget
             HasLines |= owned;
             if (count >= 2 && owned)
             {
-                RouteLeg(line, lines.ColorOf(line), lines.StopAt(line, _nextStop).StationId,
+                RouteLeg(line, ColorIndex(lines.HashOf(line)), lines.StopAt(line, _nextStop).StationId,
                     lines.StopAt(line, (_nextStop + 1) % count).StationId);
                 _nextStop++;
             }

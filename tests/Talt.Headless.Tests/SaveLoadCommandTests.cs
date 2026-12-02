@@ -33,4 +33,14 @@ public class SaveLoadCommandTests
         Assert.False(HeadlessArguments.TryParse(["load", "--ticks", "10"], out _, out var error));
         Assert.Contains("save file", error, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Replaying_a_session_from_before_destination_lists_gives_a_clear_error()
+    {
+        // The tool prints the message of this exception and exits with code 2 (feature 023, T026).
+        const string json = """{"formatVersion":1,"settings":{},"entries":[{"tick":1,"type":"createLine","command":{}}]}""";
+        var error = Assert.Throws<NotSupportedException>(() => Talt.Core.Commands.RecordedSession.FromJson(json));
+        Assert.Contains("format 1", error.Message, StringComparison.Ordinal);
+        Assert.Contains("destinations", error.Message, StringComparison.Ordinal);
+    }
 }

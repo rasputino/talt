@@ -49,10 +49,7 @@ public sealed class EarningTests
             buses[i] = vehicles.LastCreatedId;
         }
 
-        Assert.True(kit.Run(new CreateLineCommand(Company.PlayerId, [a, b], buses[0])).Succeeded, kit.Last.ReasonCode);
-        var line = vehicles.Lines.IdAt(0);
-        Assert.True(kit.Run(new AssignLineCommand(Company.PlayerId, buses[1], line)).Succeeded);
-        Assert.True(kit.Run(new AssignLineCommand(Company.PlayerId, buses[2], line)).Succeeded);
+        DestinationsKit.Give(kit.Simulation, kit.Run, FleetKind.Road, [a, b], buses);
         kit.Simulation.Finance!.Events.Clear();
         var sawVehicleIncome = false;
         for (var day = 0; day < 90; day++)
@@ -89,11 +86,7 @@ public sealed class EarningTests
             }
 
             var vehicles = kit.Simulation.RoadVehicles!;
-            kit.Run(new CreateLineCommand(Company.PlayerId, [a, b], vehicles.IdAt(0)));
-            for (var s = 1; s < vehicles.Count; s++)
-            {
-                kit.Run(new AssignLineCommand(Company.PlayerId, vehicles.IdAt(s), vehicles.Lines.IdAt(0)));
-            }
+            DestinationsKit.Give(kit.Simulation, kit.Run, FleetKind.Road, [a, b], [.. Enumerable.Range(0, vehicles.Count).Select(vehicles.IdAt)]);
 
             kit.Days(60, parallel);
             return kit.Simulation.ComputeFingerprint();

@@ -11,7 +11,7 @@ namespace Talt.Core.Tests.Demand;
 /// independent tally of every delivery and of every bus's earnings reconciles the company's monthly and annual final
 /// deliveries and each line's operating result, across month and year boundaries.
 /// </summary>
-public sealed class LineReconciliationTests
+public sealed class RouteReconciliationTests
 {
     private sealed class Tally(IDeliveryListener? inner, GameSimulation simulation, int origin, int destination) : IDeliveryListener
     {
@@ -93,17 +93,19 @@ public sealed class LineReconciliationTests
         var lastYear = new Dictionary<int, long>();
         for (var slot = 0; slot < vehicles.Count; slot++)
         {
-            var line = vehicles.LineAt(slot);
+            var line = vehicles.ListAt(slot);
             thisYear[line] = thisYear.GetValueOrDefault(line) + vehicles.ProfitThisYearAt(slot);
             lastYear[line] = lastYear.GetValueOrDefault(line) + vehicles.ProfitLastYearAt(slot);
         }
 
+        var routes = new RouteSummaries();
+        routes.Refresh(d.Kit.Simulation);
         foreach (var line in new[] { d.LineAB, d.LineBC })
         {
-            Assert.Equal(thisYear[line], vehicles.Lines.CurrentYear(line).Profit);
-            Assert.True(vehicles.Lines.HasPreviousYear(line));
-            Assert.Equal(lastYear[line], vehicles.Lines.PreviousYear(line).Profit);
-            Assert.True(vehicles.Lines.PreviousYear(line).Passengers + vehicles.Lines.CurrentYear(line).Passengers > 0);
+            Assert.Equal(thisYear[line], routes[line].Current.Profit);
+            Assert.True(routes[line].HasPrevious);
+            Assert.Equal(lastYear[line], routes[line].Previous.Profit);
+            Assert.True(routes[line].Previous.Passengers + routes[line].Current.Passengers > 0);
         }
     }
 

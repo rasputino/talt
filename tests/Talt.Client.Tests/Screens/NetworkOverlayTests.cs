@@ -21,8 +21,8 @@ public sealed class NetworkOverlayTests
             Seed: rail ? 3 : 2, SeedVehicles: rail ? 0 : 4, SeedTrains: rail ? 2 : 0)), new SessionOptions(), true);
         game.Simulation.ProcessPendingCommands();
         var vehicles = game.Simulation.RoadVehicles!;
-        var lines = vehicles.Lines;
-        var line = rail ? game.Simulation.Trains!.TrainAt(0).Line : vehicles.LineAt(0);
+        var lines = vehicles.Lists;
+        var line = rail ? game.Simulation.Trains!.TrainAt(0).ListId : vehicles.ListAt(0);
         var origin = lines.StopAt(line, 0).StationId;
         var destination = lines.StopAt(line, 1).StationId;
         var router = new LineOverlayRouter(game.Construction, game.Simulation.Stations!);
@@ -118,7 +118,9 @@ public sealed class NetworkOverlayTests
             Frame();
             Assert.False(Message("map.routes.offscreen"));
             Assert.True(overlay.RoutesInView);
-            Assert.Contains(draw.Vertices.ToArray(), v => v.Color == UiColor.Parse("#00B8D4").Packed && v.Local == Vector2.Zero);
+            var lists = session.RoadVehicles!.Lists;
+            var colors = Enumerable.Range(0, lists.Count).Select(i => NetworkOverlay.RouteColor(lists.HashOf(lists.IdAt(i))).Packed).ToHashSet();
+            Assert.Contains(draw.Vertices.ToArray(), v => colors.Contains(v.Color) && v.Local == Vector2.Zero); // Colours follow the list hash (feature 023).
         }
 
         Click("map.traffic");

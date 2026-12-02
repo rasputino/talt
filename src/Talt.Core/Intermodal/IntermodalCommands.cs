@@ -46,37 +46,6 @@ public sealed record BuyIntermodalVehicleCommand(int CompanyId, int StationId, s
         e.GetProperty("stationId").GetInt32(), e.GetProperty("model").GetString() ?? "", e.GetProperty("cargo").GetString() ?? "");
 }
 
-/// <summary>Assigns a shared line to a vehicle in port or at an airport. A line ID of −1 parks it.</summary>
-public sealed record AssignIntermodalLineCommand(int CompanyId, int VehicleId, int LineId) : ISimulationCommand
-{
-    public const string Type = "assignIntermodalLine";
-    public string TypeName => Type;
-
-    public CommandResult Validate(GameSimulation simulation)
-    {
-        ArgumentNullException.ThrowIfNull(simulation);
-        return IntermodalCommand.Result(simulation.Intermodal is { } system ?
-            system.CheckOrders(CompanyId, VehicleId, LineId, false) : ConstructionReasons.NoMap);
-    }
-
-    public void Apply(GameSimulation simulation)
-    {
-        ArgumentNullException.ThrowIfNull(simulation);
-        simulation.Intermodal!.Assign(VehicleId, LineId);
-    }
-
-    public void WriteProperties(Utf8JsonWriter writer)
-    {
-        ArgumentNullException.ThrowIfNull(writer);
-        writer.WriteNumber("companyId", CompanyId);
-        writer.WriteNumber("vehicleId", VehicleId);
-        writer.WriteNumber("lineId", LineId);
-    }
-
-    internal static AssignIntermodalLineCommand Read(JsonElement e) => new(e.GetProperty("companyId").GetInt32(),
-        e.GetProperty("vehicleId").GetInt32(), e.GetProperty("lineId").GetInt32());
-}
-
 /// <summary>Sells an empty vehicle at a terminal.</summary>
 public sealed record SellIntermodalVehicleCommand(int CompanyId, int VehicleId) : ISimulationCommand
 {
@@ -87,7 +56,7 @@ public sealed record SellIntermodalVehicleCommand(int CompanyId, int VehicleId) 
     {
         ArgumentNullException.ThrowIfNull(simulation);
         return IntermodalCommand.Result(simulation.Intermodal is { } system ?
-            system.CheckOrders(CompanyId, VehicleId, -1, true) : ConstructionReasons.NoMap);
+            system.CheckSale(CompanyId, VehicleId) : ConstructionReasons.NoMap);
     }
 
     public void Apply(GameSimulation simulation)

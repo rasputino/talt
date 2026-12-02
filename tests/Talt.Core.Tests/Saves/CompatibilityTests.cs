@@ -42,14 +42,15 @@ public class CompatibilityTests
         Assert.Equal(0x57A77DB781A03625UL, result.Details!.Fingerprint);
         // The town section is version 2 since the town street playtest review: the migration adds the street lattice;
         // the state (and so the fingerprint) of an older save therefore changes on load.
-        Assert.Equal(0x121796EEFB81A4DEUL, result.Simulation!.ComputeFingerprint());
+        // Feature 023 (vehicle destination lists) migrates lines into per-vehicle lists on load, changing it again.
+        Assert.Equal(0x0619DCA76EC821ECUL, result.Simulation!.ComputeFingerprint());
         Assert.Empty(result.Simulation.Construction!.Player.RailReplacements.Rules);
         for (var i = 0; i < 1000; i++)
         {
             result.Simulation.Tick();
         }
 
-        Assert.Equal(0x6B8AD79757AF78BFUL, result.Simulation.ComputeFingerprint());
+        Assert.Equal(0xFE16E24E3D5FBB09UL, result.Simulation.ComputeFingerprint());
     }
 
     [Fact]
@@ -74,7 +75,7 @@ public class CompatibilityTests
         var simulation = result.Simulation!;
         // The file predates the town street lattice (TOWN version 1), so the migrated state differs from the stored
         // fingerprint: the fingerprint of the migrated state is pinned here instead.
-        Assert.Equal(0xE1E438CF74D55F0AUL, simulation.ComputeFingerprint());
+        Assert.Equal(0xCC3039E766FBB6D5UL, simulation.ComputeFingerprint());
         Assert.Empty(simulation.Construction!.Terminals.Facilities);
         Assert.Equal(0, simulation.Intermodal!.Count);
         RoundTrip.AssertContinuesIdentically(simulation, RoundTrip.SaveAndLoad(simulation), 1000);
@@ -84,7 +85,7 @@ public class CompatibilityTests
     public void Current_fixture_matches_its_original_and_continues()
     {
         var original = SaveTestGames.Rich();
-        var path = Fixture("rich-intermodal.talt");
+        var path = Fixture("rich-orders.talt");
         if (Environment.GetEnvironmentVariable("TALT_GENERATE_SAVE_FIXTURE") is { Length: > 0 } destination)
         {
             Assert.True(SaveGame.Save(original, destination, RoundTrip.Details with { IncludeFingerprint = true }).Succeeded);
@@ -104,19 +105,25 @@ public class CompatibilityTests
     }
 
     [Fact]
-    public void First_stop_hold_restores_road_and_rail_release_ticks()
+    public void Spacing_state_of_every_route_survives_a_save()
     {
         var game = SaveTestGames.Rich(ticks: 1800);
-        var lines = game.RoadVehicles!.Lines;
-        var id = lines.IdAt(0);
-        var stop = lines.StopAt(id, 0).StationId;
-        lines.SetIntervalDays(id, 5);
-        Assert.True(lines.TryDispatch(id, stop, game.CurrentTick - 25, rail: true));
-        Assert.True(lines.TryDispatch(id, stop, game.CurrentTick, rail: false));
+        var lists = game.RoadVehicles!.Lists;
+        var id = lists.IdAt(0);
+        lists.RecordDeparture(id, game.CurrentTick - 25);
+        lists.RecordLoop(id, 400);
         var restored = RoundTrip.SaveAndLoad(game);
-        var copy = restored.RoadVehicles!.Lines;
-        Assert.False(copy.TryDispatch(id, stop, game.CurrentTick, rail: true));
-        Assert.False(copy.TryDispatch(id, stop, game.CurrentTick, rail: false));
+        var copy = restored.RoadVehicles!.Lists;
+        for (var i = 0; i < lists.Count; i++)
+        {
+            var list = lists.IdAt(i);
+            Assert.Equal(list, copy.IdAt(i));
+            Assert.Equal(lists.LastDepartureOf(list), copy.LastDepartureOf(list));
+            Assert.Equal(lists.RoundTripOf(list), copy.RoundTripOf(list));
+            Assert.Equal(lists.InServiceOf(list), copy.InServiceOf(list));
+            Assert.Equal(lists.NumberOf(list), copy.NumberOf(list));
+        }
+
         RoundTrip.AssertContinuesIdentically(game, restored, 400, every: 1);
     }
 

@@ -14,7 +14,7 @@ Every command has `companyId`. Reason codes are added to `ConstructionReasons` a
 | `sendToDepot` | vehicleId | `no-vehicle`, `no-depot-reachable` (toggles off when already ordered) |
 | `setVehicleCargo` | vehicleId, cargo | `not-in-depot`, `hold-not-empty`, `cargo-not-allowed` |
 | `setServiceInterval` | vehicleId, days (0–1000) | `no-vehicle`, `invalid-value` |
-| `createLine` | stations (array of ids), vehicleId (−1 none), optional intermodalVehicleId, optional trainId (the train assigned to the new line; written only when set) | `no-station`, `owned-by-other`, `too-many-stops` |
+| `createLine` | stations (array of ids), vehicleId (−1 none) | `no-station`, `owned-by-other`, `too-many-stops` |
 | `deleteLine` | lineId | `no-line` |
 | `renameLine` | lineId, name (≤ 32) | `no-line`, `name-too-long` |
 | `editLineStops` | lineId, op (`add`, `remove`, `move`, `rule`), index, stationId, to, rule | `no-line`, `invalid-index`, `no-station`, `too-many-stops`, `last-stop` |
