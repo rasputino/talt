@@ -1015,8 +1015,11 @@ public sealed partial class TrainSystem
         if (train.StopIndex == 0 && Lists.StopCount(train.ListId) > 0 && Lists.StopAt(train.ListId, 0).StationId == train.TargetId)
         {
             // Automatic spacing at the first destination (spec FR-017a/b, research R7).
-            if (Lists.SpacingWait(train.ListId, _tick) > 0)
+            var wait = Lists.SpacingWait(train.ListId, _tick);
+            if (wait > 0)
             {
+                // Keep loading at the normal step rate while waiting, instead of trying to load and leave every tick.
+                train.Timer = (int)Math.Min(wait, Rules.LoadIntervalTicks);
                 return;
             }
 

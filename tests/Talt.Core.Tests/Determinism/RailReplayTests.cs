@@ -24,7 +24,8 @@ public class RailReplayTests
     // Feature 017 includes attributed line accounts, dispatch clocks, rail passages, and company, station and town histories.
     // Feature 020 includes the first recorded arrival and monthly delivery records.
     // Feature 023 gives each train its own destination list (shared routes) and automatic spacing (909D6B35B268F578 before).
-    private const string ExpectedAtTick3000 = "DDDD0841CF9BAC81";
+    // Feature 023 follow-up: trains waiting for spacing keep the normal loading step rate (DDDD0841CF9BAC81 before).
+    private const string ExpectedAtTick3000 = "C56E3B510FA03261";
 
     private static readonly ScenarioSettings Settings = new(
         Seed: 41,

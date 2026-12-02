@@ -144,6 +144,12 @@ public sealed partial class CargoRouter : IStateHashable, IThreadPoolWorkItem
     /// <summary>Benchmarks: runs the assignment of the problems last built (the worker part of a job).</summary>
     internal void SolveNow() => Compute();
 
+    /// <summary>Tests: a problem last built by <see cref="BuildProblemsNow"/>.</summary>
+    internal RoutingProblem ProblemAt(int index) => _problemPool[index];
+
+    /// <summary>Tests: the routes <see cref="SolveNow"/> computed for problem <paramref name="index"/> (not yet applied).</summary>
+    internal RouteTable SolvedAt(int index) => _nextPool[index];
+
     /// <summary>Benchmarks: true when the router does more than a re-route slice at <paramref name="tick"/>.</summary>
     internal bool WorkDue(long tick) => _buildStage > 0 || (_pendingApplyTick >= 0 && tick >= _pendingApplyTick) || (_pendingApplyTick < 0 && tick >= _nextStartTick);
 

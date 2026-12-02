@@ -141,6 +141,49 @@ public sealed class RouterDeterminismTests
         Assert.True(stations.DirectedDelivered > 0);
     }
 
+    public static TheoryData<string> MigratedFixtures => new() { "rich-modes.talt", "rich-intermodal.talt", "rich-statistics.talt" };
+
+    /// <summary>
+    /// Feature 023 (T049, spec US4): a save from before destination lists builds the same cargo links (stations, time,
+    /// capacity) and solves the same routes as the pre-023 build did from its shared lines (Fixtures/route-links.txt).
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(MigratedFixtures))]
+    public void AMigratedSave_BuildsTheSameLinksAndRoutes_AsBeforeTheMigration(string fixture)
+    {
+        var directory = Path.Combine(AppContext.BaseDirectory, "Saves", "Fixtures");
+        var result = Talt.Core.Saves.SaveGame.Load(Path.Combine(directory, fixture));
+        Assert.True(result.Succeeded, result.Problem);
+        Assert.Equal(Expected(Path.Combine(directory, "route-links.txt"), fixture), RouteDump.Of(result.Simulation!));
+    }
+
+    private static string Expected(string file, string fixture)
+    {
+        var lines = new List<string>();
+        var inside = false;
+        foreach (var line in File.ReadLines(file))
+        {
+            if (line.StartsWith('#') || line.Length == 0)
+            {
+                continue;
+            }
+
+            if (line.EndsWith(':'))
+            {
+                inside = line == fixture + ":";
+                continue;
+            }
+
+            if (inside)
+            {
+                lines.Add(line);
+            }
+        }
+
+        Assert.NotEmpty(lines);
+        return string.Join('\n', lines);
+    }
+
     [Fact]
     public void SteadyStateTicks_WithRouting_AllocateNothing()
     {

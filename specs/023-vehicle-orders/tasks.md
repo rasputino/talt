@@ -169,7 +169,7 @@ migration itself was built in Phase 2 (T017–T019) and the session format chang
 destination, company totals unchanged, statistics zero, and routing links equal to the pre-migration ones (spec US4
 scenarios 1–4).
 
-- [ ] T049 [P] [US4] Add a demand equivalence test (links and routing of a migrated save match those computed before migration) to `tests/Talt.Core.Tests/Demand/RouterDeterminismTests.cs`; rename `LineReconciliationTests.cs` to `RouteReconciliationTests.cs`
+- [X] T049 [P] [US4] Add a demand equivalence test (links and routing of a migrated save match those computed before migration) to `tests/Talt.Core.Tests/Demand/RouterDeterminismTests.cs`; rename `LineReconciliationTests.cs` to `RouteReconciliationTests.cs`
 - [X] T050 [US4] Regenerate goldens: re-record `ci/sessions/windows-reference.json`, update `ci/golden-fingerprints.json` and `tests/Talt.Core.Tests/Determinism/GoldenFingerprintTests.cs`, and run `pwsh ci/check-fingerprints.ps1` (commit message must state the intentional rule change). Also run this task before any intermediate commit after Phase 2 (see "Commit points")
 
 **Checkpoint**: Old saves keep working; the determinism gate passes with the final goldens.
@@ -179,10 +179,10 @@ scenarios 1–4).
 ## Phase 7: Polish & cross-cutting
 
 - [X] T051 [P] Add `benchmarks/Talt.Benchmarks/DestinationBenchmarks.cs` (edit and copy intern cost, `RouteSummaries` for 20 000 vehicles / 200 routes, spacing dispatch) and update `benchmarks/Talt.Benchmarks/RoadVehicleBenchmarks.cs` for the removed line API
-- [ ] T052 [P] Add a routes-window case (20 000 vehicles, 200 routes, scroll to the end) to `benchmarks/Talt.Benchmarks/UiBenchmarks.cs` and check it against the 16.6 ms frame budget (spec SC-005)
-- [ ] T053 Run `DemandBenchmarks`, `VehicleTickBenchmarks`, `TrainBenchmarks`, `SaveLoadBenchmarks`, `DestinationBenchmarks`; compare with T001 (link rebuild ≤ 10 %, tick budgets, zero steady allocation) and update `benchmarks/baselines/` if the plan's numbers change
-- [ ] T054 [P] Update `docs/ARCHITECTURE.md` (vehicles section: lines → destination lists, registry, spacing, statistics, routes window, demand links, save sections, command list, benchmark numbers) and `README.md` if any option changed
-- [ ] T055 [P] Check `docs/SPECKIT_GUIDE.md` roadmap: add feature 023 and note that 017's interval keeping and line management are superseded
+- [X] T052 [P] Add a routes-window case (20 000 vehicles, 200 routes, scroll to the end) to `benchmarks/Talt.Benchmarks/UiBenchmarks.cs` and check it against the 16.6 ms frame budget (spec SC-005)
+- [X] T053 Run `DemandBenchmarks`, `VehicleTickBenchmarks`, `TrainBenchmarks`, `SaveLoadBenchmarks`, `DestinationBenchmarks`; compare with T001 (link rebuild ≤ 10 %, tick budgets, zero steady allocation) and update `benchmarks/baselines/` if the plan's numbers change. Result (2026-12-02, recorded in `docs/ARCHITECTURE.md`): link rebuild −12 %, save/load and trains unchanged; the parallel road tick at 50 000 vehicles rose from 3.35 to 5.15 ms because vehicles held for spacing retried loading every tick; fixed (they now load at the step rate), leaving +12–16 % back-to-back from queues behind held buses (accepted by the developer: held vehicles keep waiting); baselines (CI numbers) not changed
+- [X] T054 [P] Update `docs/ARCHITECTURE.md` (vehicles section: lines → destination lists, registry, spacing, statistics, routes window, demand links, save sections, command list, benchmark numbers) and `README.md` if any option changed
+- [X] T055 [P] Check `docs/SPECKIT_GUIDE.md` roadmap: add feature 023 and note that 017's interval keeping and line management are superseded
 - [X] T056 Run `dotnet build` and `dotnet test --filter "Category!=Gpu"`; fix failures
 - [ ] T057 Ask the developer to run the manual client checks in `specs/023-vehicle-orders/quickstart.md` (all modes, copy, routes window, spacing, old save, Spanish texts) and record the result
 

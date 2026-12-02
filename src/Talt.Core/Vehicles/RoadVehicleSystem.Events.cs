@@ -613,8 +613,11 @@ public sealed partial class RoadVehicleSystem
         if (_stopIndex[slot] == 0 && Lists.StopCount(_list[slot]) > 0 && Lists.StopAt(_list[slot], 0).StationId == _targetId[slot])
         {
             // Automatic spacing at the first destination (spec FR-017a/b, research R7).
-            if (Lists.SpacingWait(_list[slot], _tick) > 0)
+            var wait = Lists.SpacingWait(_list[slot], _tick);
+            if (wait > 0)
             {
+                // Keep loading at the normal step rate while waiting, instead of trying to load and leave every tick.
+                _loadTimer[slot] = (int)Math.Min(wait, Rules.LoadIntervalTicks);
                 return;
             }
 

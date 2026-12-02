@@ -125,7 +125,7 @@ Road vehicles (feature 012):
 
 | Option | Effect |
 | --- | --- |
-| `--seed-vehicles <n>` | Debug: bus bays on a 40-tile lattice, a depot beside each, lines between neighbouring connected bays and up to n buses, at most eight per line, as recorded commands; turns infinite money on |
+| `--seed-vehicles <n>` | Debug: bus bays on a 40-tile lattice, a depot beside each, routes between neighbouring connected bays and up to n buses, at most eight per route, as recorded commands; turns infinite money on |
 | `--check-overlaps` | Debug: checks after every tick that no two vehicles overlap in a lane; the client pauses with a message, the headless runner stops with exit code 1 |
 
 The headless runner also takes `--road-grid <spacing>` and prints a vehicle summary and the
@@ -135,7 +135,7 @@ Railways (feature 015):
 
 | Option | Effect |
 | --- | --- |
-| `--seed-trains <n>` | Debug: racetrack loops with two stations, one-way path signals, a depot and up to eight trains each, levelling sloping land under a loop first; turns infinite money on; cannot be combined with `--seed-vehicles`, since both predict station and line ids from the same unbuilt map |
+| `--seed-trains <n>` | Debug: racetrack loops with two stations, one-way path signals, a depot and up to eight trains each, levelling sloping land under a loop first; turns infinite money on; cannot be combined with `--seed-vehicles`, since both predict station and vehicle ids from the same unbuilt map |
 | `--check-overlaps` | Also checks that no two trains share a tile |
 
 ## How to play
@@ -177,13 +177,16 @@ do on 90° turns.
 Clicking a station opens its window with waiting cargo, ratings, last month's figures, the
 catchment toggle and renaming.
 
-### Road vehicles and lines
+### Road vehicles and destinations
 
 1. Build a depot (`J`) beside a road and open it to buy a bus or truck.
-2. Press "New line" in the vehicle window and click your stations in order (`Esc` ends). The
-   vehicle starts.
-3. `F4` opens the line and fleet directory. Sort lines by profit or load factor, open a line to
-   set the departure interval, or select a fleet row to locate its vehicle.
+2. In the vehicle window's Destinations section press "Add" and click your stations in order
+   (`Esc` ends), set each stop's loading rule, then start the vehicle. "Copy from…" gives it the
+   destinations of another of your vehicles; each vehicle can then be edited on its own.
+3. Vehicles with exactly the same destinations form a numbered route, and their departures from
+   the first destination are spaced automatically. `F4` opens the routes and fleet directory: sort
+   routes by profit or load factor, open a route to see its vehicles, or select a fleet row to
+   locate its vehicle.
 
 The Map layers button shows physical routes, station catchments and traffic from the last complete
 month. The heatmap first becomes available on February 1 in a new game.
@@ -191,7 +194,7 @@ month. The heatmap first becomes available on February 1 in a new game.
 ### Ships and aircraft (feature 021, version 2)
 
 - Select a shore tile for a dock or a level area for an airport.
-- Open the terminal to buy a vehicle, choose its cargo and assign a line through compatible
+- Open the terminal to buy a vehicle, choose its cargo and give it destinations at compatible
   terminals.
 - Trace straight canals on level land. Drag from the low tile to the adjacent high tile to place
   a lock.

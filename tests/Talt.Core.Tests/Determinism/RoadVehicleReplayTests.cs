@@ -23,7 +23,8 @@ public class RoadVehicleReplayTests
     // Feature 017 includes attributed line accounts, dispatch clocks, road passages, and company, station and town histories.
     // Feature 020 includes the first recorded arrival and monthly delivery records.
     // Feature 023 gives each vehicle its own destination list (shared routes) and automatic spacing (58083240A3D3F67D before).
-    private const string ExpectedAtTick4000 = "91F4E4B7D66082FC";
+    // Vehicles waiting for spacing keep the normal loading step rate instead of retrying every tick (91F4E4B7D66082FC before).
+    private const string ExpectedAtTick4000 = "96A9C2394B0D62B5";
 
     private static readonly ScenarioSettings Settings = new(
         Seed: 12,

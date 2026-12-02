@@ -50,7 +50,8 @@ public class CompatibilityTests
             result.Simulation.Tick();
         }
 
-        Assert.Equal(0xFE16E24E3D5FBB09UL, result.Simulation.ComputeFingerprint());
+        // Vehicles waiting for spacing load at the normal step rate (0xFE16E24E3D5FBB09 before).
+        Assert.Equal(0xB592D466AC386D2FUL, result.Simulation.ComputeFingerprint());
     }
 
     [Fact]

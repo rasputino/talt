@@ -144,12 +144,13 @@ Radeon GPU). **Reference scenario:** 4096 × 4096 map, 500 towns, 1 000 industri
 | 014 | Save and load | 001–013 | MVP |
 | 015 | Railways | 006, 010, 012 | Version 1 |
 | 016 | Vehicle catalog and eras | 012, 015 | Version 1 |
-| 017 | Line management and statistics | 012, 013 | Version 1 |
+| 017 | Line management and statistics (line management superseded by 023) | 012, 013 | Version 1 |
 | 018 | Visual quality | 003, 008, 009 | Version 1 |
 | 019 | Audio | 005 | Version 1 |
 | 020 | Game modes, goals and settings | 011, 014 | Version 1 |
 | 021 | Ships and aircraft | 015, 016 | Version 2 |
 | 022 | Packaging and release | 002, all v1 | Version 1 release |
+| 023 | Per-vehicle destination lists | 012, 013, 015, 017, 021 | Version 1 |
 
 **MVP** = a playable vertical slice: generate a map, build roads and stops, run buses and trucks
 between towns and industries, earn money, save and load. **Version 1** adds rail, eras, statistics,
@@ -1172,6 +1173,10 @@ rules. No performance-sensitive code expected; keep definitions in flat lookup t
 
 ### 017 — Line management and statistics
 
+> Superseded in part by feature 023: shared lines, the line index, line statistics and departure-interval keeping
+> were replaced by per-vehicle destination lists, routes derived from identical lists, per-vehicle statistics summed
+> per route and automatic spacing. Company reporting and traffic statistics from 017 remain.
+
 #### Specify prompt
 
 ```text
@@ -1395,6 +1400,15 @@ rolling files; unhandled exception handler writing crash reports. Version stampi
 Store requirements (for example Steam or itch.io) to be evaluated in research.md.
 ```
 
+### 023 — Per-vehicle destination lists
+
+Implemented on 2026-12-02. The specification, clarifications and plan are in `specs/023-vehicle-orders/`
+(spec, research R1–R16, data model, contracts, tasks); there was no prompt in this guide before it. Summary of the specify input: every vehicle
+(road, rail, ship, aircraft) has an ordered list of destinations with a stop rule each, edited in its window or copied
+from another vehicle; vehicles with identical lists form a numbered route shown in a routes overview, with automatic
+departure spacing and statistics summed per route; cargo routing uses the routes as links; old saves are migrated
+with each vehicle keeping its old line's stops.
+
 ---
 
 ## 9. Cross-cutting checklists
@@ -1420,12 +1434,13 @@ Suggested topics for `/speckit-checklist`:
 | Voxel | A small cube; the world and models are made of them. |
 | Chunk | A 32 × 32 × 32 block of voxels, the unit of storage, meshing and rendering. |
 | Node / edge | Junction and one-way segment of a transport network graph. |
-| Line | An ordered list of stops that vehicles repeat. |
+| Destination list | A vehicle's own ordered list of stations, each with a stop rule, that it repeats (feature 023; replaced lines). |
+| Route | The vehicles of one company and mode with exactly the same destination list; numbered automatically. |
 | Station / stop | Where cargo is collected, waits and is loaded or unloaded. |
 | Catchment area | Tiles around a station whose producers and consumers it serves. |
 | Acceptance | Whether a place (industry, town building) takes a cargo type. |
 | Destination cargo | Passengers, mail and consumer goods: they want a specific destination. |
 | Flow | Aggregated amount of cargo per period between two places or stations. |
-| Link graph | Graph of stations connected by the player's lines, used to route destination cargo. |
+| Link graph | Graph of stations connected by the player's routes, used to route destination cargo. |
 | Tick | One fixed simulation step. |
 | Reference scenario | The large test game used for performance budgets (section 5). |

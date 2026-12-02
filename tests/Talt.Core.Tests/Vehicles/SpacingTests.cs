@@ -54,6 +54,48 @@ public sealed class SpacingTests
         }
     }
 
+    /// <summary>
+    /// Regression (T053 benchmarks): a vehicle held for spacing tried to load and leave on every tick, which made the
+    /// 50 000-bus tick 50 % slower. It must keep the normal loading step rate, and its window must show the wait on
+    /// every tick of it.
+    /// </summary>
+    [Fact]
+    public void AVehicleWaitingForSpacing_LoadsAtTheStepRate_AndShowsTheWaitThroughout()
+    {
+        var (kit, _, buses) = FourBuses();
+        var interval = kit.Vehicles.Rules.LoadIntervalTicks;
+        var checkedTicks = 0;
+        for (var tick = 0; tick < 200 * GameClock.TicksPerDay && checkedTicks < 10 * interval; tick++)
+        {
+            kit.Ticks(1);
+            foreach (var bus in buses)
+            {
+                var slot = kit.Slot(bus);
+                if (kit.Vehicles.SpacingWaitAt(slot) <= 0)
+                {
+                    continue;
+                }
+
+                // Follow this bus until it leaves: at most one loading step per interval, and the wait always shown.
+                var steps = 0;
+                var waited = 0;
+                while (kit.Vehicles.StateAt(slot).Has(RoadVehicleBits.AtStop) && kit.Vehicles.StopIndexAt(slot) == 0)
+                {
+                    steps += kit.Vehicles.LoadTimerAt(slot) == 0 ? 1 : 0;
+                    Assert.True(kit.Vehicles.SpacingWaitAt(slot) > 0 || kit.Vehicles.LoadTimerAt(slot) == 0, "the wait disappeared while waiting");
+                    kit.Ticks(1);
+                    waited++;
+                }
+
+                Assert.True(steps <= (waited / interval) + 2, $"{steps} loading steps in {waited} ticks (interval {interval})");
+                checkedTicks += waited;
+                break;
+            }
+        }
+
+        Assert.True(checkedTicks >= interval, "no bus waited for spacing");
+    }
+
     [Fact]
     public void StoppedVehiclesDoNotCount_AndALoneVehicleNeverWaits()
     {

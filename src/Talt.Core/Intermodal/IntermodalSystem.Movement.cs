@@ -195,7 +195,14 @@ public sealed partial class IntermodalSystem
         if (m.StopIndex == 0)
         {
             // Automatic spacing at the first destination (spec FR-017a/b, research R7).
-            if (Lists.SpacingWait(m.List, tick) > 0) return;
+            // While waiting, the timer holds the vehicle; it loads once more when the wait ends.
+            var wait = Lists.SpacingWait(m.List, tick);
+            if (wait > 0)
+            {
+                m.Timer = (int)Math.Min(wait, int.MaxValue);
+                return;
+            }
+
             Lists.RecordDeparture(m.List, tick);
             v.LastLoopStart = tick;
         }

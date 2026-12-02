@@ -22,8 +22,9 @@ Talt.slnx
 │   │   ├── Stations/       StationRegistry (pieces, stations, warehouse groups, coverage, supply, ratings,
 │   │   │                   Load/Unload), StationPlanner, station commands, CargoHold, CargoDelivery,
 │   │   │                   StationSeeder, StationRules (+ Data/stations.json) (010)
-│   │   ├── Vehicles/       RoadVehicleSystem (lanes, drive step, events, daily), DepotRegistry, LineRegistry,
-│   │   │                   VehicleRules (+ Data/vehicles.json), DepotPlanner, vehicle/line/depot commands,
+│   │   ├── Vehicles/       RoadVehicleSystem (lanes, drive step, events, daily), DepotRegistry,
+│   │   │                   DestinationListRegistry (023), VehicleRules (+ Data/vehicles.json), DepotPlanner,
+│   │   │                   vehicle/destination/depot commands, RouteSummaries (023),
 │   │   │                   VehicleSeeder (012)
 │   │   ├── Finance/        FinanceSystem (payments, running costs, maintenance, interest, value, bankruptcy,
 │   │   │                   inflation), Ledger, PaymentCalculator, RunningCosts, changeLoan command,
@@ -687,6 +688,9 @@ and maintenance), the same fingerprint on two runs.
 
 ## Road vehicles, depots and lines (feature 012)
 
+> Feature 023 replaced shared lines with per-vehicle destination lists: `LineRegistry`, the line commands and the
+> line windows below no longer exist. See "Per-vehicle destination lists (feature 023)".
+
 Buses and trucks bought in depots run on lines between the company's stations, drive lane by lane on the road tiles
 and earn money through features 010 and 011. Spec and design: `specs/012-road-vehicles/` (research R1–R14).
 
@@ -763,7 +767,8 @@ and earn money through features 010 and 011. Spec and design: `specs/012-road-ve
   `DepotPlanner.PlanRemoval` (a vehicle in it still refuses the action).
 - **Commands** (registered in `CommandSerializer`): `buildDepot`, `removeDepot`, `buyVehicle`, `sellVehicle`,
   `cloneVehicle`, `startVehicle`, `sendToDepot`, `setVehicleCargo`, `setServiceInterval`, `createLine`, `deleteLine`,
-  `renameLine`, `editLineStops`, `assignLine`. A vehicle given a line while in a depot starts.
+  `renameLine`, `editLineStops`, `assignLine` (the last five replaced by `editDestinations` and `copyDestinations` in
+  feature 023). A vehicle given a line while in a depot starts.
 - **Fingerprint**: hashed after finance only once a depot, line or vehicle ever existed: hot state, cold arrays, holds,
   route steps, lines, depots, rules fingerprint. Every earlier golden (map-less, windows-reference, construction, roads,
   towns, stations, finance) is unchanged; new golden `RoadVehicleReplayTests`.
@@ -968,7 +973,7 @@ Specs in `specs/015-railways/` (spec with five clarifications, plan, research R1
   are left out of the station and finance rule fingerprints (games without rail keep their goldens).
 - **Stations**: rail platforms are pieces of feature 010 stations (`StationKind.Rail`, names "town + place + Station"),
   with catchment, acceptance, ratings and warehouse groups like road stations, so feature 013's destination routing sees
-  one station abstraction for every mode. Trains use the shared `LineRegistry` of feature 012.
+  one station abstraction for every mode. Trains used the shared `LineRegistry` of feature 012; since feature 023 each train has its own destination list.
 - **Safety** (research R4): every track tile has at most one owner train (`TrainSystem.OwnerOfTile`): the train whose
   body covers it or that reserved it. A train's track is a ring deque of steps (from tile, direction, length) from its tail
   to the end of its authority; it moves only on owned steps, so collisions are impossible by construction
@@ -1997,6 +2002,10 @@ Feature 017 statistics use the `LSTA` section for posted line totals, both modal
 Capture plus write averaged 193 ms against the 3 s target. A cold setup sample took 69.8 ms to read, verify and decompress and 420.5 ms to restore. The independent tick jobs differed by 26.8%. To control for process and calendar differences, `--compare-save-ticks` alternates original and restored days in one process after eight warmup days. Over 1,600 ticks each, the means were 3.897 ms original and 3.990 ms restored (+2.4%), with identical final fingerprints. The client listed and drew 200 saves in 339 ms, reading metadata in parallel and fetching the thumbnail on selection. The sequential steady-state allocation regression also runs on a loaded game. See the [section contract](../specs/014-save-and-load/contracts/save-sections.md) and [verification commands](../specs/014-save-and-load/quickstart.md).
 ## Line management and statistics (feature 017)
 
+> Feature 023 superseded the line index, line statistics and departure intervals described here: statistics are kept
+> per vehicle and summed per route, and the interval is replaced by automatic spacing. See "Per-vehicle destination
+> lists (feature 023)".
+
 F4 opens one directory with line and fleet tabs. The line index aggregates assignments for both modes, filters by mode and operating profit, and sorts with a stable ID tie-break. Fleet rows identify a vehicle by mode and stable ID. Operating status, loss and age remain independent. Selecting a row resolves that ID again before opening its individual window and moving the camera. Directory controls belong to 017; vehicle inspection, model eligibility and replacement remain with the individual vehicle and catalog features.
 
 The retained table binds ten physical rows to the visible slice. The wheel and the scrollbar move over the full logical index. Numeric cells format into stack storage. A press followed by a row rebind cannot activate the replacement vehicle. Index refreshes follow structural changes and a one-second simulation reporting cadence.
@@ -2041,6 +2050,93 @@ To separate the changes from variation between BenchmarkDotNet processes, each s
 The small observed change from index reuse alone is within run-to-run variation. Adding the geometry and continuation cache reduced the two-run mean by 0.804 ms relative to index reuse alone. All six runs ended with the same full-state fingerprint at tick 4,800 (`5BF55B9EC4F1DF19`).
 
 The official Release road benchmark uses 40 ticks per iteration after warming the fleet. Its successive means were 7.632 ms before these changes, 4.149 ms with index reuse, and 6.829 ms with an initial geometry implementation that still read the shared continuation during look-ahead. Copying the continuation into the private vehicle cache on entry gave 3.514 ms. The final confirmation measured 3.921 ms (0.406 ms standard deviation, 7.62 KiB managed per tick including parallel scheduling). Both final means met the 4 ms average budget on this host. The confirmation has 0.079 ms of headroom. Neither the long-window timings nor the benchmark's iteration averages establish a worst-case per-tick bound.
+
+## Per-vehicle destination lists (feature 023)
+
+Every vehicle (road, rail, ship, aircraft) has its own ordered list of destinations, each a station and a stop rule;
+shared lines are gone. Spec and design: `specs/023-vehicle-orders/` (research R1–R16).
+
+- **Storage** (R1–R3). `DestinationListRegistry` (`Talt.Core.Vehicles`) interns immutable lists keyed by (owner,
+  `ServiceMode`, rows), looked up by a 64-bit XxHash3 with content comparison on collisions. A vehicle holds a list id
+  (−1 for none); lists are reference counted, removed at zero, and their ids reused lowest first, so the per-(list ×
+  cargo) link arrays stay bounded and deterministic. At most 64 destinations per list. Editing builds the new rows and
+  calls `Replace` (copy on write); a copy acquires the source's list. The hot paths keep the `StopCount(id)` /
+  `StopAt(id, i)` reads of the old line registry.
+- **Routes.** Vehicles of one owner and mode with exactly the same destinations share one list id, which is the
+  derived *route*: it carries a number (lowest free per owner, R8) and a colour from the overlay palette by hash (R9).
+  The route is what the routes window, the network overlay, cargo links and spacing group by.
+- **Keeping the target** (R5). `DestinationSequence.Retarget` keeps the vehicle heading to the same station after an
+  edit when that station is still in the list (the occurrence at or after the old index), otherwise the row now at its
+  index; a vehicle at a stop finishes the visit only while the row still names that station.
+- **Spacing** (R7). Per list the registry keeps the last departure from destination 0, a moving-average round trip
+  (`(3 × rt + loop) / 4`) and an in-service vehicle count updated at every state change. A vehicle ready to leave
+  destination 0 waits while `tick − lastDeparture < rt / n` (`DestinationListRegistry.Spacing.cs`), checked in the
+  sequential event phase before signals, reservations and airport or lock queues. No tunables.
+- **Statistics** (R6). Each system keeps `VehicleYearStatistics` (profit, passengers, freight, occupied and capacity
+  distance) for this and last year per vehicle. `RouteSummaries` sums them per list off the tick path when the routes
+  window refreshes (at most twice a second).
+- **Cargo routing** (R10). `CollectLinks` in the three vehicle systems reports one link per (list × cargo) with the
+  summed capacity and slowest speed of its vehicles, exactly as lines did; the router (feature 013) is unchanged. A
+  test (`RouterDeterminismTests.AMigratedSave_BuildsTheSameLinksAndRoutes_AsBeforeTheMigration`) checks that the three
+  pre-023 fixtures build the same edges and solve the same routes as the pre-023 build (`Fixtures/route-links.txt`).
+- **Commands** (R4, registered in `CommandSerializer`): `editDestinations` (Add, Remove, Move, Rule, Clear) and
+  `copyDestinations` (from any vehicle of the company, any kind; stations the target cannot serve are left out and
+  reported). They replace the eight line commands of features 012, 015, 017 and 021 (create, delete, rename, edit
+  stops, assign for each fleet, departure interval). New refusals: `no-destinations`, `nothing-to-copy`,
+  `adjacent-duplicate`; the `NoOrders` status became `NoDestinations`.
+- **Saves** (R11). Sections `RVEH` 3, `TRAI` 3, `IMFL` 2 (registry, per-vehicle list id, loop start and statistics)
+  and `LSTA` 2 (line statistics removed). Older versions are migrated: each vehicle's old line becomes
+  `Intern(owner, mode, the line's stops)` with the same stop index, so identical lines merge into one route and
+  numbers are assigned in restore order; statistics start over. `LineMigrationTests` checks every vehicle of the three
+  previous-version fixtures against `Fixtures/line-migration.txt`. Recorded sessions moved to format 2; a format 1
+  session with commands is refused with a clear message.
+- **Client** (R13). A shared `DestinationsSection` in the vehicle, train and terminal windows: numbered rows with the
+  current-target marker and a rule dropdown, up/down/remove, Add (map pick mode, Esc ends), "Copy from…" (picker of
+  compatible vehicles or pick on the map), Clear (click twice) and the spacing wait. `RoutesWindow` (F4) lists routes
+  and the fleet in virtualized tables; `RouteWindow` shows one route's vehicles. The network overlay draws routes
+  (`LineOverlayRouter`) with their colour and number.
+- **Seeders** (R14). `VehicleSeeder` and `TrainSeeder` give the first vehicle of each pair a list with
+  `editDestinations` and copy it to the rest, so the reference scenario keeps 7 722 routes. Goldens were regenerated
+  on purpose (R12).
+
+### Destination list numbers
+
+BenchmarkDotNet (2026-12-02, AMD Ryzen 7 160, 8 cores / 16 threads, default out-of-process toolchain). "Before" is
+research R15's baseline (T001, pre-023 build); the road and train ticks were also re-measured back to back against the
+pre-023 build (commit 82962cf) on the same machine, alternating builds twice: road ticks at 50 000 vehicles
+3.33–3.36 ms before against 5.12–5.19 ms after, trains at 5 000 1.29–1.31 ms before against 1.26–1.35 ms after.
+
+| Benchmark | Size | Before | After | Allocated (after) |
+|---|---|---:|---:|---:|
+| `DemandBenchmarks.BuildProblems` (link rebuild, budget ≤ +10 %) | 50 000 buses | 3 246 µs | 2 843 µs (−12 %) | 0 |
+| `DemandBenchmarks.Solve` | 50 000 | 9 831 µs | 9 657 µs | 9.8 KB |
+| `DemandBenchmarks.TablesDay` | 50 000 | 280 µs | 282 µs | 0 |
+| `DemandBenchmarks.Tick` | 50 000 | 3 777 µs | 5 492 µs | 12.7 KB |
+| `RoadVehicleBenchmarks.Tick` (parallel) | 10 000 / 50 000 / 51 016 | 629 / 3 705 / 3 556 µs | 705 / **5 151** / 5 153 µs | 5.0 / 7.1 / 6.9 KB |
+| `RoadVehicleBenchmarks.TickSequential` | 10 000 / 50 000 / 51 016 | 1 524 / 12 210 / 12 186 µs | 1 466 / 12 702 / 13 125 µs | 0.6 / 1.3 / 1.4 KB |
+| `TrainBenchmarks.Tick` | 1 000 / 5 000 trains | 204 / 1 444 µs | 233 / 1 765 µs (back-to-back re-run: unchanged) | 2.0 / 3.4 KB |
+| `SaveLoadBenchmarks.Capture` / `Write` / `Load` | reference | 81.8 / 136.1 / 241.0 ms | 78.5 / 105.0 / 246.1 ms | 0 / 358 KB / 645 MB |
+| `DestinationBenchmarks.EditIntern` (one edit, two interns) | 200 lists | — | 0.21 µs | 84 B |
+| `DestinationBenchmarks.CopyIntern` | 200 lists | — | 0.03 µs | 0 |
+| `DestinationBenchmarks.RouteSummaries20000` | 20 000 buses | — | 0.28 ms | 0 |
+| `DestinationBenchmarks.SpacingWait` | — | — | < 1 ns | 0 |
+| `RoutesWindowBenchmarks.Open` (T052) | 20 000 buses / 200 routes | — | 0.27 ms | 122 KB |
+| `RoutesWindowBenchmarks.ScrollFrame` (T052, frame budget 16.6 ms) | 20 000 / 200 | — | 0.019 ms | 70 B |
+
+**Spacing fix after these measurements.** The 5.15 ms road tick above was traced to vehicles held for spacing: they
+tried to load and leave on every tick (a station `Load` call per waiting vehicle per tick), which tripled the event
+phase. They now keep the normal loading step rate while they wait (`loadIntervalTicks` for road and rail; ships and
+aircraft load once more when the wait ends), covered by
+`SpacingTests.AVehicleWaitingForSpacing_LoadsAtTheStepRate_AndShowsTheWaitThroughout`; goldens changed on purpose
+(road and rail replays, `rich-v1` continuation, the six save continuations in `ci/golden-fingerprints.json`).
+Back-to-back against the pre-023 build afterwards (alternating twice, a busier machine than the table): parallel road
+tick at 50 000 vehicles 3.90–3.99 ms before against 4.49–4.52 ms after (+12–16 %, was +54 %); at 10 000 and 51 016
+within noise to +15 %. The rest comes from traffic, not code: buses held at their first destination fill the bays
+and queue, so with spacing about 1 750 vehicles are stuck after the warm-up instead of about 130, and emergency
+turnarounds rise from 7.5 to 45 per tick. SC-001 (≤ 4 ms at 50 000) is therefore not met on this machine today
+either before or after. Decision (2026-12-02): held vehicles keep waiting even when others queue behind them;
+spacing stays strict and the queues are accepted. Still open as well: the 70 B a routes-window scroll frame allocates (frames should allocate nothing).
+`benchmarks/baselines/` holds CI (ubuntu-latest) numbers and was not changed; the nightly job will report the change.
 
 ## Game modes, goals and settings (020)
 

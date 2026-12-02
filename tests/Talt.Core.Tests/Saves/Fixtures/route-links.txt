@@ -1,0 +1,110 @@
+# Cargo links (edge <group> <group> <ticks> <capacity>) and solved routes (route <group> <town> <hop1> <hop2> <share2>) of the
+# pre-023 fixtures right after loading, recorded with the pre-023 build (commit 82962cf, feature 023 task T049).
+rich-modes.talt:
+problem 0 0 nodes 13
+edge 10 9 342 194
+edge 12 13 86 2097
+edge 13 12 86 2097
+edge 14 15 86 1048
+edge 15 14 86 1048
+edge 2 3 357 226
+edge 2 5 171 371
+edge 3 2 357 226
+edge 3 4 328 241
+edge 3 6 299 257
+edge 4 3 328 241
+edge 4 7 157 389
+edge 5 2 171 371
+edge 6 3 299 257
+edge 6 8 257 238
+edge 7 4 157 389
+edge 8 6 257 238
+edge 9 10 342 194
+route 10 2 9 -1 0
+route 2 1 5 -1 0
+route 3 1 6 -1 0
+route 4 1 3 -1 0
+route 5 1 2 -1 0
+route 6 1 3 -1 0
+route 7 1 4 -1 0
+route 8 1 6 -1 0
+rich-intermodal.talt:
+problem 0 0 nodes 26
+edge 1 2 157 259
+edge 10 11 199 169
+edge 11 10 199 169
+edge 11 12 199 169
+edge 11 8 214 161
+edge 12 11 199 169
+edge 13 14 171 185
+edge 13 15 228 155
+edge 14 13 171 185
+edge 14 16 285 133
+edge 15 13 228 155
+edge 16 14 285 133
+edge 17 18 142 206
+edge 18 17 142 206
+edge 19 20 86 2097
+edge 2 1 157 259
+edge 2 6 185 177
+edge 20 19 86 2097
+edge 21 22 86 1048
+edge 22 21 86 1048
+edge 24 25 933 41
+edge 25 24 933 41
+edge 26 27 285 41
+edge 27 26 285 41
+edge 3 4 257 190
+edge 3 7 114 307
+edge 4 3 257 190
+edge 5 9 114 307
+edge 6 2 185 177
+edge 7 3 114 307
+edge 8 11 214 161
+edge 9 5 114 307
+route 1 0 2 -1 0
+route 10 1 11 -1 0
+route 11 1 8 -1 0
+route 12 1 11 -1 0
+route 13 2 14 -1 0
+route 14 2 13 -1 0
+route 15 2 13 -1 0
+route 16 2 14 -1 0
+route 3 1 7 -1 0
+route 4 1 3 -1 0
+route 6 0 2 -1 0
+route 7 1 3 -1 0
+route 9 1 5 -1 0
+problem 0 1 nodes 4
+edge 24 25 933 41
+edge 25 24 933 41
+edge 26 27 285 41
+edge 27 26 285 41
+rich-statistics.talt:
+problem 0 0 nodes 13
+edge 10 9 342 194
+edge 12 13 86 2097
+edge 13 12 86 2097
+edge 14 15 86 1048
+edge 15 14 86 1048
+edge 2 3 357 226
+edge 2 5 171 371
+edge 3 2 357 226
+edge 3 4 328 241
+edge 3 6 299 257
+edge 4 3 328 241
+edge 4 7 157 389
+edge 5 2 171 371
+edge 6 3 299 257
+edge 6 8 257 238
+edge 7 4 157 389
+edge 8 6 257 238
+edge 9 10 342 194
+route 10 2 9 -1 0
+route 2 1 5 -1 0
+route 3 1 6 -1 0
+route 4 1 3 -1 0
+route 5 1 2 -1 0
+route 6 1 3 -1 0
+route 7 1 4 -1 0
+route 8 1 6 -1 0

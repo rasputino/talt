@@ -252,9 +252,13 @@ public sealed partial class RoadVehicleSystem : IStateHashable, IVehicleOccupanc
     /// <summary>Whether the vehicle's traffic figures cover a closed year (false for new and migrated vehicles).</summary>
     public bool HasPreviousYearAt(int slot) => _hasLastYear[slot];
 
+    /// <summary>Tests: ticks until the vehicle's next loading step at a stop.</summary>
+    internal int LoadTimerAt(int slot) => _loadTimer[slot];
+
     /// <summary>Ticks the vehicle still waits at its first destination to keep spacing (spec FR-017b), 0 otherwise.</summary>
     public long SpacingWaitAt(int slot) =>
-        _hot[slot].Has(RoadVehicleBits.AtStop) && _stopIndex[slot] == 0 && _loadTimer[slot] == 0 ? Lists.SpacingWait(_list[slot], _tick) : 0;
+        _hot[slot].Has(RoadVehicleBits.AtStop) && _stopIndex[slot] == 0 && Lists.StopCount(_list[slot]) > 0
+            && Lists.StopAt(_list[slot], 0).StationId == _targetId[slot] ? Lists.SpacingWait(_list[slot], _tick) : 0;
 
     /// <summary>The depot the vehicle is inside, or −1.</summary>
     public int DepotAt(int slot) => _depotInside[slot];

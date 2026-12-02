@@ -9,6 +9,7 @@ using Talt.Client.Rendering;
 using Talt.Client.Screens;
 using Talt.Client.Ui;
 using Talt.Client.Ui.Font;
+using Talt.Client.Ui.Widgets;
 
 namespace Talt.Benchmarks;
 
@@ -139,4 +140,138 @@ public class PickingBenchmarks
 
     [Benchmark]
     public float FullPickFromTheDefaultCamera() => _picker.Pick(_cameraRay, _context).Distance;
+}
+
+/// <summary>
+/// The routes window with 20 000 vehicles on 200 routes (feature 023, T052, spec SC-005): opening it, and one frame
+/// of scrolling its table to the end and back, which must stay well inside the 16.6 ms frame budget.
+/// </summary>
+[MemoryDiagnoser]
+[SimpleJob(launchCount: 1, warmupCount: 3, iterationCount: 10)]
+public class RoutesWindowBenchmarks
+{
+    private UiContext _ui = null!;
+    private Talt.Client.Screens.IVehicleUi _host = null!;
+    private VirtualTable _table = null!;
+    private readonly UiDrawList _draw = new();
+    private int _direction = -1;
+
+    [GlobalSetup]
+    public void Setup()
+    {
+        var atlas = new UiAtlas(1024, 1024);
+        _ui = new UiContext(Theme.Load(), FontAtlas.Create(atlas), Icons.Load(atlas), atlas, Strings.Load("en"))
+        {
+            ViewportSize = new Vector2(1920, 1080),
+        };
+        var session = new GameSession(GameSetup.Create(new NewGameOptions(ChunksPerSide: 16, VehicleCount: 0, Seed: 2, RoadGridSpacing: 16, SeedVehicles: 20_000)), new SessionOptions(), false);
+        session.Simulation.ProcessPendingCommands();
+        var roads = session.RoadVehicles!;
+        var lists = roads.Lists;
+
+        // The seeded routes, then two-stop routes between their stations until there are 200 distinct ones.
+        var routes = new List<Talt.Core.Vehicles.Destination[]>();
+        var seen = new HashSet<string>();
+        var stations = new SortedSet<int>();
+        for (var i = 0; i < lists.Count; i++)
+        {
+            var rows = lists.RowsOf(lists.IdAt(i)).ToArray();
+            if (rows.Length > 0 && seen.Add(string.Join(',', rows.Select(r => r.StationId))))
+            {
+                routes.Add(rows);
+            }
+
+            foreach (var row in rows)
+            {
+                stations.Add(row.StationId);
+            }
+        }
+
+        var ids = stations.ToArray();
+        for (var a = 0; a < ids.Length && routes.Count < 200; a++)
+        {
+            for (var b = 0; b < ids.Length && routes.Count < 200; b++)
+            {
+                if (a != b && seen.Add($"{ids[a]},{ids[b]}"))
+                {
+                    routes.Add([new(ids[a], Talt.Core.Vehicles.StopRule.LoadIfAvailable), new(ids[b], Talt.Core.Vehicles.StopRule.LoadIfAvailable)]);
+                }
+            }
+        }
+
+        var depot = roads.Depots.IdAt(0);
+        while (roads.Count < 20_000)
+        {
+            roads.Add(session.Construction.Player.Id, roads.ModelIndexAt(0), roads.CargoAt(0), depot, 0, session.Simulation.Date.DayNumber);
+        }
+
+        for (var slot = 0; slot < roads.Count; slot++)
+        {
+            roads.ReplaceList(slot, routes[slot % routes.Count]);
+        }
+
+        Console.WriteLine($"// {roads.Count} vehicles on {lists.Count} routes");
+        _host = new RoutesHost(session);
+        Open();
+    }
+
+    [Benchmark]
+    public void Open()
+    {
+        var window = RoutesWindow.Create(_host, static (_, _) => { });
+        _ui.Screen = window;
+        _ui.Layout();
+        _ui.Draw(_draw);
+        _table = FindTable(window)!;
+    }
+
+    /// <summary>One wheel step of the routes table, reversing at either end (so the last rows are reached).</summary>
+    [Benchmark]
+    public int ScrollFrame()
+    {
+        // A negative wheel delta scrolls down; at either end the step changes nothing and the direction flips.
+        var before = _table.FirstRow;
+        _table.OnScroll(_ui, _direction);
+        if (_table.FirstRow == before)
+        {
+            _direction = -_direction;
+        }
+
+        _ui.Update(1 / 60.0);
+        _ui.Layout();
+        _ui.Draw(_draw);
+        return _draw.QuadCount;
+    }
+
+    private static VirtualTable? FindTable(Widget root)
+    {
+        if (root is VirtualTable table)
+        {
+            return table;
+        }
+
+        for (var i = 0; i < root.ChildCount; i++)
+        {
+            if (FindTable(root.GetChild(i)) is { } found)
+            {
+                return found;
+            }
+        }
+
+        return null;
+    }
+
+    private sealed class RoutesHost(GameSession session) : Talt.Client.Screens.IVehicleUi
+    {
+        public GameSession Session => session;
+        public string Money(long amount, Strings s) => amount.ToString("N0", s.Culture);
+        public void OpenVehicle(int vehicleId) { }
+        public void OpenDepot(int depotId) { }
+        public void OpenRoute(int listId) { }
+        public void OpenVehicleRef(Talt.Core.Vehicles.VehicleRef vehicle) { }
+        public void ToggleDestinationPick(Talt.Core.Vehicles.VehicleRef vehicle, int insertAt) { }
+        public bool IsPickingDestinations(Talt.Core.Vehicles.VehicleRef vehicle) => false;
+        public void OpenCopyPicker(Talt.Core.Vehicles.VehicleRef target) { }
+        public void StartCopyPick(Talt.Core.Vehicles.VehicleRef target) { }
+    }
 }
