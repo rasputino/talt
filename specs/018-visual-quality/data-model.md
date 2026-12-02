@@ -41,12 +41,13 @@ Conversion from the file: `game(x, y, z) = (vox.x, vox.z, vox.sizeY − 1 − vo
   per level, radius and height for culling) and palette row.
 - `TryGet(key, out ModelEntry)`; unknown keys → placeholder path.
 
-## ModelInstance (client, 32 bytes, matches `models.wgsl`)
+## ModelInstance (client, 36 bytes, matches `models.wgsl`)
 
 | Field | Type | Notes |
 |---|---|---|
 | PositionYaw | Vector4 | pivot world position (xyz), yaw radians (w) |
 | TintVariation | Vector4 | paint tint linear RGB, variation 0–1 (window lighting, colour jitter) |
+| Pitch | float | tilt about the model's side axis in radians, front up when positive (trains on ramps, playtest 2026-12-01); 0 for everything else |
 
 ## ModelBatch (client)
 

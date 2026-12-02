@@ -901,7 +901,8 @@ Specs in `specs/015-railways/` (spec with five clarifications, plan, research R1
 - **Track** is tile data in `ConstructionState.Rails` (`Talt.Core.Rails.RailLayer`): a link mask over `Dir8`, type,
   bridge/tunnel long links and passing flags like roads, and a signal byte (kind in bits 0–1, faces in bits 2–3). A train
   heading `h` may leave a tile only by links `h−1`, `h`, `h+1` (45° per tile, clarification Q1), so the mask alone
-  describes switches and diamond crossings; `RailGeometry.IsValidShape` refuses 90° kinks. Track tiles are
+  describes switches and diamond crossings; `RailGeometry.IsValidShape` refuses 90° kinks except on a sharp corner (see
+  below). Track tiles are
   `TileObjectKind.Rail`, depots `RailDepot`, platforms `Station`; a level crossing is a `Road` tile with a straight rail
   pair at right angles to its straight road. The layer is hashed only once rail ever existed (research R15).
 - **Construction** reuses feature 006: `TileChange` and `TileSnapshot` carry the rail piece, so `ConstructionState.Commit`
@@ -933,6 +934,34 @@ Specs in `specs/015-railways/` (spec with five clarifications, plan, research R1
   access leaves no leftover); a one-way stub stays as track. Depots remain outside undo (the registry is not tile data,
   as for stations and road depots). No golden scenario, session or save builds a depot through this path, so every
   fingerprint golden is unchanged.
+- **Train part poses** (playtest 2026-12-01): `TrainSystem.PartAtPlace` orders the parts from the head. A reversed train
+  runs its leading locomotives round: they stay in front facing the way it runs, and the wagons follow in reverse order
+  (a train of only locomotives, or with none in front, simply runs backwards). Loading (`TileUnderPart`) uses the same
+  order, so the parts drawn over a platform are the ones that load; no golden changed. `TrainPartPose.Slope` is the rise
+  per tile along the track, and the client tilts each part by `atan(slope)` through `ModelInstance.Pitch` (36-byte
+  instances, `rotate_x` before the yaw in `models.wgsl`; every other model passes 0)). Heights follow the drawn track
+  (`TrainSystem.TrackHeight`: a ramp tile rises from its low edge to its high edge), the tilt comes from the track under
+  both ends of the part, and the body rests on the higher of its centre's track and the line between its ends.
+
+- **Sharp 90° corners** (playtest 2026-11-30): two close track ends at right angles (one heading south, the other east,
+  a tile or two apart) could not be joined with 45° per tile. A *corner* is a tile whose only two links are 90° apart
+  (`RailGeometry.IsCorner`); on it, and only on it, `Exits` also allows `h ± 2`, so the link mask still describes
+  everything and a corner is never a switch (a third link makes the shape invalid again) nor a signal tile (signals need
+  an opposite pair). No tile of an older game or save can be a corner (it was an invalid shape), so trains, routes,
+  saves (link masks are already bytes; no new section version) and every golden are unchanged.
+  - `rail.json` `sharpCorners`: `allowed` (default true; false is the "realistic" mode where the track tool never makes
+    one) and `speedKmh` (40), validated at load.
+  - Planner: the search may turn 90° on a free tile or on an existing piece that ends up a plain corner, level on both
+    sides (a ramp link would be refused by the shape rule). A corner costs `CornerPenalty` (3 000, three straight tiles),
+    also when the drag starts or ends on a track end it bends at a right angle, so gentle curves win where there is room.
+    Joins made without a drag (station ends, the depot connectors, a depot fork left by its removal) use
+    `IsSmoothShape` and never make a corner the player did not choose.
+  - Trains: a step that turns 90° is limited to `speedKmh` (with the curve percentage). Unlike gentle curves, which only
+    look one step ahead, every corner in the authority is braked for, with the distance of the current tick taken off
+    so the train reaches the corner at the limit; it accelerates again after.
+  - Routing: a corner costs one tile of track at the corner speed (`RailRouter`, inverse-speed costs).
+  - Client: `RailMesher` draws a corner as a quarter circle tangent to both links (six chords), and
+    `TrainSystem.PointAt` puts train parts on the same arc, so they follow the rails instead of the centre lines.
 - **Data**: `Rails/Data/rail.json` (`RailRules`): track types with speed, cost and maintenance, signals, bridges, tunnels,
   depot, station limits, physics, stop timing, routing budgets and the rolling stock (four locomotives incl. a railcar,
   five wagon categories). `stations.json` has the `rail-platform` piece; its rule fingerprint and finance maintenance
@@ -950,7 +979,7 @@ Specs in `specs/015-railways/` (spec with five clarifications, plan, research R1
   steps: a block signal also needs the entered block to hold no other train; path signals only need the tiles; one-way
   path signals are never passed against their face. Requests are served in ascending train id.
 - **Tick** (research R7), after road vehicles: (1) parallel move over batches of 256 trains: speed from power,
-  tractive effort, mass, slope (ramps), rolling resistance, track and curve limits and braking to the end of the
+  tractive effort, mass, slope (ramps), rolling resistance, track, curve and corner limits and braking to the end of the
   authority (integer physics, `Approach` uses an exact double square root); each train writes only its speed and head;
   (2) sequential by id: release tail tiles, reserve, arrive, load per wagon, pull forward on short through platforms
   (clarification Q5), depots, routing, stuck notices. Parallel and sequential ticks are identical (test).
@@ -970,6 +999,20 @@ Specs in `specs/015-railways/` (spec with five clarifications, plan, research R1
   `rail.json`; the rotate-placement key turns it) and its preview is planned again on every change. Windows also cover
   trains, rail depots (the consist editor: new train from a locomotive, add wagons one or five at a time, remove parts)
   and the train list.
+- **Path options** (playtest 2026-11-30): the track, road and motorway tools open `PathToolWindow` (same placement and
+  coupling as the rail station window: open exactly while such a tool is active, closing it puts the tool away). It
+  offers automatic routing or a fixed direction (north–south, east–west and both diagonals, for roads too since road
+  links are `Dir8`) and a free 90° turns toggle; `Shift+P` cycles the direction, `Shift+L` toggles the turns (actions
+  `pathDirection`, `pathFreeTurns`). The state is `PathToolOptions` (client, not simulation); `ToolController.Shape`
+  snaps a fixed drag's end onto its line (`PathOptions.Snap`, nearest tile, kept on the map) for both preview and
+  release. `buildRail` and `buildRoad` carry `PathOptions` as optional JSON fields (`direction`, `freeTurns`) written
+  only when not default, so recorded sessions and their goldens are unchanged. In the planners a fixed direction allows
+  only that step, so the plan is one straight run or is refused (the rail planner names the first obstacle, the road
+  planner's existing failure walk does the same); free turns make a 90° turn cost a 45° one and a diagonal a little more
+  than two grid steps, with a plain grid-distance heuristic, so the route is an L instead of a diagonal or staircase.
+  The window warns that corners slow trains to `sharpCorners.speedKmh` (or that the rules turned corners off); road
+  vehicles already slow on 90° turns (`vehicles.json` `curveSpeedPercent`), so roads needed no new limit. The motorway
+  only snaps (its command is already a straight line).
 - **Debug**: `--seed-trains <n>` (client and headless) lays clockwise racetrack loops (`TrainSeeder`) with two stations,
   one-way path signals, a depot and up to eight trains each. The commands are previewed one by one on the unbuilt map,
   which only holds on level land: on slopes a corner diagonal could meet a straight ending on a ramp (refused once the
@@ -1008,6 +1051,12 @@ Automatic depot access (playtest review, 2026-11-29; `RailDepotBenchmarks`, shor
 fork checks plus the connector searches) **0.95 µs** and planning the depot with its connector **0.48 µs**, both **0 B**
 allocated — far inside SC-001's 1 ms construction preview budget. The mesher adds two triangles per ramp tile; no
 rendering number moves measurably.
+
+Sharp corners (playtest 2026-11-30; `TrainBenchmarks`, same machine and job): the move phase now scans the owned steps
+for corners to brake for. 1 000 / 5 000 trains: `Tick` 0.20 / 1.65 ms, `TickSequential` 0.28 / 1.94 ms, the same
+allocations (Parallel.For bookkeeping only, 0 B sequential) — within run-to-run noise of the numbers above. Goldens:
+all unchanged (no golden builds a corner); the current save fixture was regenerated because `rail.json` changed (its
+data hash), with the same fingerprints.
 
 ## Determinism
 

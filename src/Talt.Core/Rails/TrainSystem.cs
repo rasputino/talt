@@ -10,7 +10,7 @@ using Talt.Core.Vehicles;
 namespace Talt.Core.Rails;
 
 /// <summary>Rendering only: where one locomotive or wagon is.</summary>
-public readonly record struct TrainPartPose(int TrainId, int Model, Vector3 Position, Vector2 Direction, bool Reversed);
+public readonly record struct TrainPartPose(int TrainId, int Model, Vector3 Position, Vector2 Direction, bool Reversed, float Slope = 0f);
 
 /// <summary>
 /// The trains of a game with a map (feature 015, plan.md, research R4–R13): consists bought in rail depots, running on lines
@@ -44,6 +44,7 @@ public sealed partial class TrainSystem : IStateHashable, IRailOccupancy, ILevel
     private readonly Action<int> _moveBatch;
     private readonly int[] _owner;
     private readonly int[] _typeSpeed;
+    private readonly int _cornerSpeed;
     private readonly ulong _seed;
     private int _nextId = 1;
     private long _tick;
@@ -71,6 +72,8 @@ public sealed partial class TrainSystem : IStateHashable, IRailOccupancy, ILevel
         {
             _typeSpeed[t] = rules.SpeedFromKmh(rules.Types[t].SpeedKmh);
         }
+
+        _cornerSpeed = Math.Max(1, rules.SpeedFromKmh(rules.SharpCornerSpeedKmh));
 
         _moveBatch = MoveBatch;
         Router = new RailRouter(state);
@@ -484,21 +487,33 @@ public sealed partial class TrainSystem : IStateHashable, IRailOccupancy, ILevel
             }
 
             var head = train.HeadPosition;
-            var reversed = (train.Flags & TrainBits.Reversed) != 0;
+            var lead = LeadingLocomotives(train);
             long offset = 0;
             for (var k = 0; k < train.Parts.Count && n < into.Length; k++)
             {
-                var index = reversed ? train.Parts.Count - 1 - k : k;
+                var index = PartAtPlace(train, k, lead, out var backwards);
                 var part = train.Parts[index];
                 var len = Rules.Models[part.Model].Length;
-                var centre = head - offset - (len / 2);
+                var front = head - offset;
+                var centre = front - (len / 2);
                 offset += len;
                 if (!PointAt(train, centre, out var x, out var z, out var y, out var dx, out var dz))
                 {
                     continue;
                 }
 
-                into[n++] = new TrainPartPose(train.Id, part.Model, new Vector3(x, y, z), new Vector2(dx, dz), reversed);
+                // Tilt from the track under both ends (bogies), so a part half on a ramp leans part of the way; the body
+                // rests on whichever is higher, the track under its centre or the line between its ends.
+                var slope = 0f;
+                if (PointAt(train, front, out var fx, out var fz, out var fy, out _, out _)
+                    && PointAt(train, front - len, out var rx, out var rz, out var ry, out _, out _))
+                {
+                    var run = MathF.Sqrt(((fx - rx) * (fx - rx)) + ((fz - rz) * (fz - rz)));
+                    slope = run > 0.01f ? (fy - ry) / run : 0f;
+                    y = MathF.Max(y, (fy + ry) * 0.5f);
+                }
+
+                into[n++] = new TrainPartPose(train.Id, part.Model, new Vector3(x, y, z), new Vector2(dx, dz), backwards, slope);
             }
         }
 
@@ -506,12 +521,59 @@ public sealed partial class TrainSystem : IStateHashable, IRailOccupancy, ILevel
         return n;
     }
 
-    /// <summary>The point at a position along the train's steps (tile centres joined by straight lines), in tile units.</summary>
+    /// <summary>Number of locomotives at the front of the consist as bought (index 0 on), which lead the train either way.</summary>
+    internal int LeadingLocomotives(Train train)
+    {
+        var lead = 0;
+        while (lead < train.Parts.Count && Rules.Models[train.Parts[lead].Model].Kind == RollingStockKind.Locomotive)
+        {
+            lead++;
+        }
+
+        return lead;
+    }
+
+    /// <summary>
+    /// The part at <paramref name="place"/> counted from the head of the running train. A reversed train runs its
+    /// locomotives round (playtest 2026-12-01: the engine was left pushing at the back): the leading locomotives stay in
+    /// front, facing the way the train runs, and the wagons follow in reverse order, facing backwards. A train made only of
+    /// locomotives, or with none in front, simply runs the other way round.
+    /// </summary>
+    /// <param name="lead">The train's <see cref="LeadingLocomotives"/>.</param>
+    /// <param name="backwards">True when the part faces against the direction of travel.</param>
+    internal static int PartAtPlace(Train train, int place, int lead, out bool backwards)
+    {
+        var count = train.Parts.Count;
+        if ((train.Flags & TrainBits.Reversed) == 0)
+        {
+            backwards = false;
+            return place;
+        }
+
+        if (lead == 0 || lead == count)
+        {
+            backwards = true;
+            return count - 1 - place;
+        }
+
+        if (place < lead)
+        {
+            backwards = false;
+            return place;
+        }
+
+        backwards = true;
+        return count - 1 - (place - lead);
+    }
+
+    /// <summary>
+    /// The point at a position along the train's steps (tile centres joined by straight lines), in tile units, at the
+    /// height of the track drawn there (<see cref="TrackHeight"/>).
+    /// </summary>
     private bool PointAt(Train train, long position, out float x, out float z, out float y, out float dx, out float dz)
     {
         x = z = y = dx = dz = 0;
         var width = _rails.Width;
-        var heights = _state.Map.Heights;
         if (position < 0)
         {
             position = 0; // Still inside the depot: drawn at its entrance.
@@ -537,10 +599,19 @@ public sealed partial class TrainSystem : IStateHashable, IRailOccupancy, ILevel
                 var tz = (to / width) + 0.5f;
                 x = fx + ((tx - fx) * t);
                 z = fz + ((tz - fz) * t);
-                y = heights[from] + ((heights[to] - heights[from]) * t);
                 var l = MathF.Sqrt(((tx - fx) * (tx - fx)) + ((tz - fz) * (tz - fz)));
                 dx = (tx - fx) / l;
                 dz = (tz - fz) / l;
+                if (t > 0.5f && i + 1 < train.StepCount && RailGeometry.Turn(dir, train.StepDir(i + 1)) >= 2)
+                {
+                    CornerPoint(to, dir, train.StepDir(i + 1), t - 0.5f, ref x, ref z, ref dx, ref dz);
+                }
+                else if (t < 0.5f && i > 0 && RailGeometry.Turn(train.StepDir(i - 1), dir) >= 2)
+                {
+                    CornerPoint(from, train.StepDir(i - 1), dir, t + 0.5f, ref x, ref z, ref dx, ref dz);
+                }
+
+                y = TrackHeight(x, z);
                 return true;
             }
 
@@ -548,6 +619,76 @@ public sealed partial class TrainSystem : IStateHashable, IRailOccupancy, ILevel
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// The height of the track at (x, z) in tile units, as the rail mesher draws it: the tile's height, or on a ramp tile
+    /// (a straight link towards a neighbour one higher) a slope from the low edge to the high edge, half way up at the
+    /// centre. Interpolating between tile centres instead put trains half a level inside ramps (playtest 2026-12-01).
+    /// </summary>
+    private float TrackHeight(float x, float z)
+    {
+        var map = _state.Map;
+        var tx = Math.Clamp((int)MathF.Floor(x), 0, map.Width - 1);
+        var tz = Math.Clamp((int)MathF.Floor(z), 0, map.Depth - 1);
+        var tile = map.Index(tx, tz);
+        var h = map.Heights[tile];
+        var piece = _rails.PieceAt(tile);
+        for (var d = 0; d < 8; d += 2)
+        {
+            if (!piece.HasLink(d) || piece.LongLinkDirection == d)
+            {
+                continue;
+            }
+
+            var n = _rails.Neighbour(tile, d);
+            if (n >= 0 && map.Heights[n] == h + 1)
+            {
+                var along = ((x - tx - 0.5f) * Dir8.OffsetX(d)) + ((z - tz - 0.5f) * Dir8.OffsetZ(d));
+                return h + 0.5f + Math.Clamp(along, -0.5f, 0.5f);
+            }
+        }
+
+        return h;
+    }
+
+    /// <summary>
+    /// The point on the quarter circle the client draws on a sharp corner (see the rail mesher): <paramref name="s"/> runs
+    /// 0–1 from the edge the train enters by (heading <paramref name="inDir"/>) to the edge it leaves by (<paramref name="outDir"/>).
+    /// </summary>
+    private void CornerPoint(int corner, int inDir, int outDir, float s, ref float x, ref float z, ref float dx, ref float dz)
+    {
+        var width = _rails.Width;
+        var half = Dir8.IsStraight(inDir) ? 0.5f : 0.70710677f;
+        var cx = (corner % width) + 0.5f;
+        var cz = (corner / width) + 0.5f;
+        var ix = Dir8.OffsetX(inDir) / (Dir8.IsStraight(inDir) ? 1f : 1.4142135f);
+        var iz = Dir8.OffsetZ(inDir) / (Dir8.IsStraight(inDir) ? 1f : 1.4142135f);
+        var ox = Dir8.OffsetX(outDir) / (Dir8.IsStraight(outDir) ? 1f : 1.4142135f);
+        var oz = Dir8.OffsetZ(outDir) / (Dir8.IsStraight(outDir) ? 1f : 1.4142135f);
+        // The circle's centre is on the bisector of the two links (back towards the entry and on towards the exit).
+        var bx = ox - ix;
+        var bz = oz - iz;
+        var bl = MathF.Sqrt((bx * bx) + (bz * bz));
+        var ax = cx + (bx / bl * half * 1.4142135f);
+        var az = cz + (bz / bl * half * 1.4142135f);
+        var a0 = MathF.Atan2(cz - (iz * half) - az, cx - (ix * half) - ax);
+        var sweep = MathF.Atan2(cz + (oz * half) - az, cx + (ox * half) - ax) - a0;
+        if (sweep > MathF.PI)
+        {
+            sweep -= 2 * MathF.PI;
+        }
+        else if (sweep < -MathF.PI)
+        {
+            sweep += 2 * MathF.PI;
+        }
+
+        var angle = a0 + (sweep * s);
+        x = ax + (MathF.Cos(angle) * half);
+        z = az + (MathF.Sin(angle) * half);
+        var sign = sweep >= 0 ? 1f : -1f;
+        dx = -MathF.Sin(angle) * sign;
+        dz = MathF.Cos(angle) * sign;
     }
 
     // ----- Invariants and hashing -----

@@ -73,6 +73,8 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
     private bool _pausedByMenu;
     private bool _gameOverShown;
     private UiWindow? _railStationOptions; // Its options window, open exactly while its tool is active (review C).
+    private UiWindow? _pathOptions; // The path options window, open while the track, road or motorway tool is active.
+    private ConstructionTool? _pathOptionsTool; // The tool the open path options window was made for.
 
     // Map-pick modes of feature 023: clicked stations are added to a vehicle's destinations, or a clicked vehicle's
     // destinations are copied to the target.
@@ -240,6 +242,7 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
         DrainVehicleNotices();
         ExpireMessages();
         SyncRailStationOptions(); // Esc, a right click or another tool put the station tool away.
+        SyncPathOptions();
     }
 
     /// <summary>Finds the object under the cursor and prepares the highlight boxes (call after the vehicles are built).</summary>
@@ -336,6 +339,12 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
                 return true;
             case "rotatePlacement":
                 RotatePlacement();
+                return true;
+            case "pathDirection":
+                PathToolOptions.CycleDirection();
+                return true;
+            case "pathFreeTurns":
+                PathToolOptions.ToggleFreeTurns();
                 return true;
             case "trains":
                 OpenTrains();
@@ -1253,6 +1262,50 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
         }
 
         SyncRailStationOptions();
+        SyncPathOptions();
+    }
+
+    /// <summary>
+    /// Keeps the path options window (playtest 2026-11-30) open exactly while the track, road or motorway tool is active,
+    /// remade when the tool changes between rail and road; closing it puts the tool away, like the station options.
+    /// </summary>
+    private void SyncPathOptions()
+    {
+        var active = _tools.Active is { UsesPathOptions: true } tool ? tool : null;
+        if (_pathOptions is { } open && _host.Ui.Windows.IsOpen(open) && (active is null || active.IsRail != _pathOptionsTool?.IsRail))
+        {
+            _pathOptionsTool = null; // Not a close by the player: the tool stays.
+            _host.Ui.Windows.Close(open);
+            _pathOptions = null;
+        }
+
+        if (active is null || (_pathOptions is { } current && _host.Ui.Windows.IsOpen(current)))
+        {
+            return;
+        }
+
+        var window = PathToolWindow.Create(_host.Ui, active.IsRail, _session.Construction.RailRules);
+        var opened = _host.Ui.Windows.Open(window);
+        _pathOptions = opened;
+        _pathOptionsTool = active;
+        if (opened == window)
+        {
+            window.Closed += closed =>
+            {
+                if (_pathOptions != closed)
+                {
+                    return;
+                }
+
+                _pathOptions = null;
+                if (_pathOptionsTool is { } owner && _tools.Active == owner)
+                {
+                    _tools.Select(null); // Closing the options leaves the tool, so its button goes dark.
+                }
+
+                _pathOptionsTool = null;
+            };
+        }
     }
 
     /// <summary>

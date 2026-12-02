@@ -6,7 +6,7 @@ using Talt.Core.Roads;
 namespace Talt.Client.Tests.Construction;
 
 /// <summary>Road tools of feature 007: shapes, type choice and preview = command (FR-011, FR-051).</summary>
-[Collection(nameof(RoadToolOptions))]
+[Collection(nameof(RailToolOptions))] // The road tool also reads PathToolOptions, which PathToolTests change.
 public class RoadToolTests
 {
     private static ConstructionState FlatState(int year = 1950)

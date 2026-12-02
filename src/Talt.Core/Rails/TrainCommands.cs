@@ -2,6 +2,7 @@ using System.Text.Json;
 using Talt.Core.Commands;
 using Talt.Core.Construction;
 using Talt.Core.Simulation;
+using Talt.Core.Vehicles;
 
 namespace Talt.Core.Rails;
 

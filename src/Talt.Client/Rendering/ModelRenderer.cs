@@ -52,6 +52,7 @@ internal sealed unsafe class ModelRenderer : IDisposable
                 [
                     new VertexAttribute { Format = VertexFormat.Float32x4, Offset = 0, ShaderLocation = 2 },
                     new VertexAttribute { Format = VertexFormat.Float32x4, Offset = 16, ShaderLocation = 3 },
+                    new VertexAttribute { Format = VertexFormat.Float32, Offset = 32, ShaderLocation = 4 },
                 ]),
             ],
         });

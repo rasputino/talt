@@ -104,6 +104,13 @@ public class StationClientTests
         Assert.All(boxes.Take(written), b => Assert.True(b.Extent.X > 0 && b.Extent.Y > 0 && b.Extent.Z > 0));
     }
 
+    [Theory]
+    [InlineData(Talt.Core.Roads.Dir8.N, true)]  // Drive-through stop along Z.
+    [InlineData(Talt.Core.Roads.Dir8.S, true)]  // Rail platform along Z (axis 1).
+    [InlineData(Talt.Core.Roads.Dir8.E, false)]
+    public void Placeholders_ShelterAxisFollowsTheTrack(int direction, bool northSouth) =>
+        Assert.Equal(northSouth, StationPlaceholders.RunsNorthSouth(direction));
+
     [Fact]
     public void RayFromAbove_PicksTheStation()
     {

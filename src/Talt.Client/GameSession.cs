@@ -10,6 +10,7 @@ using Talt.Core.Construction;
 using Talt.Core.Determinism;
 using Talt.Core.Simulation;
 using Talt.Core.Terrain;
+using Talt.Core.Vehicles;
 using Talt.Core.Voxels;
 
 namespace Talt.Client;
@@ -408,6 +409,7 @@ internal sealed partial class GameSession
 
             var position = pose.Position;
             var direction = pose.Direction;
+            var slope = pose.Slope;
             if (same && _trainPrevious[i].TrainId == pose.TrainId)
             {
                 var previous = _trainPrevious[i];
@@ -415,13 +417,16 @@ internal sealed partial class GameSession
                 {
                     position = Vector3.Lerp(previous.Position, position, factor);
                     direction = Vector2.Lerp(previous.Direction, direction, factor);
+                    slope = previous.Slope + ((slope - previous.Slope) * factor);
                 }
             }
 
             var rgb = trains.Rules.Models[pose.Model].Color;
             var tint = new Vector3(((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f);
             var yaw = MathF.Atan2(direction.X, direction.Y);
-            batch.Add(entry.Variant(pose.TrainId), position, pose.Reversed ? yaw + MathF.PI : yaw, tint, 0f);
+            // A part facing backwards is turned round, so the rise along the track tilts its front down (ramps, playtest 2026-12-01).
+            var pitch = MathF.Atan(slope);
+            batch.Add(entry.Variant(pose.TrainId), position, pose.Reversed ? yaw + MathF.PI : yaw, tint, 0f, pitch: pose.Reversed ? -pitch : pitch);
         }
     }
 
@@ -507,9 +512,20 @@ internal sealed partial class GameSession
         }
 
         Message?.Invoke(TextRef.Dynamic(() => 0, s => succeeded
-            ? s.Format("command.applied", ("command", s.Get($"command.{command}")))
+            ? s.Format("command.applied", ("command", s.Get(AppliedKey(processed.Command))))
             : s.Format("command.rejected", ("reason", RejectionText(s, reason)))));
     }
+
+    /// <summary>
+    /// The localization key naming an applied command. Start/stop commands say which one happened (playtest 2026-12-01:
+    /// "started or stopped" did not tell the player the vehicle's state).
+    /// </summary>
+    internal static string AppliedKey(ISimulationCommand command) => command switch
+    {
+        StartTrainCommand train => train.Start ? "command.startTrain.started" : "command.startTrain.stopped",
+        StartVehicleCommand vehicle => vehicle.Start ? "command.startVehicle.started" : "command.startVehicle.stopped",
+        _ => $"command.{command.TypeName}",
+    };
 
     private static string RejectionText(Localization.Strings s, string? reason) =>
         s.Contains($"command.rejected.{reason}") ? s.Get($"command.rejected.{reason}")

@@ -771,12 +771,12 @@ public sealed partial class TrainSystem
     /// <summary>The station tile under a part's centre (where it stands along the train), or −1.</summary>
     private int TileUnderPart(Train train, int partIndex)
     {
-        var reversed = (train.Flags & TrainBits.Reversed) != 0;
+        var lead = LeadingLocomotives(train);
         long offset = 0;
         var count = train.Parts.Count;
         for (var k = 0; k < count; k++)
         {
-            var index = reversed ? count - 1 - k : k;
+            var index = PartAtPlace(train, k, lead, out _);
             var len = Rules.Models[train.Parts[index].Model].Length;
             if (index == partIndex)
             {

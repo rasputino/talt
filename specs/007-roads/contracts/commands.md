@@ -6,7 +6,7 @@ roads.json. Coordinates are tiles.
 
 | type | properties | meaning |
 |---|---|---|
-| `buildRoad` | companyId, roadType, x0, z0, x1, z1 | proposed path from (x0,z0) to (x1,z1); upgrades own roads of worse types on the path |
+| `buildRoad` | companyId, roadType, x0, z0, x1, z1, optional direction and freeTurns (as `buildRail`, playtest 2026-11-30) | proposed path from (x0,z0) to (x1,z1); upgrades own roads of worse types on the path |
 | `buildBridge` | companyId, roadType, x0, z0, x1, z1 | straight axis bridge between the two end tiles |
 | `buildTunnel` | companyId, roadType, x, z, direction (Dir8, axis) | tunnel from portal (x,z) |
 | `removeRoad` | companyId, x0, z0, x1, z1 | removes pieces along the 8-direction line |

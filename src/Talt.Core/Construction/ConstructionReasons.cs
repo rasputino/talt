@@ -183,7 +183,7 @@ public static class ConstructionReasons
         TooManyVehicles => "The company has too many vehicles.",
         TrainInTheWay => "A train is on or has reserved this track.",
         NoRail => "There is no track here.",
-        TurnTooSharp => "Track may turn at most 45 degrees per tile.",
+        TurnTooSharp => "Track may turn at most 45 degrees per tile, or 90 degrees on a corner without a junction.",
         SignalPlace => "Signals go on plain straight or diagonal track.",
         RailTypeUnavailable => "This track type is not available this year.",
         UnknownRailType => "Unknown track type.",

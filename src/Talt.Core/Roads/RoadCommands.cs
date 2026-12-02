@@ -4,7 +4,8 @@ using Talt.Core.Construction;
 namespace Talt.Core.Roads;
 
 /// <summary>Builds a road along the proposed path between two tiles (contracts/commands.md <c>buildRoad</c>).</summary>
-public sealed record BuildRoadCommand(int CompanyId, string RoadType, int X0, int Z0, int X1, int Z1) : ConstructionCommand(CompanyId)
+public sealed record BuildRoadCommand(int CompanyId, string RoadType, int X0, int Z0, int X1, int Z1, PathOptions Options = default)
+    : ConstructionCommand(CompanyId)
 {
     public const string Type = "buildRoad";
 
@@ -16,14 +17,16 @@ public sealed record BuildRoadCommand(int CompanyId, string RoadType, int X0, in
         writer.WriteNumber("companyId", CompanyId);
         writer.WriteString("roadType", RoadType);
         RoadCommandJson.WriteLine(writer, X0, Z0, X1, Z1);
+        Options.WriteTo(writer);
     }
 
     protected override void Plan(ConstructionState state, ConstructionPlanner planner, ConstructionPlan plan) =>
-        planner.Roads.PlanRoad(state, CompanyId, state.RoadRules.FindType(RoadType), (X0, Z0), (X1, Z1), plan);
+        planner.Roads.PlanRoad(state, CompanyId, state.RoadRules.FindType(RoadType), (X0, Z0), (X1, Z1), plan, Options);
 
     internal static BuildRoadCommand Read(JsonElement e) => new(
         e.GetProperty("companyId").GetInt32(), e.GetProperty("roadType").GetString() ?? "",
-        e.GetProperty("x0").GetInt32(), e.GetProperty("z0").GetInt32(), e.GetProperty("x1").GetInt32(), e.GetProperty("z1").GetInt32());
+        e.GetProperty("x0").GetInt32(), e.GetProperty("z0").GetInt32(), e.GetProperty("x1").GetInt32(), e.GetProperty("z1").GetInt32(),
+        PathOptions.Read(e));
 }
 
 /// <summary>Builds a straight bridge between two end tiles (contracts/commands.md <c>buildBridge</c>).</summary>

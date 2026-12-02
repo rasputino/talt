@@ -167,6 +167,12 @@ right button to cancel. Building works while paused.
 | `4` | Rail station (opens a small options window for platforms, platform length and orientation) |
 | `J` | Depot |
 | `P` | Rotate the placement 90°; the preview follows at once |
+| `I` / `R` / `M` | Track / road / motorway; each opens a path options window: automatic routing (the default) or a fixed direction (north–south, east–west and the two diagonals: the drag's end snaps onto that line and one straight run is built, refused at the first obstacle), and free 90° turns for L-shaped routes |
+| `Shift+P` / `Shift+L` | Cycle the path direction / toggle free 90° turns |
+
+Track may turn 90° on a single tile (a sharp corner, used only where a gentle curve does not fit
+unless free turns are on); trains slow down on corners (`rail.json` `sharpCorners`), as road vehicles
+do on 90° turns.
 
 Clicking a station opens its window with waiting cargo, ratings, last month's figures, the
 catchment toggle and renaming.

@@ -4,7 +4,10 @@ using Talt.Core.Roads;
 
 namespace Talt.Core.Rails;
 
-/// <summary>The track tool: path proposal over (tile, heading) states with turns of at most 45° (research R3).</summary>
+/// <summary>
+/// The track tool: path proposal over (tile, heading) states with turns of at most 45° per tile (research R3), or 90° on a
+/// sharp corner when the rail rules allow corners; a corner costs more than a gentle curve, so it is used only when needed.
+/// </summary>
 public sealed partial class RailPlanner
 {
     private readonly TileSet _search = new(4096);
@@ -15,14 +18,28 @@ public sealed partial class RailPlanner
     private int _stamp;
     private int[] _pathTiles = new int[256];
     private int _pathCount;
+    private int _maxTurn = 1;
+    private long _cornerPenalty = CornerPenalty;
+    private int _diagonalStep = DiagonalStep;
+    private int _fixedStep = -1;
 
     /// <summary>States expanded by the last path search (benchmarks).</summary>
     public int LastExpandedStates { get; private set; }
 
-    /// <summary>Plans track of type <paramref name="type"/> from tile <paramref name="a"/> to tile <paramref name="b"/> (<c>buildRail</c>).</summary>
-    public void PlanTrack(ConstructionState state, int companyId, int type, (int X, int Z) a, (int X, int Z) b, ConstructionPlan plan)
+    /// <summary>
+    /// Plans track of type <paramref name="type"/> from tile <paramref name="a"/> to tile <paramref name="b"/> (<c>buildRail</c>).
+    /// A fixed direction in <paramref name="options"/> allows only the straight run along it (refused at the first
+    /// obstacle); free turns make corners cheap and a diagonal dearer than the two grid steps it replaces, so the route runs
+    /// in L shapes.
+    /// </summary>
+    public void PlanTrack(ConstructionState state, int companyId, int type, (int X, int Z) a, (int X, int Z) b, ConstructionPlan plan,
+        PathOptions options = default)
     {
         Begin(state, companyId, plan);
+        _maxTurn = _rules.SharpCornersAllowed ? 2 : 1;
+        _cornerPenalty = options.FreeTurns ? Turn45 : CornerPenalty;
+        _diagonalStep = options.FreeTurns && _maxTurn == 2 ? (2 * StraightStep) + Turn45 : DiagonalStep;
+        _fixedStep = options.FixedStep(a, b);
         if (!CheckType(type))
         {
             return;
@@ -52,8 +69,19 @@ public sealed partial class RailPlanner
             return;
         }
 
+        if (_fixedStep == PathOptions.OffTheLine)
+        {
+            Refuse(goal, ConstructionReasons.NoPath);
+            return;
+        }
+
         if (!FindPath(start, goal))
         {
+            if (_fixedStep >= 0)
+            {
+                ExplainStraight(start, goal, _fixedStep);
+            }
+
             Refuse(goal, ConstructionReasons.NoPath);
             return;
         }
@@ -154,11 +182,19 @@ public sealed partial class RailPlanner
             }
 
             var straightOnly = heading != StartState && tile != start && MustGoStraight(tile);
+            var here = Piece(tile);
+            var incoming = heading == StartState ? (byte)0 : Dir8.Bit(Dir8.Opposite(heading));
             for (var d = 0; d < 8; d++)
             {
-                if (heading != StartState && (RailGeometry.Turn(heading, d) > 1 || (straightOnly && d != heading)))
+                var turn = heading == StartState ? 0 : RailGeometry.Turn(heading, d);
+                if (turn > _maxTurn || (straightOnly && d != heading) || (_fixedStep >= 0 && d != _fixedStep))
                 {
                     continue;
+                }
+
+                if (turn == 2 && ((here.Links & ~(incoming | Dir8.Bit(d))) != 0 || !CornerFits(tile, Dir8.Opposite(heading), d)))
+                {
+                    continue; // A sharp corner is a plain two-link piece, never a switch, and level on both sides.
                 }
 
                 if (!TerrainAllows(tile, d, out var next))
@@ -189,20 +225,30 @@ public sealed partial class RailPlanner
                     continue;
                 }
 
-                // Joining existing track must not make a 90° kink at either tile.
-                var here = Piece(tile);
+                // Joining existing track must not make a kink at either tile (a sharp corner only where allowed).
                 var there = Piece(next);
-                if ((here.HasRail && !RailGeometry.IsValidShape((byte)(here.Links | Dir8.Bit(d))))
-                    || (there.HasRail && !RailGeometry.IsValidShape((byte)(there.Links | Dir8.Bit(Dir8.Opposite(d))))))
+                var hereLinks = (byte)(here.Links | incoming | Dir8.Bit(d));
+                var thereLinks = (byte)(there.Links | Dir8.Bit(Dir8.Opposite(d)));
+                if ((here.HasRail && (!RailGeometry.IsValidShape((byte)(here.Links | Dir8.Bit(d))) || !ShapeFits(tile, hereLinks)))
+                    || (there.HasRail && !ShapeFits(next, thereLinks)))
                 {
                     continue;
                 }
 
                 var existing = Piece(tile).HasLink(d);
-                long cost = Dir8.IsStraight(d) ? (existing ? ReuseStraight : StraightStep) : (existing ? ReuseDiagonal : DiagonalStep);
-                if (heading != StartState && d != heading)
+                long cost = Dir8.IsStraight(d) ? (existing ? ReuseStraight : StraightStep) : (existing ? ReuseDiagonal : _diagonalStep);
+                if (turn == 1)
                 {
                     cost += Turn45;
+                }
+                else if (turn == 2 || (tile == start && here.HasRail && RailGeometry.IsCorner(hereLinks)))
+                {
+                    cost += _cornerPenalty;
+                }
+
+                if (next == goal && there.HasRail && RailGeometry.IsCorner(thereLinks))
+                {
+                    cost += _cornerPenalty; // Joining a track end at a right angle.
                 }
 
                 if (Height(next) != Height(tile))
@@ -234,6 +280,72 @@ public sealed partial class RailPlanner
 
         LastExpandedStates = expanded;
         return false;
+    }
+
+    /// <summary>
+    /// Names the first obstacle of a fixed-direction run that could not be built (the tile it stops at and why).
+    /// </summary>
+    private void ExplainStraight(int start, int goal, int step)
+    {
+        var tile = start;
+        while (tile != goal)
+        {
+            if (!TerrainAllows(tile, step, out var next))
+            {
+                Refuse(next >= 0 ? next : tile, next >= 0 && IsWater(next) ? ConstructionReasons.Water : ConstructionReasons.TooSteep);
+                return;
+            }
+
+            if (EnterBlocker(next, step, next == goal) is { } blocker)
+            {
+                Refuse(next, blocker);
+                return;
+            }
+
+            tile = next;
+        }
+    }
+
+    /// <summary>
+    /// True when an existing piece may take the links <paramref name="links"/>: a valid shape, a sharp corner only when
+    /// corners are allowed, and a new corner only level on both sides.
+    /// </summary>
+    private bool ShapeFits(int tile, byte links)
+    {
+        if (!RailGeometry.IsValidShape(links))
+        {
+            return false;
+        }
+
+        if (!RailGeometry.IsCorner(links))
+        {
+            return true;
+        }
+
+        if (_maxTurn < 2)
+        {
+            return false;
+        }
+
+        var a = System.Numerics.BitOperations.TrailingZeroCount(links);
+        var b = 31 - System.Numerics.BitOperations.LeadingZeroCount(links);
+        return CornerFits(tile, a, b);
+    }
+
+    /// <summary>A sharp corner with links <paramref name="a"/> and <paramref name="b"/> fits its tile: no ramp on either link.</summary>
+    private bool CornerFits(int tile, int a, int b)
+    {
+        var h = Height(tile);
+        foreach (var d in (ReadOnlySpan<int>)[a, b])
+        {
+            var n = Neighbour(tile, d);
+            if (Dir8.IsStraight(d) && n >= 0 && Height(n) > h)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>A drag may turn its heading by less than this many 45° steps (180°): a U-turn or more is a loop.</summary>
@@ -298,6 +410,13 @@ public sealed partial class RailPlanner
     {
         var dx = Math.Abs((tile % Width) - goalX);
         var dz = Math.Abs((tile / Width) - goalZ);
+        if (_diagonalStep > 2 * StraightStep)
+        {
+            // Free turns: the plain grid distance (not weighted), so straight steps towards the goal all look alike, a
+            // diagonal looks dearer and turns decide: an L, not a staircase.
+            return (dx + dz) * (long)StraightStep;
+        }
+
         var low = Math.Min(dx, dz);
         var high = Math.Max(dx, dz);
         return ((high * (long)StraightStep) + (low * (long)(DiagonalStep - StraightStep))) * 3 / 2;

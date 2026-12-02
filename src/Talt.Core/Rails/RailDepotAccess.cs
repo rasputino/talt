@@ -178,7 +178,7 @@ public static class RailDepotAccess
     /// <summary>
     /// True when track on <paramref name="tile"/> may take a link from the tile behind it (step direction
     /// <paramref name="heading"/>): the company's plain track or a platform along its axis, level, without a signal or
-    /// a long link, and still a valid shape with the new link.
+    /// a long link, and still a valid shape with the new link that is not a sharp corner.
     /// </summary>
     internal static bool CanJoin(ConstructionState state, int companyId, int tile, int heading, int height)
     {
@@ -203,7 +203,8 @@ public static class RailDepotAccess
             return false;
         }
 
-        return RailGeometry.IsValidShape((byte)(piece.Links | Dir8.Bit(Dir8.Opposite(heading))));
+        // The automatic access never makes a sharp corner: it would slow every train without the player choosing it.
+        return RailGeometry.IsSmoothShape((byte)(piece.Links | Dir8.Bit(Dir8.Opposite(heading))));
     }
 
     /// <summary>

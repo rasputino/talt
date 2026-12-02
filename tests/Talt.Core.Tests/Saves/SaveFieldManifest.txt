@@ -789,6 +789,7 @@ TrainSystem.Version = saved
 TrainSystem._blockOwned = saved
 TrainSystem._byId = saved
 TrainSystem._content = ref # wiring to another system, content, rules or settings
+TrainSystem._cornerSpeed = derived # rebuilt at construction from the settings, the map or the content
 TrainSystem._deliveries = saved
 TrainSystem._distance = saved
 TrainSystem._finance = ref # wiring to another system, content, rules or settings

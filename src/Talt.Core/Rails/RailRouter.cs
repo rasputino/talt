@@ -62,7 +62,7 @@ public sealed partial class RailRoute
 
 /// <summary>
 /// Train route search (feature 015, research R8, R9): A* over (tile, heading) states on the rail layer, a train heading
-/// <c>h</c> leaving a tile only by links within 45° of <c>h</c>. Costs favour fast, short track; tiles owned by other trains
+/// <c>h</c> leaving a tile only by links within 45° of <c>h</c> (90° on a sharp corner, which costs extra). Costs favour fast, short track; tiles owned by other trains
 /// cost extra so a train choosing at a path signal takes a free platform or loop. Electric trains use electrified track
 /// only; one-way path signals are never passed against their face. One instance per thread; buffers reused.
 /// </summary>
@@ -78,6 +78,7 @@ public sealed class RailRouter
     private int[] _stampOf = new int[4096 * 8];
     private int _stamp;
     private readonly int[] _typeCost;
+    private readonly long _cornerPenalty;
     private readonly int _minTypeCost;
 
     public RailRouter(ConstructionState state)
@@ -93,6 +94,9 @@ public sealed class RailRouter
             _typeCost[t] = Math.Max(1, 64_000 / types[t].SpeedKmh);
             _minTypeCost = Math.Min(_minTypeCost, _typeCost[t]);
         }
+
+        // A sharp corner costs one tile of track at the corner speed limit (the time lost slowing down for it).
+        _cornerPenalty = (Dir8.StraightLength >> 8) * (long)Math.Max(1, 64_000 / Math.Max(1, state.RailRules.SharpCornerSpeedKmh));
     }
 
     /// <summary>States expanded by the last search.</summary>
@@ -211,7 +215,7 @@ public sealed class RailRouter
                 long step = ((long)_rails.LinkLength(tile, d) >> 8) * _typeCost[type];
                 if (d != h)
                 {
-                    step += TurnPenalty;
+                    step += RailGeometry.Turn(h, d) >= 2 ? _cornerPenalty : TurnPenalty;
                 }
 
                 if (owners is not null && owners[next] != 0 && owners[next] != selfId)

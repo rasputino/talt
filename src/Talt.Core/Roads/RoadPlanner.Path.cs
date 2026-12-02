@@ -7,6 +7,9 @@ namespace Talt.Core.Roads;
 public sealed partial class RoadPlanner
 {
     private readonly TileSet _search = new(4096);
+    private int _fixedStep = -1;
+    private int _turn90 = Turn90;
+    private int _diagonalStep = DiagonalStep;
     private long[] _g = new long[4096 * StatesPerTile];
     private int[] _from = new int[4096 * StatesPerTile];
     private int[] _stampOf = new int[4096 * StatesPerTile];
@@ -27,7 +30,8 @@ public sealed partial class RoadPlanner
     /// (contracts/commands.md <c>buildRoad</c>): the proposed path, new pieces, joins, upgrades of the
     /// company's worse roads on the path, cleared trees and short bridges over water.
     /// </summary>
-    public void PlanRoad(ConstructionState state, int companyId, int type, (int X, int Z) a, (int X, int Z) b, ConstructionPlan plan)
+    public void PlanRoad(ConstructionState state, int companyId, int type, (int X, int Z) a, (int X, int Z) b, ConstructionPlan plan,
+        PathOptions options = default)
     {
         Begin(state, companyId, plan);
         if (!CheckType(type, motorway: false))
@@ -38,6 +42,17 @@ public sealed partial class RoadPlanner
         if (!_map.Contains(a.X, a.Z) || !_map.Contains(b.X, b.Z))
         {
             plan.Reason = ConstructionReasons.NothingToDo;
+            return;
+        }
+
+        // Path options (playtest 2026-11-30): a fixed direction allows only its own step, free turns make 90° turns as
+        // cheap as 45° ones and a diagonal dearer than two straight steps, so the route runs in L shapes.
+        _fixedStep = options.FixedStep(a, b);
+        _turn90 = options.FreeTurns ? Turn45 : Turn90;
+        _diagonalStep = options.FreeTurns ? (2 * StraightStep) + Turn45 : DiagonalStep;
+        if (_fixedStep == PathOptions.OffTheLine)
+        {
+            Refuse(_map.Index(b.X, b.Z), ConstructionReasons.NoPath);
             return;
         }
 
@@ -290,13 +305,13 @@ public sealed partial class RoadPlanner
             var longHere = arrival is >= 8 and < StartState ? Dir8.Opposite(arrivalDir) : here.LongLinkDirection;
             for (var d = 0; d < 8; d++)
             {
-                if (arrival < StartState && (d == Dir8.Opposite(arrivalDir) || TurnSteps(arrivalDir, d) > 2))
+                if ((arrival < StartState && (d == Dir8.Opposite(arrivalDir) || TurnSteps(arrivalDir, d) > 2)) || (_fixedStep >= 0 && d != _fixedStep))
                 {
                     continue;
                 }
 
                 var turn = arrival < StartState ? TurnSteps(arrivalDir, d) : 0;
-                var turnCost = turn == 0 ? 0 : turn == 1 ? Turn45 : Turn90;
+                var turnCost = turn == 0 ? 0 : turn == 1 ? Turn45 : _turn90;
                 var links = (byte)(baseLinks | Dir8.Bit(d));
 
                 if (here.LongLinkDirection == d)
@@ -332,7 +347,7 @@ public sealed partial class RoadPlanner
                     var straight = Dir8.IsStraight(d);
                     long cost = here.HasLink(d)
                         ? (straight ? ReuseStraight : ReuseDiagonal)
-                        : (straight ? StraightStep : DiagonalStep);
+                        : (straight ? StraightStep : _diagonalStep);
                     cost += turnCost;
                     if (Height(next) != Height(tile))
                     {
@@ -446,6 +461,13 @@ public sealed partial class RoadPlanner
     {
         var dx = Math.Abs((tile % Width) - goalX);
         var dz = Math.Abs((tile / Width) - goalZ);
+        if (_diagonalStep > 2 * StraightStep)
+        {
+            // Free turns: the plain grid distance (not weighted), so straight steps towards the goal all look alike, a
+            // diagonal looks dearer and turns decide: an L, not a staircase.
+            return (dx + dz) * (long)StraightStep;
+        }
+
         var low = Math.Min(dx, dz);
         var high = Math.Max(dx, dz);
         // Weighted (× 3/2): the search heads for the goal and expands far fewer states; the proposed path may

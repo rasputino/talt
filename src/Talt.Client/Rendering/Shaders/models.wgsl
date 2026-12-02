@@ -1,5 +1,5 @@
 // Voxel models (feature 018, research R6): vertices in half-voxel units relative to the model's pivot,
-// 8 model voxels per tile, rotated by the instance's yaw; colours from the model's palette row, whose
+// 8 model voxels per tile, tilted by the instance's pitch (trains on ramps) and rotated by its yaw; colours from the model's palette row, whose
 // alpha says the colour's role: opaque, paint (multiplied by the instance tint) or glow (lit at night).
 
 // #include "lighting.wgsl"
@@ -9,6 +9,7 @@ struct VertexIn {
     @location(1) color: u32,               // palette index | palette row << 8
     @location(2) instance_position: vec4<f32>, // xyz: pivot; w: yaw (radians)
     @location(3) instance_tint: vec4<f32>,     // rgb: paint tint; w: variation 0–1
+    @location(4) instance_pitch: f32,          // tilt about the model's x axis (radians, front +z up)
 };
 
 struct VertexOut {
@@ -50,6 +51,13 @@ fn rotate_y(v: vec3<f32>, yaw: f32) -> vec3<f32> {
     return vec3<f32>(c * v.x + s * v.z, v.y, -s * v.x + c * v.z);
 }
 
+// Tilts about the model's x axis: a positive pitch raises the front (+z).
+fn rotate_x(v: vec3<f32>, pitch: f32) -> vec3<f32> {
+    let c = cos(pitch);
+    let s = sin(pitch);
+    return vec3<f32>(v.x, c * v.y + s * v.z, -s * v.y + c * v.z);
+}
+
 fn hash3(p: vec3<i32>, seed: u32) -> u32 {
     var h = seed ^ (bitcast<u32>(p.x) * 0x27d4eb2du) ^ (bitcast<u32>(p.y) * 0x165667b1u) ^ (bitcast<u32>(p.z) * 0x9e3779b1u);
     h ^= h >> 15u;
@@ -62,14 +70,14 @@ fn hash3(p: vec3<i32>, seed: u32) -> u32 {
 fn vs_main(in: VertexIn) -> VertexOut {
     let local = vec3<f32>(in.position.xyz) * VERTEX_SCALE;
     let yaw = in.instance_position.w;
-    let world = in.instance_position.xyz + rotate_y(local, yaw);
+    let world = in.instance_position.xyz + rotate_y(rotate_x(local, in.instance_pitch), yaw);
     let face = in.position.w & 7;
 
     var out: VertexOut;
     out.clip_position = u.view_proj * vec4<f32>(world, 1.0);
     out.world_position = world;
     out.local_normal = face_normal(face);
-    out.normal = rotate_y(out.local_normal, yaw);
+    out.normal = rotate_y(rotate_x(out.local_normal, in.instance_pitch), yaw);
     out.palette = vec2<u32>(in.color & 0xffu, in.color >> 8u);
     out.tint = in.instance_tint;
     out.ao_brightness = ao_brightness((in.position.w >> 3) & 3);
