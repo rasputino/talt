@@ -96,11 +96,17 @@ road, a bay beside one; the preview shows the catchment and the cargo received a
 (`Shift+K` changes its size: small, medium, very large); clicking a station
 opens its window with waiting cargo, ratings, last month's figures, the catchment toggle and renaming. Rail
 stations (`4`) open a small options window (platforms, platform length and orientation) outside
-the toolbar; `P` turns the placement 90° and the preview follows at once. Hover to see a green/red preview with the cost, drag over an area, release to build, `Esc` or
+the toolbar; `P` turns the placement 90° and the preview follows at once.
+The track (`I`), road (`R`) and motorway (`M`) tools open a path options window: automatic routing (the default) or a
+fixed direction (north–south, east–west and the two diagonals: the drag's end snaps onto that line and one straight run
+is built, refused at the first obstacle), and free 90° turns for L-shaped routes. `Shift+P` cycles the direction and
+`Shift+L` toggles the free turns. Track may turn 90° on a single tile (a sharp corner, used only where a gentle curve
+does not fit unless free turns are on); trains slow down on corners (`rail.json` `sharpCorners`), as road vehicles do
+on 90° turns. Hover to see a green/red preview with the cost, drag over an area, release to build, `Esc` or
 the right button to cancel; building works while paused. Default keys:
 Space pause, `1`/`2`/`3` speed ×1/×3/×8, `F` fast forward (once unlocked), `N` add a vehicle, `Delete`
 remove the last vehicle you added, `Shift+Delete` close all windows, `F10` settings, `F3` render
-statistics, `P` rotate the placement, `Esc` close window / pause menu, mouse and WASD/arrows/Q/E for the camera. All keys can be
+statistics, `P` rotate the placement, `Shift+P` / `Shift+L` path direction and free turns, `Esc` close window / pause menu, mouse and WASD/arrows/Q/E for the camera. All keys can be
 changed in Settings → Key bindings; settings (language, currency, interface size, display, audio
 volumes and mute) are saved in your user profile. Audio starts in the main menu, follows the camera
 with countryside, water and town ambience plus nearby vehicle engines, and plays original music from a

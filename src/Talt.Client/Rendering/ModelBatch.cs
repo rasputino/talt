@@ -5,12 +5,13 @@ using Talt.Core.Meshing.Models;
 namespace Talt.Client.Rendering;
 
 /// <summary>
-/// One drawn model (32 bytes; data-model.md ModelInstance, matches <c>models.wgsl</c>).
+/// One drawn model (36 bytes; data-model.md ModelInstance, matches <c>models.wgsl</c>).
 /// </summary>
 /// <param name="PositionYaw">Pivot (centre of the base) in world units; w: yaw in radians.</param>
 /// <param name="TintVariation">Linear RGB multiplied into paint colours; w: a 0–1 value per object (lit windows, colour jitter).</param>
+/// <param name="Pitch">Tilt about the model's own side axis in radians, front up when positive (trains on ramps); 0 for most.</param>
 [StructLayout(LayoutKind.Sequential)]
-internal readonly record struct ModelInstance(Vector4 PositionYaw, Vector4 TintVariation);
+internal readonly record struct ModelInstance(Vector4 PositionYaw, Vector4 TintVariation, float Pitch = 0f);
 
 /// <summary>A run of instances drawn with one call: a model variant at one detail level.</summary>
 internal readonly record struct ModelBucket(int Variant, int Level, int FirstInstance, int Count);
@@ -82,7 +83,8 @@ internal sealed class ModelBatch
 
     /// <summary>Adds one object; returns false when it was culled.</summary>
     /// <param name="ghost">Draws it see-through (dithered; the ground shows through).</param>
-    public bool Add(ModelMeshHandle model, Vector3 position, float yaw, Vector3 tint, float variation, bool ghost = false)
+    /// <param name="pitch">Tilt about the model's side axis in radians, front up when positive.</param>
+    public bool Add(ModelMeshHandle model, Vector3 position, float yaw, Vector3 tint, float variation, bool ghost = false, float pitch = 0f)
     {
         if (!model.IsValid || model.Id >= _variants)
         {
@@ -109,7 +111,7 @@ internal sealed class ModelBatch
             Array.Resize(ref _keys, Count * 2);
         }
 
-        _pending[Count] = new ModelInstance(new Vector4(position, yaw), new Vector4(tint, ghost ? -MathF.Max(variation, 0.001f) : variation));
+        _pending[Count] = new ModelInstance(new Vector4(position, yaw), new Vector4(tint, ghost ? -MathF.Max(variation, 0.001f) : variation), pitch);
         _keys[Count] = (model.Id * ModelMesh.LevelCount) + level;
         Count++;
         return true;

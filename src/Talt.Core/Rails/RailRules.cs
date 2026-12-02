@@ -136,6 +136,12 @@ public sealed class RailRules
 
     public int CurveSpeedPercent { get; private init; }
 
+    /// <summary>True when the track tool may build sharp 90° corners (false: the "realistic" mode).</summary>
+    public bool SharpCornersAllowed { get; private init; }
+
+    /// <summary>Speed limit on a sharp corner, km/h.</summary>
+    public int SharpCornerSpeedKmh { get; private init; }
+
     /// <summary>Extra look-ahead beyond the braking distance, units.</summary>
     public int LookAhead { get; private init; }
 
@@ -235,7 +241,7 @@ public sealed class RailRules
         using var document = j.Parse(json);
         var root = document.RootElement;
         j.Known(root, "", "trackTypes", "convertCostPerTile", "slopeCost", "signals", "bridge", "tunnel", "depot", "maintenancePerTile",
-            "station", "physics", "stops", "routing", "stuck", "maxParts", "maxTrainLengthMilliTiles", "cargoCategories", "rollingStock");
+            "station", "sharpCorners", "physics", "stops", "routing", "stuck", "maxParts", "maxTrainLengthMilliTiles", "cargoCategories", "rollingStock");
 
         var maintenance = j.Object(root, "maintenancePerTile", "");
         var types = new List<RailType>();
@@ -279,6 +285,14 @@ public sealed class RailRules
         j.Known(depot, "depot.", "cost", "removeCost", "maintenancePerYear");
         var station = j.Object(root, "station", "");
         j.Known(station, "station.", "maxPlatforms", "maxLength");
+        var corners = j.Object(root, "sharpCorners", "");
+        j.Known(corners, "sharpCorners.", "allowed", "speedKmh");
+        if (!corners.TryGetProperty("allowed", out var cornersAllowed)
+            || (cornersAllowed.ValueKind != JsonValueKind.True && cornersAllowed.ValueKind != JsonValueKind.False))
+        {
+            throw j.Invalid("'sharpCorners.allowed' must be true or false");
+        }
+
         var physics = j.Object(root, "physics", "");
         j.Known(physics, "physics.", "tileMillimetres", "gravityMilli", "rampGradePermille", "rollingResistancePermille", "accelerationScale",
             "brakingMilliTilesPerSecond2", "curveSpeedPercent", "lookAheadMilliTiles");
@@ -414,6 +428,8 @@ public sealed class RailRules
             Braking = (int)((long)j.Int(physics, "brakingMilliTilesPerSecond2", "physics.", 50, 50_000) * tile * SpeedScale
                 / (1000L * FixedMath.TicksPerSecond * FixedMath.TicksPerSecond)),
             CurveSpeedPercent = j.Int(physics, "curveSpeedPercent", "physics.", 10, 100),
+            SharpCornersAllowed = cornersAllowed.GetBoolean(),
+            SharpCornerSpeedKmh = j.Int(corners, "speedKmh", "sharpCorners.", 5, 1000),
             LookAhead = MilliTiles(j.Int(physics, "lookAheadMilliTiles", "physics.", 0, 100_000)),
             MinDwellTicks = j.Int(stops, "minDwellTicks", "stops.", 0, 100_000),
             LoadIntervalTicks = j.Int(stops, "loadIntervalTicks", "stops.", 1, 100_000),

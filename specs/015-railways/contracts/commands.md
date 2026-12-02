@@ -5,7 +5,7 @@ All commands are recorded in sessions and registered in `CommandSerializer`. Con
 
 | Type | Properties | Effect |
 |---|---|---|
-| `buildRail` | companyId, railType, x0, z0, x1, z1 | track along the proposed path (A*, ≤ 45° per tile, slopes) |
+| `buildRail` | companyId, railType, x0, z0, x1, z1, optional direction (northSouth, eastWest, northEastSouthWest, northWestSouthEast), optional freeTurns | track along the proposed path (A*, ≤ 45° per tile or a 90° sharp corner, slopes); a fixed direction builds only the straight run (playtest 2026-11-30) |
 | `buildRailBridge` | companyId, railType, x0, z0, x1, z1 | straight rail bridge between two end tiles |
 | `buildRailTunnel` | companyId, railType, x, z, direction | straight rail tunnel from a portal tile |
 | `removeRail` | companyId, x0, z0, x1, z1 | removes track on a straight/45° line (refused under or reserved by a train) |
@@ -16,7 +16,7 @@ All commands are recorded in sessions and registered in `CommandSerializer`. Con
 | `removeRailDepot` | companyId, depotId | when empty |
 | `buyRailVehicle` | companyId, depotId, model, cargo, trainId | new train (trainId −1) or appended to a train stopped in the depot |
 | `sellRailVehicle` | companyId, trainId, part | part −1 sells the whole train; train must be in its depot |
-| `startTrain` | companyId, trainId, start | start/stop |
+| `startTrain` | companyId, trainId, start | start/stop; starting is refused with `no-orders` when the train has no line and is not sent to a depot (playtest 2026-12-01) |
 | `sendTrainToDepot` | companyId, trainId | toggles |
 | `assignTrainLine` | companyId, trainId, lineId | −1 unassigns |
 | `setTrainCargo` | companyId, trainId, part, cargo | in depot, empty part |

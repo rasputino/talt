@@ -90,6 +90,12 @@ internal sealed record ConstructionTool(
 
     public bool IsTerminal { get; init; }
 
+    /// <summary>
+    /// The tool's drag follows <see cref="PathToolOptions"/> (playtest 2026-11-30): a fixed direction snaps the end onto
+    /// its line, and the options window opens with the tool.
+    /// </summary>
+    public bool UsesPathOptions { get; init; }
+
     /// <summary>The command for a drag, from <see cref="CreateFor"/> or <see cref="Create"/>.</summary>
     public ConstructionCommand Command(ConstructionState state, int company, (int X, int Z) start, (int X, int Z) end) =>
         CreateFor is not null ? CreateFor(state, company, start, end) : Create(company, start, end);
@@ -116,10 +122,11 @@ internal sealed record ConstructionTool(
 
     /// <summary>Road tool (feature 007): the proposed path between the press and release tiles.</summary>
     public static ConstructionTool Road { get; } = new("road", "toolRoad", DragShape.Path,
-        static (planner, state, company, a, b, plan) => planner.Roads.PlanRoad(state, company, RoadToolOptions.TypeFor(state), a, b, plan),
-        static (company, a, b) => new BuildRoadCommand(company, RoadToolOptions.TypeId, a.X, a.Z, b.X, b.Z))
+        static (planner, state, company, a, b, plan) => planner.Roads.PlanRoad(state, company, RoadToolOptions.TypeFor(state), a, b, plan, PathToolOptions.Options),
+        static (company, a, b) => new BuildRoadCommand(company, RoadToolOptions.TypeId, a.X, a.Z, b.X, b.Z, PathToolOptions.Options))
     {
         IsPath = true,
+        UsesPathOptions = true,
     };
 
     public static ConstructionTool Bridge { get; } = new("bridge", "toolBridge", DragShape.Line,
@@ -148,6 +155,7 @@ internal sealed record ConstructionTool(
         static (company, a, b) => new BuildMotorwayCommand(company, a.X, a.Z, b.X, b.Z))
     {
         IsPath = true,
+        UsesPathOptions = true,
     };
 
     public static ConstructionTool MotorwayExit { get; } = new("motorwayExit", "toolMotorwayExit", DragShape.Tile,
@@ -190,10 +198,11 @@ internal sealed record ConstructionTool(
     // ----- Rail (feature 015) -----
 
     public static ConstructionTool Rail { get; } = new("rail", "toolRail", DragShape.Path,
-        static (planner, state, company, a, b, plan) => planner.Rails.PlanTrack(state, company, RailToolOptions.TypeFor(state), a, b, plan),
-        static (company, a, b) => new BuildRailCommand(company, RailToolOptions.TypeId, a.X, a.Z, b.X, b.Z))
+        static (planner, state, company, a, b, plan) => planner.Rails.PlanTrack(state, company, RailToolOptions.TypeFor(state), a, b, plan, PathToolOptions.Options),
+        static (company, a, b) => new BuildRailCommand(company, RailToolOptions.TypeId, a.X, a.Z, b.X, b.Z, PathToolOptions.Options))
     {
         IsRail = true,
+        UsesPathOptions = true,
     };
 
     public static ConstructionTool RailBridge { get; } = new("railBridge", "toolRailBridge", DragShape.Line,

@@ -51,6 +51,7 @@ public static class ConstructionReasons
     public const string NoTrain = "no-train";
     public const string TrainTooLong = "train-too-long";
     public const string NeedsLocomotive = "needs-locomotive";
+    public const string NoOrders = "no-orders";
     public const string RailStationTrack = "rail-station-track";
     public const string TrackLoop = "track-loop";
 
@@ -177,13 +178,14 @@ public static class ConstructionReasons
         TooManyVehicles => "The company has too many vehicles.",
         TrainInTheWay => "A train is on or has reserved this track.",
         NoRail => "There is no track here.",
-        TurnTooSharp => "Track may turn at most 45 degrees per tile.",
+        TurnTooSharp => "Track may turn at most 45 degrees per tile, or 90 degrees on a corner without a junction.",
         SignalPlace => "Signals go on plain straight or diagonal track.",
         RailTypeUnavailable => "This track type is not available this year.",
         UnknownRailType => "Unknown track type.",
         NoTrain => "The train does not exist.",
         TrainTooLong => "The train would be too long.",
         NeedsLocomotive => "A train needs a locomotive first.",
+        NoOrders => "The train has no line or destination to start for.",
         RailStationTrack => "Station track is removed with the station.",
         TrackLoop => "The track would have to loop round to join there.",
         _ => "Refused.",
@@ -203,5 +205,6 @@ public static class ConstructionReasons
         NoLine, InvalidIndex, TooManyStops, LastStop, WrongKind, VehicleInTheWay, InvalidValue, DepotRoad, UseDepotTool,
         TooManyVehicles,
         TrainInTheWay, NoRail, TurnTooSharp, SignalPlace, RailTypeUnavailable, UnknownRailType, NoTrain, TrainTooLong, NeedsLocomotive, RailStationTrack, TrackLoop,
+        NoOrders,
     ];
 }

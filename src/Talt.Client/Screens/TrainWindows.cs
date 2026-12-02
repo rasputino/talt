@@ -15,6 +15,9 @@ internal interface ITrainUi : IVehicleUi
     void OpenTrain(int trainId);
 
     void OpenRailDepot(int depotId);
+
+    /// <summary>Starts the line-building mode for a new line that <paramref name="trainId"/> is assigned to when it is created.</summary>
+    void StartTrainLine(int trainId);
 }
 
 /// <summary>Texts shared by the train windows.</summary>
@@ -151,7 +154,7 @@ internal static class TrainWindow
 
             row.Add(new Dropdown(choices, () => Math.Max(0, VehicleTexts.ChoiceIndex(choices, Find()?.Line ?? -1)),
                 index => session.Submit(new AssignTrainLineCommand(company, trainId, (int)choices[index].Value))));
-            row.Add(new Button(TextRef.Of("vehicle.newLine"), () => ui.StartLineMode(-1, -1)) { Tooltip = TextRef.Of("train.newLine.tooltip") });
+            row.Add(new Button(TextRef.Of("vehicle.newLine"), () => ui.StartTrainLine(trainId)) { Tooltip = TextRef.Of("train.newLine.tooltip") });
             row.Add(new Button(TextRef.Of("vehicle.openLine"), () =>
             {
                 if (Find() is { Line: >= 0 } train)

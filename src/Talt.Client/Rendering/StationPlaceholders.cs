@@ -67,8 +67,8 @@ internal static class StationPlaceholders
                 }
                 else
                 {
-                    // Two kerb shelters on both sides of the road (axis N–S or E–W).
-                    var northSouth = direction == Dir8.N;
+                    // Two shelters on both sides of the road or track (axis N–S or E–W).
+                    var northSouth = RunsNorthSouth(direction);
                     for (var side = -1; side <= 1; side += 2)
                     {
                         var sx = x + 0.5f + (northSouth ? side * 0.42f : 0f);
@@ -82,6 +82,12 @@ internal static class StationPlaceholders
         _ = state;
         return index;
     }
+
+    /// <summary>
+    /// True when a drive-through stop or rail platform runs north–south: stops store N, platforms along Z store S
+    /// (a platform drawn with the E–W shelters stood across its track, playtest 2026-12-01).
+    /// </summary>
+    internal static bool RunsNorthSouth(int direction) => direction is Dir8.N or Dir8.S;
 
     private static IndustryInstance Box(float cx, float y, float cz, float w, float h, float d, int rgb) =>
         new(new Vector4(cx, y, cz, 0f), new Vector4(w, h, d, 0f),

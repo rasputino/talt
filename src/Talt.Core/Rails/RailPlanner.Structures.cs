@@ -582,7 +582,7 @@ public sealed partial class RailPlanner
                     var outside = end ? Neighbour(tile, d) : -1;
                     if (outside >= 0 && KindAt(outside) == TileObjectKind.Rail && OwnerAt(outside).IsCompany(companyId)
                         && Piece(outside).HasRail && Height(outside) == height
-                        && RailGeometry.IsValidShape((byte)(Piece(outside).Links | Dir8.Bit(Dir8.Opposite(d)))) && Piece(outside).Signal == 0)
+                        && RailGeometry.IsSmoothShape((byte)(Piece(outside).Links | Dir8.Bit(Dir8.Opposite(d)))) && Piece(outside).Signal == 0)
                     {
                         Link(tile, d, outside);
                     }
@@ -768,7 +768,7 @@ public sealed partial class RailPlanner
 
     /// <summary>
     /// A two-way access leaves a fork tile in front of the depot with a diagonal link to the track on each side; without
-    /// the depot it is a 90° kink, so the whole access goes with the depot. One-way connectors keep their stub.
+    /// the depot it is a 90° kink (a sharp corner the player never chose), so the whole access goes with the depot. One-way connectors keep their stub.
     /// </summary>
     private void RemoveForkIfBroken(int tile, int direction)
     {
@@ -779,7 +779,7 @@ public sealed partial class RailPlanner
         }
 
         var links = _piece[Track(front)].Links;
-        if (links != 0 && !RailGeometry.IsValidShape(links))
+        if (links != 0 && !RailGeometry.IsSmoothShape(links))
         {
             RemovePiece(front);
         }

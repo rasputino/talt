@@ -5,8 +5,12 @@ using Talt.Core.Stations;
 
 namespace Talt.Core.Rails;
 
-/// <summary>Builds track along the proposed path between two tiles (contracts/commands.md <c>buildRail</c>).</summary>
-public sealed record BuildRailCommand(int CompanyId, string RailType, int X0, int Z0, int X1, int Z1) : ConstructionCommand(CompanyId)
+/// <summary>
+/// Builds track along the proposed path between two tiles (contracts/commands.md <c>buildRail</c>), with the drag's
+/// optional <see cref="PathOptions"/> (fixed direction, free 90° turns; playtest 2026-11-30).
+/// </summary>
+public sealed record BuildRailCommand(int CompanyId, string RailType, int X0, int Z0, int X1, int Z1, PathOptions Options = default)
+    : ConstructionCommand(CompanyId)
 {
     public const string Type = "buildRail";
 
@@ -18,14 +22,16 @@ public sealed record BuildRailCommand(int CompanyId, string RailType, int X0, in
         writer.WriteNumber("companyId", CompanyId);
         writer.WriteString("railType", RailType);
         RailJson.WriteLine(writer, X0, Z0, X1, Z1);
+        Options.WriteTo(writer);
     }
 
     protected override void Plan(ConstructionState state, ConstructionPlanner planner, ConstructionPlan plan) =>
-        planner.Rails.PlanTrack(state, CompanyId, state.RailRules.FindType(RailType), (X0, Z0), (X1, Z1), plan);
+        planner.Rails.PlanTrack(state, CompanyId, state.RailRules.FindType(RailType), (X0, Z0), (X1, Z1), plan, Options);
 
     internal static BuildRailCommand Read(JsonElement e) => new(
         e.GetProperty("companyId").GetInt32(), e.GetProperty("railType").GetString() ?? "",
-        e.GetProperty("x0").GetInt32(), e.GetProperty("z0").GetInt32(), e.GetProperty("x1").GetInt32(), e.GetProperty("z1").GetInt32());
+        e.GetProperty("x0").GetInt32(), e.GetProperty("z0").GetInt32(), e.GetProperty("x1").GetInt32(), e.GetProperty("z1").GetInt32(),
+        PathOptions.Read(e));
 }
 
 /// <summary>Builds a straight rail bridge (contracts/commands.md <c>buildRailBridge</c>).</summary>

@@ -111,6 +111,23 @@ public sealed partial class TrainSystem
             var nextLimit = (long)SpeedLimit(train, train.HeadStep + 1) * RailRules.SpeedScale;
             var toNext = train.StepLength(train.HeadStep) - train.HeadOffset;
             limit = Math.Min(limit, Approach(nextLimit, toNext, braking));
+
+            // Sharp corners ahead in the authority: their limit is far below the line speed, so braking starts as soon as
+            // one is in sight, and the distance this tick covers is taken off so the train is at the limit on the corner
+            // (gentle curves only look one step ahead, as before corners existed).
+            var corner = toNext - (v / RailRules.SpeedScale);
+            for (var i = train.HeadStep + 1; i < train.StepCount; i++)
+            {
+                if (i > train.HeadStep + 1)
+                {
+                    corner += train.StepLength(i - 1);
+                }
+
+                if (RailGeometry.Turn(train.StepDir(i - 1), train.StepDir(i)) >= 2)
+                {
+                    limit = Math.Min(limit, Approach((long)SpeedLimit(train, i) * RailRules.SpeedScale, Math.Max(0, corner), braking));
+                }
+            }
         }
 
         // Stop at the end of the authority (the next signal, a stop, a depot or a track end).
@@ -175,7 +192,7 @@ public sealed partial class TrainSystem
         return (long)Math.Sqrt(squared); // Exact for the values used: integers below 2^52 (deterministic on every platform).
     }
 
-    /// <summary>Speed limit on a step, units per tick: the consist, the track type, curves and breakdowns.</summary>
+    /// <summary>Speed limit on a step, units per tick: the consist, the track type, curves, sharp corners and breakdowns.</summary>
     private int SpeedLimit(Train train, int step)
     {
         var from = train.StepFrom(step);
@@ -186,6 +203,10 @@ public sealed partial class TrainSystem
         if (step > 0 && train.StepDir(step - 1) != dir)
         {
             limit = limit * Rules.CurveSpeedPercent / 100;
+            if (RailGeometry.Turn(train.StepDir(step - 1), dir) >= 2)
+            {
+                limit = Math.Min(limit, _cornerSpeed); // A sharp 90° corner (rail.json sharpCorners.speedKmh).
+            }
         }
 
         if (train.IsBrokenDown)

@@ -39,9 +39,11 @@ internal static class LineCommand
 
 /// <summary>
 /// Creates a line with stations in order (contracts/commands.md <c>createLine</c>, FR-011); with a vehicle id, the
-/// vehicle is assigned to it (and starts when it waits in a depot).
+/// vehicle is assigned to it (and starts when it waits in a depot). <see cref="TrainId"/> does the same for a train (the
+/// train window's new-line button, playtest 2026-12-01); it is written only when set, so older sessions replay unchanged.
 /// </summary>
-public sealed record CreateLineCommand(int CompanyId, IReadOnlyList<int> Stations, int VehicleId = -1, int IntermodalVehicleId = -1) : ISimulationCommand
+public sealed record CreateLineCommand(int CompanyId, IReadOnlyList<int> Stations, int VehicleId = -1, int IntermodalVehicleId = -1, int TrainId = -1)
+    : ISimulationCommand
 {
     public const string Type = "createLine";
 
@@ -71,6 +73,12 @@ public sealed record CreateLineCommand(int CompanyId, IReadOnlyList<int> Station
             reason = VehicleCommand.OwnVehicle(simulation, CompanyId, VehicleId, out _, out _);
         }
 
+        if (reason is null && TrainId >= 0)
+        {
+            reason = VehicleId >= 0 || IntermodalVehicleId >= 0 ? ConstructionReasons.InvalidValue
+                : Rails.TrainCommand.OwnTrain(simulation, CompanyId, TrainId, out _, out _);
+        }
+
         return reason is null ? CommandResult.Success : VehicleCommand.Rejected(reason);
     }
 
@@ -93,6 +101,12 @@ public sealed record CreateLineCommand(int CompanyId, IReadOnlyList<int> Station
         {
             system.AssignLine(system.SlotOf(VehicleId), line);
         }
+
+        if (TrainId >= 0)
+        {
+            var trains = simulation.Trains!;
+            trains.AssignLine(trains.Find(TrainId)!, line);
+        }
     }
 
     public void WriteProperties(Utf8JsonWriter writer)
@@ -111,6 +125,11 @@ public sealed record CreateLineCommand(int CompanyId, IReadOnlyList<int> Station
         {
             writer.WriteNumber("intermodalVehicleId", IntermodalVehicleId);
         }
+
+        if (TrainId >= 0)
+        {
+            writer.WriteNumber("trainId", TrainId);
+        }
     }
 
     internal static CreateLineCommand Read(JsonElement e)
@@ -123,13 +142,15 @@ public sealed record CreateLineCommand(int CompanyId, IReadOnlyList<int> Station
 
         return new CreateLineCommand(e.GetProperty("companyId").GetInt32(), stations,
             e.TryGetProperty("vehicleId", out var v) ? v.GetInt32() : -1,
-            e.TryGetProperty("intermodalVehicleId", out var intermodal) ? intermodal.GetInt32() : -1);
+            e.TryGetProperty("intermodalVehicleId", out var intermodal) ? intermodal.GetInt32() : -1,
+            e.TryGetProperty("trainId", out var train) ? train.GetInt32() : -1);
     }
 
     public bool Equals(CreateLineCommand? other) =>
-        other is not null && CompanyId == other.CompanyId && VehicleId == other.VehicleId && IntermodalVehicleId == other.IntermodalVehicleId && Stations.SequenceEqual(other.Stations);
+        other is not null && CompanyId == other.CompanyId && VehicleId == other.VehicleId && IntermodalVehicleId == other.IntermodalVehicleId
+        && TrainId == other.TrainId && Stations.SequenceEqual(other.Stations);
 
-    public override int GetHashCode() => HashCode.Combine(CompanyId, VehicleId, IntermodalVehicleId, Stations.Count);
+    public override int GetHashCode() => HashCode.Combine(CompanyId, VehicleId, IntermodalVehicleId, TrainId, Stations.Count);
 }
 
 /// <summary>Deletes a line; its vehicles lose it (contracts/commands.md <c>deleteLine</c>).</summary>

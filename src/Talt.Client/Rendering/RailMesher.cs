@@ -7,9 +7,10 @@ namespace Talt.Client.Rendering;
 
 /// <summary>
 /// Turns rail pieces into triangles on top of the terrain (feature 015, research R14) for <see cref="RoadRenderer"/>: per
-/// link from the tile centre to its edge (or corner) a ballast bed, sleepers and two rails; ramps rise across the lower
-/// tile; bridge decks join their ends at the end height, tunnel mouths are dark; electrified track has wire posts and an
-/// overhead wire; signals are small posts with a head coloured by kind. GPU-free; buffers reused.
+/// link from the tile centre to its edge (or corner) a ballast bed, sleepers and two rails, or a quarter circle on a sharp
+/// 90° corner; ramps rise across the lower tile; bridge decks join their ends at the end height, tunnel mouths are dark;
+/// electrified track has wire posts and an overhead wire; signals are small posts with a head coloured by kind. GPU-free;
+/// buffers reused.
 /// </summary>
 internal sealed class RailMesher : ITileLayerSource
 {
@@ -108,6 +109,12 @@ internal sealed class RailMesher : ITileLayerSource
             return;
         }
 
+        if (RailGeometry.IsCorner(piece.Links) && piece.LongDir == 0)
+        {
+            Corner(x, z, h, ramp, piece.Links, type, detail);
+            return;
+        }
+
         for (var d = 0; d < 8; d++)
         {
             if (!piece.HasLink(d))
@@ -144,6 +151,54 @@ internal sealed class RailMesher : ITileLayerSource
         if (piece.Signal != 0)
         {
             Signal(x, z, h, piece);
+        }
+    }
+
+    /// <summary>
+    /// A sharp corner (two links 90° apart): the bed, sleepers, rails and wire follow a quarter circle tangent to both
+    /// links, drawn as short chords, instead of two half-links meeting at the centre.
+    /// </summary>
+    private void Corner(int x, int z, int h, int ramp, byte links, int type, bool detail)
+    {
+        const int Segments = 6;
+        var a = System.Numerics.BitOperations.TrailingZeroCount(links);
+        var b = 31 - System.Numerics.BitOperations.LeadingZeroCount(links);
+        var da = Direction(a);
+        var db = Direction(b);
+        var length = Dir8.IsStraight(a) ? 0.5f : 0.7072f;
+        var centre = new Vector2(0.5f, 0.5f);
+        // The circle touching both links at their tile edges: its centre lies on the bisector, length · √2 from the tile centre.
+        var arcCentre = centre + (Vector2.Normalize(da + db) * (length * 1.4142135f));
+        var start = centre + (da * length) - arcCentre;
+        var end = centre + (db * length) - arcCentre;
+        var angle0 = MathF.Atan2(start.Y, start.X);
+        var sweep = MathF.Atan2(end.Y, end.X) - angle0;
+        if (sweep > MathF.PI)
+        {
+            sweep -= 2 * MathF.PI;
+        }
+        else if (sweep < -MathF.PI)
+        {
+            sweep += 2 * MathF.PI;
+        }
+
+        var previous = arcCentre + start;
+        for (var i = 1; i <= Segments; i++)
+        {
+            var angle = angle0 + (sweep * i / Segments);
+            var point = arcCentre + (new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * length);
+            Bed(x, z, h, ramp, previous, point, _bed[type]);
+            if (detail)
+            {
+                var chord = point - previous;
+                Track(x, z, h, ramp, previous, point, Vector2.Normalize(chord), chord.Length());
+                if (Electrified[type])
+                {
+                    WireSpan(x, z, h, ramp, previous, point, post: i == Segments / 2);
+                }
+            }
+
+            previous = point;
         }
     }
 
@@ -199,12 +254,19 @@ internal sealed class RailMesher : ITileLayerSource
     }
 
     /// <summary>A post at the tile centre and a wire above the track.</summary>
-    private void Wire(int x, int z, int h, int ramp, Vector2 a, Vector2 b)
+    private void Wire(int x, int z, int h, int ramp, Vector2 a, Vector2 b) => WireSpan(x, z, h, ramp, a, b, post: true);
+
+    /// <summary>A wire above the track from <paramref name="a"/> to <paramref name="b"/>, with a post beside <paramref name="a"/> when asked.</summary>
+    private void WireSpan(int x, int z, int h, int ramp, Vector2 a, Vector2 b, bool post)
     {
         var dir = Vector2.Normalize(b - a);
         var side = new Vector2(-dir.Y, dir.X);
-        var foot = a + (side * 0.3f);
-        Box(P(x, z, h, ramp, foot, 0), 0.025f, 0.9f, _post);
+        if (post)
+        {
+            var foot = a + (side * 0.3f);
+            Box(P(x, z, h, ramp, foot, 0), 0.025f, 0.9f, _post);
+        }
+
         var w = side * 0.012f;
         Quad(P(x, z, h, ramp, a - w, 0.85f), P(x, z, h, ramp, b - w, 0.85f), P(x, z, h, ramp, b + w, 0.85f), P(x, z, h, ramp, a + w, 0.85f), Up, _wire);
     }

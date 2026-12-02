@@ -287,23 +287,47 @@ public sealed partial class RailLayer : IStateHashable
     }
 }
 
-/// <summary>The switch rule of research R2: which links a train may leave a tile by.</summary>
+/// <summary>
+/// The switch rule of research R2: which links a train may leave a tile by. A sharp corner (playtest 2026-11-30) is a
+/// tile whose only two links are 90° apart: a train turns 90° on it, and it never carries a switch or a signal.
+/// </summary>
 public static class RailGeometry
 {
     /// <summary>
     /// Links a train heading <paramref name="heading"/> may leave by: <c>heading − 1</c>, <c>heading</c>, <c>heading + 1</c>
-    /// among <paramref name="links"/>.
+    /// among <paramref name="links"/>, and on a sharp corner also <c>heading ± 2</c>.
     /// </summary>
     public static byte Exits(byte links, int heading)
     {
         var allowed = Dir8.Bit(heading) | Dir8.Bit(Dir8.Rotate(heading, 1)) | Dir8.Bit(Dir8.Rotate(heading, 7));
+        if (IsCorner(links))
+        {
+            allowed |= Dir8.Bit(Dir8.Rotate(heading, 2)) | Dir8.Bit(Dir8.Rotate(heading, 6));
+        }
+
         return (byte)(links & allowed);
     }
 
     /// <summary>True when a train entering through link <paramref name="link"/> (heading opposite to it) can leave the tile.</summary>
     public static bool HasContinuation(byte links, int link) => Exits(links, Dir8.Opposite(link)) != 0;
 
-    /// <summary>True when every link of a piece with several links continues (no 90° kink); a single link is a buffer stop.</summary>
+    /// <summary>True for a sharp corner: exactly two links, 90° apart.</summary>
+    public static bool IsCorner(byte links)
+    {
+        if (Dir8.Count(links) != 2)
+        {
+            return false;
+        }
+
+        var low = System.Numerics.BitOperations.TrailingZeroCount(links);
+        var high = 31 - System.Numerics.BitOperations.LeadingZeroCount(links);
+        return Turn(low, high) == 2;
+    }
+
+    /// <summary>
+    /// True when every link of a piece with several links continues (no kink sharper than 90°, and a 90° turn only on a
+    /// plain corner); a single link is a buffer stop.
+    /// </summary>
     public static bool IsValidShape(byte links)
     {
         if (Dir8.Count(links) <= 1)
@@ -321,6 +345,12 @@ public static class RailGeometry
 
         return true;
     }
+
+    /// <summary>
+    /// A valid shape that is not a sharp corner: what automatic joins (station ends, depot connectors) may make, so they
+    /// never slow trains down without the player choosing it.
+    /// </summary>
+    public static bool IsSmoothShape(byte links) => IsValidShape(links) && !IsCorner(links);
 
     /// <summary>Number of 45° steps between two directions (0–4).</summary>
     public static int Turn(int from, int to)

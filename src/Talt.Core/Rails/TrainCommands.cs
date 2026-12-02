@@ -2,6 +2,7 @@ using System.Text.Json;
 using Talt.Core.Commands;
 using Talt.Core.Construction;
 using Talt.Core.Simulation;
+using Talt.Core.Vehicles;
 
 namespace Talt.Core.Rails;
 
@@ -204,6 +205,8 @@ public sealed record StartTrainCommand(int CompanyId, int TrainId, bool Start) :
         ArgumentNullException.ThrowIfNull(simulation);
         var reason = TrainCommand.OwnTrain(simulation, CompanyId, TrainId, out _, out var train);
         reason ??= Start && train.PowerKw <= 0 ? ConstructionReasons.NeedsLocomotive : null;
+        // Playtest 2026-12-01: a train started with nowhere to go stayed put in silence; say why instead.
+        reason ??= Start && train.Line < 0 && (train.Orders & VehicleOrders.SendToDepot) == 0 ? ConstructionReasons.NoOrders : null;
         return TrainCommand.Result(reason);
     }
 

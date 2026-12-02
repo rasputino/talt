@@ -77,7 +77,7 @@ internal sealed class ToolController
 
         Plan(state);
         IsDragging = false;
-        var (start, end) = Shape(_start, _hover ?? _start);
+        var (start, end) = Shape(_start, _hover ?? _start, state.Map.Width, state.Map.Depth);
         Invalidate();
         if (!PreviewResult.Succeeded)
         {
@@ -135,8 +135,9 @@ internal sealed class ToolController
             return;
         }
 
-        var (start, end) = IsDragging ? Shape(_start, _hover ?? _start) : (_hover!.Value, _hover.Value);
-        var key = new PreviewKey(Active, start, end, state.Version, state.Player.Balance ^ state.CostLevel, RoadToolOptions.Version ^ (StationToolOptions.Version << 16) ^ (RailToolOptions.Version << 8), state.Year);
+        var (start, end) = IsDragging ? Shape(_start, _hover ?? _start, state.Map.Width, state.Map.Depth) : (_hover!.Value, _hover.Value);
+        var options = RoadToolOptions.Version ^ (StationToolOptions.Version << 16) ^ (RailToolOptions.Version << 8) ^ (PathToolOptions.Version << 24);
+        var key = new PreviewKey(Active, start, end, state.Version, state.Player.Balance ^ state.CostLevel, options, state.Year);
         if (HasPreview && key == _planned)
         {
             return;
@@ -150,8 +151,16 @@ internal sealed class ToolController
         PreviewVersion++;
     }
 
-    /// <summary>The tiles a drag covers for the active tool's shape.</summary>
-    internal (( int X, int Z) Start, (int X, int Z) End) Shape((int X, int Z) start, (int X, int Z) current) => Active?.Shape switch
+    /// <summary>
+    /// The tiles a drag covers for the active tool's shape; a tool following a fixed path direction has its end snapped
+    /// onto that line (kept on a map of <paramref name="width"/> × <paramref name="depth"/>).
+    /// </summary>
+    internal ((int X, int Z) Start, (int X, int Z) End) Shape((int X, int Z) start, (int X, int Z) current, int width = int.MaxValue, int depth = int.MaxValue) =>
+        Active is { UsesPathOptions: true } && PathToolOptions.Direction != Talt.Core.Construction.PathDirection.Automatic
+            ? (start, PathToolOptions.EndFor(start, current, width, depth))
+            : FreeShape(start, current);
+
+    private ((int X, int Z) Start, (int X, int Z) End) FreeShape((int X, int Z) start, (int X, int Z) current) => Active?.Shape switch
     {
         DragShape.Tile => (current, current),
         DragShape.Line => Math.Abs(current.X - start.X) >= Math.Abs(current.Z - start.Z)

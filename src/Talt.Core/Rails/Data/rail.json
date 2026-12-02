@@ -19,6 +19,9 @@
   // Yearly maintenance of one tile of track, per type (charged with the property maintenance).
   "maintenancePerTile": { "normal": 40, "electrified": 70 },
   "station": { "maxPlatforms": 8, "maxLength": 12 },
+  // Sharp 90° corners on one tile (playtest 2026-11-30): when allowed, the track tool may build them (it prefers gentle
+  // 45° curves where there is room) and trains slow to speedKmh on them. false is the "realistic" mode: no new corners.
+  "sharpCorners": { "allowed": true, "speedKmh": 40 },
   "physics": {
     // One tile is this many millimetres (with vehicles.json's speed scale 40 km/h = 1 tile/s).
     "tileMillimetres": 11111,

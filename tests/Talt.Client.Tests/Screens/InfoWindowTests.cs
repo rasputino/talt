@@ -559,6 +559,10 @@ public class InfoWindowTests
 
         public void StartIntermodalLine(int vehicleId) => OpenedIntermodal = vehicleId;
 
+        public void StartTrainLine(int trainId) => LineModeTrain = trainId;
+
+        public int LineModeTrain { get; private set; } = -1;
+
         public int OpenedIntermodal { get; private set; }
 
         public int OpenedTrain { get; private set; }

@@ -21,6 +21,9 @@ public sealed partial class RailPlanner
     private const int ReuseStraight = 400;
     private const int ReuseDiagonal = 566;
     private const int Turn45 = 250;
+
+    /// <summary>A sharp 90° corner in the track tool's search: dearer than a detour of a few gentle curves.</summary>
+    private const int CornerPenalty = 3000;
     private const int RampPenalty = 300;
     private const int TreePenalty = 60;
     private const int CrossingPenalty = 600;
