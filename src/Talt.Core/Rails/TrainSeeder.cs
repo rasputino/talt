@@ -52,7 +52,6 @@ public static class TrainSeeder
         var nextStation = stations.NextStationId;
         var nextDepot = state.RailDepots.NextId;
         var nextTrain = system.NextId;
-        var nextLine = road.Lines.NextId;
         var remaining = trains;
         var placed = new List<(int X, int Z)>();
         var claims = new List<TileRect>(); // Tiles each placed loop changes (its footprint and any levelling).
@@ -100,11 +99,18 @@ public static class TrainSeeder
                     commands.Add(new BuyRailVehicleCommand(companyId, depot, "wagon-coach", "", ids[t]));
                 }
 
-                commands.Add(new CreateLineCommand(companyId, [top, bottom]));
-                var line = nextLine++;
+                // Feature 023: the first train gets the two stations, the others copy it (one shared route).
+                var first = new VehicleRef(FleetKind.Train, ids[0]);
+                commands.Add(new EditDestinationsCommand(companyId, first, DestinationEdit.Add, 0, top));
+                commands.Add(new EditDestinationsCommand(companyId, first, DestinationEdit.Add, 1, bottom));
                 foreach (var id in ids)
                 {
-                    commands.Add(new AssignTrainLineCommand(companyId, id, line));
+                    if (id != ids[0])
+                    {
+                        commands.Add(new CopyDestinationsCommand(companyId, new VehicleRef(FleetKind.Train, id), first));
+                    }
+
+                    commands.Add(new StartTrainCommand(companyId, id, Start: true));
                 }
 
                 remaining -= count;

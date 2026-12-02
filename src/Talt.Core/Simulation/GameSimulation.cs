@@ -93,7 +93,7 @@ public sealed partial class GameSimulation : IStateHashable
             RoadVehicles = new RoadVehicleSystem(construction, Stations, Finance, content, vehicleRules, Random.Fork(0x52_56).NextUInt64());
             // Feature 015: trains on the company's track, sharing the road vehicles' lines (nothing is hashed until rail exists).
             var railRules = ReferenceEquals(content, GameContent.Default) ? RailRules.Default : RailRules.FromJson(RailRules.ReadResource(), content, vehicleRules.KmhPerTileSecond);
-            Trains = new TrainSystem(construction, Stations, Finance, RoadVehicles.Lines, content, railRules, vehicleRules, Random.Fork(0x54_52).NextUInt64(), RoadVehicles);
+            Trains = new TrainSystem(construction, Stations, Finance, RoadVehicles.Lists, content, railRules, vehicleRules, Random.Fork(0x54_52).NextUInt64(), RoadVehicles);
             Industries.TileBlocked = tile => construction.Objects.KindAt(tile) != TileObjectKind.None
                 || (construction.Roads.FlagsAt(tile) & RoadFeatures.Passing) != 0
                 || (construction.Rails.FlagsAt(tile) & RailFeatures.Passing) != 0;
@@ -174,6 +174,11 @@ public sealed partial class GameSimulation : IStateHashable
             Events.OnDayEnded(simulation => simulation.Trains!.AdvanceDay(simulation.Date));
             Events.OnDayEnded(simulation => simulation.Intermodal!.AdvanceDay(simulation.Date));
             Events.OnYearEnded(simulation => simulation.Trains!.AdvanceYear(simulation.Date));
+        }
+
+        if (RoadVehicles is not null)
+        {
+            Events.OnDayEnded(simulation => simulation.RecountInService()); // After every fleet's day (feature 023).
         }
 
         InitializeNews();

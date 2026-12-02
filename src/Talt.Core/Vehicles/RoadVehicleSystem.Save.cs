@@ -9,7 +9,7 @@ public sealed partial class RoadVehicleSystem
     /// <summary>
     /// The <c>RVEH</c> section (feature 014, research R1): every vehicle array (hot, next and cold state, holds, routes),
     /// lanes, link tables, junction holders and requests, the budgeted route cache, version stamps, depot regions and
-    /// road components, carries and counters, then the depots and the lines. The notice feed is interface state and starts
+    /// road components, carries and counters, then the depots, per-vehicle statistics and the destination lists (feature 023). The notice feed is interface state and starts
     /// empty; the router's search arrays are scratch.
     /// </summary>
     internal void WriteState(SaveWriter writer)
@@ -33,7 +33,7 @@ public sealed partial class RoadVehicleSystem
         writer.WriteArray(_model);
         writer.WriteArray(_cargo);
         writer.WriteArray(_homeDepot);
-        writer.WriteArray(_line);
+        writer.WriteArray(_list);
         writer.WriteArray(_stopIndex);
         writer.WriteArray(_targetKind);
         writer.WriteArray(_targetId);
@@ -112,8 +112,14 @@ public sealed partial class RoadVehicleSystem
         writer.WriteInt(_linkChanges);
         writer.WriteArray(_depotCarry);
 
+        // Feature 023 (RVEH version 3): per-vehicle traffic statistics and spacing, then the destination lists.
+        writer.WriteArray(_traffic);
+        writer.WriteArray(_trafficLastYear);
+        writer.WriteArray(_hasLastYear);
+        writer.WriteArray(_lastLoopStart);
+
         Depots.WriteState(writer);
-        Lines.WriteState(writer);
+        Lists.WriteState(writer);
     }
 
     internal void ReadState(SaveReader reader, int version)
@@ -158,7 +164,7 @@ public sealed partial class RoadVehicleSystem
         _model = reader.ReadRequiredArray<int>();
         _cargo = reader.ReadRequiredArray<int>();
         _homeDepot = reader.ReadRequiredArray<int>();
-        _line = reader.ReadRequiredArray<int>();
+        _list = reader.ReadRequiredArray<int>();
         _stopIndex = reader.ReadRequiredArray<int>();
         _targetKind = reader.ReadRequiredArray<VehicleTargetKind>();
         _targetId = reader.ReadRequiredArray<int>();
@@ -273,8 +279,46 @@ public sealed partial class RoadVehicleSystem
         _linkChanges = reader.ReadInt();
         _depotCarry = reader.ReadRequiredArray<long>();
 
+        if (version >= 3)
+        {
+            _traffic = reader.ReadRequiredArray<VehicleTraffic>();
+            _trafficLastYear = reader.ReadRequiredArray<VehicleTraffic>();
+            _hasLastYear = reader.ReadRequiredArray<bool>();
+            _lastLoopStart = reader.ReadRequiredArray<long>();
+            if (_traffic.Length != capacity || _trafficLastYear.Length != capacity || _hasLastYear.Length != capacity || _lastLoopStart.Length != capacity)
+            {
+                throw reader.Fail("road vehicle statistics arrays are inconsistent");
+            }
+        }
+        else
+        {
+            // Before feature 023 statistics belonged to lines: traffic figures start at zero (spec FR-016).
+            _traffic = new VehicleTraffic[capacity];
+            _trafficLastYear = new VehicleTraffic[capacity];
+            _hasLastYear = new bool[capacity];
+            _lastLoopStart = new long[capacity];
+            Array.Fill(_lastLoopStart, -1);
+        }
+
         Depots.ReadState(reader);
-        Lines.ReadState(reader);
+        if (version >= 3)
+        {
+            Lists.ReadState(reader);
+        }
+        else
+        {
+            // Each vehicle gets a copy of its former line's stops (spec FR-020, contracts/save-sections.md).
+            Lists.ReadLegacyLines(reader);
+            for (var slot = 0; slot < Count; slot++)
+            {
+                _list[slot] = Lists.AcquireLegacy(_list[slot], _owner[slot], ServiceMode.Road);
+            }
+
+            for (var slot = Count; slot < capacity; slot++)
+            {
+                _list[slot] = -1;
+            }
+        }
     }
 
     // (long Key, int Slot) has four padding bytes, so the entries are written explicitly and in enumeration order:
@@ -348,88 +392,6 @@ public sealed partial class DepotRegistry
         Count = count;
         reader.ReadDictionaryInto(_slotById);
         reader.ReadDictionaryInto(_idByTile);
-    }
-}
-
-public sealed partial class LineRegistry
-{
-    internal void WriteState(SaveWriter writer)
-    {
-        writer.WriteInt(_nextId);
-        writer.WriteInt(Version);
-        writer.WriteInt(_lines.Count);
-        foreach (var line in _lines)
-        {
-            writer.WriteInt(line.Id);
-            writer.WriteInt(line.Owner);
-            writer.WriteInt(line.Number);
-            writer.WriteInt(line.Color);
-            writer.WriteString(line.Name);
-            WriteStops(writer, line.Stops);
-        }
-
-        // The id lookup holds the same lines (sorted: never enumerated, research R3).
-        writer.WriteDictionary(_byId, static (_, _) => { });
-    }
-
-    internal void ReadState(SaveReader reader)
-    {
-        _nextId = reader.ReadInt();
-        Version = reader.ReadInt();
-        var count = reader.ReadCount(20);
-        _lines.Clear();
-        var byId = new Dictionary<int, Line>();
-        for (var i = 0; i < count; i++)
-        {
-            var line = new Line(reader.ReadInt(), reader.ReadInt(), reader.ReadInt(), reader.ReadInt()) { Name = reader.ReadString() };
-            ReadStops(reader, line.Stops);
-            _lines.Add(line);
-            if (!byId.TryAdd(line.Id, line))
-            {
-                throw reader.Fail("duplicate line id");
-            }
-        }
-
-        var ids = reader.ReadCount(4); // Keys of the id lookup, sorted.
-        _byId.Clear();
-        for (var i = 0; i < ids; i++)
-        {
-            var id = reader.ReadInt();
-            if (!byId.TryGetValue(id, out var line) || !_byId.TryAdd(id, line))
-            {
-                throw reader.Fail("line lookup refers to an unknown line");
-            }
-        }
-    }
-
-    // LineStop has three padding bytes after the station id and the rule, so the entries are written explicitly.
-    private static void WriteStops(SaveWriter writer, List<LineStop> stops)
-    {
-        writer.WriteInt(stops.Count);
-        foreach (var stop in stops)
-        {
-            writer.WriteInt(stop.StationId);
-            writer.WriteByte((byte)stop.Rule);
-            writer.WriteByte(0); // Padding.
-            writer.WriteByte(0); // Padding.
-            writer.WriteByte(0); // Padding.
-        }
-    }
-
-    private static void ReadStops(SaveReader reader, List<LineStop> stops)
-    {
-        var count = reader.ReadCount(8);
-        stops.Clear();
-        stops.EnsureCapacity(count);
-        for (var i = 0; i < count; i++)
-        {
-            var station = reader.ReadInt();
-            var rule = (StopRule)reader.ReadByte();
-            reader.ReadByte(); // Padding.
-            reader.ReadByte(); // Padding.
-            reader.ReadByte(); // Padding.
-            stops.Add(new LineStop(station, rule));
-        }
     }
 }
 

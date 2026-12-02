@@ -23,12 +23,12 @@ public sealed class IntermodalServiceTests
     public void MidJourneySaveContinuesWithTheSameCargoOrdersAndFingerprint(bool air)
     {
         var (kit, a, b) = Terminals(air);
-        var line = Start(kit, a, b, air ? "swift-courier" : "estuary-ferry", "mail");
+        var first = Start(kit, a, b, air ? "swift-courier" : "estuary-ferry", "mail");
         var cargo = kit.Cargo("mail");
         var feeder = new CargoHold();
         feeder.Add(new HeldCargo(cargo, 7, a, -1, -1, 0));
         Assert.Equal(7, kit.Stations.Unload(a, feeder, UnloadMode.Transfer).Transferred);
-        Apply(kit, new EditLineStopsCommand(Company.PlayerId, line, LineStopEdit.Rule, 1, Rule: StopRule.UnloadOnly));
+        Apply(kit, new EditDestinationsCommand(Company.PlayerId, Ref(first), DestinationEdit.Rule, 1, Rule: StopRule.UnloadOnly));
         var v = kit.Simulation.Intermodal!.At(0);
         for (var t = 0; t < 1000 && v.Phase != (air ? IntermodalPhase.TakingOff : IntermodalPhase.Sailing); t++)
             kit.Simulation.Tick(false);
@@ -48,7 +48,7 @@ public sealed class IntermodalServiceTests
 
         Assert.Equal(7, kit.Stations.WaitingAt(b, cargo));
         Assert.Equal(0, v.Hold.Total);
-        var stats = kit.Simulation.RoadVehicles!.Lines.CurrentYear(line);
+        var stats = v.Traffic;
         Assert.Equal(7, stats.Freight);
         Assert.True(stats.CapacityDistance > 0);
         Assert.Equal(kit.Simulation.ComputeFingerprint(), copy.ComputeFingerprint());
@@ -70,7 +70,7 @@ public sealed class IntermodalServiceTests
         var fleet = kit.Simulation.Intermodal!;
         var first = fleet.At(0);
         var second = fleet.At(1);
-        Apply(kit, new AssignIntermodalLineCommand(Company.PlayerId, second.Id, line));
+        Apply(kit, new CopyDestinationsCommand(Company.PlayerId, Ref(second.Id), Ref(line)));
         for (var t = 0; t < 1600 && second.Phase != IntermodalPhase.WaitingForLock; t++) kit.Simulation.Tick(false);
         Assert.Equal(IntermodalPhase.WaitingForLock, first.Phase);
         Assert.Equal(IntermodalPhase.WaitingForLock, second.Phase);
@@ -193,7 +193,7 @@ public sealed class IntermodalServiceTests
         for (var i = 0; i < 13; i++)
         {
             Apply(kit, new BuyIntermodalVehicleCommand(Company.PlayerId, i % 2 == 0 ? b : a, "swift-courier", "mail"));
-            Apply(kit, new AssignIntermodalLineCommand(Company.PlayerId, fleet.At(fleet.Count - 1).Id, line));
+            Apply(kit, new CopyDestinationsCommand(Company.PlayerId, Ref(fleet.At(fleet.Count - 1).Id), Ref(line)));
         }
 
         for (var i = 0; i < 4000 && !MixedUse(); i++) kit.Simulation.Tick(false);
@@ -265,10 +265,10 @@ public sealed class IntermodalServiceTests
         Apply(kit, new BuildTerminalCommand(Company.PlayerId, TerminalKind.LargeAirport, 40, 25, 40, 25));
         var large = kit.StationAt(40, 25);
         Apply(kit, new BuyIntermodalVehicleCommand(Company.PlayerId, large, "meridian-airliner"));
-        Apply(kit, new CreateLineCommand(Company.PlayerId, [a, b]));
         var vehicle = kit.Simulation.Intermodal.At(0);
-        Assert.Equal(ConstructionReasons.RunwayTooShort, kit.Run(new AssignIntermodalLineCommand(Company.PlayerId, vehicle.Id, 1)).ReasonCode);
-        Assert.Equal(-1, vehicle.LineId);
+        Assert.Equal(ConstructionReasons.RunwayTooShort,
+            kit.Run(new EditDestinationsCommand(Company.PlayerId, Ref(vehicle.Id), DestinationEdit.Add, 0, a)).ReasonCode);
+        Assert.Equal(-1, vehicle.ListId);
     }
 
     [Fact]
@@ -294,7 +294,7 @@ public sealed class IntermodalServiceTests
         var line = Start(kit, a, b, "estuary-ferry", "passengers");
         Apply(kit, new BuyIntermodalVehicleCommand(Company.PlayerId, b, "estuary-ferry"));
         var fleet = kit.Simulation.Intermodal!;
-        Apply(kit, new AssignIntermodalLineCommand(Company.PlayerId, fleet.At(1).Id, line));
+        Apply(kit, new CopyDestinationsCommand(Company.PlayerId, Ref(fleet.At(1).Id), Ref(line)));
         var tick = kit.Simulation.CurrentTick;
         var locked = 0;
         AllocationAssert.NoSteadyStateAllocations(() =>
@@ -313,32 +313,34 @@ public sealed class IntermodalServiceTests
         Assert.True(kit.Road(10, 20, 30, 20).Succeeded);
         Assert.True(kit.Build("bus-bay", 15, 21).Succeeded);
         Apply(kit, new BuildTerminalCommand(Company.PlayerId, TerminalKind.SmallAirport, 40, 30, 40, 30));
-        var lines = kit.Simulation.RoadVehicles!.Lines;
-        var version = lines.Version;
+        var lists = kit.Simulation.RoadVehicles!.Lists;
+        var version = lists.Version;
         foreach (var station in new[] { kit.StationAt(15, 21), kit.StationAt(40, 30) })
         {
-            var result = kit.Run(new EditLineStopsCommand(Company.PlayerId, line, LineStopEdit.Add, 2, station));
+            var result = kit.Run(new EditDestinationsCommand(Company.PlayerId, Ref(line), DestinationEdit.Add, 2, station));
             Assert.Equal(ConstructionReasons.StopIncompatible, result.ReasonCode);
         }
 
-        Assert.Equal(version, lines.Version);
-        Assert.Equal(2, lines.StopCount(line));
+        Assert.Equal(version, lists.Version);
+        Assert.Equal(2, VehicleDestinations.RowsOf(kit.Simulation, Ref(line)).Length);
         Apply(kit, new BuildTerminalCommand(Company.PlayerId, TerminalKind.Dock, 15, 5, 15, 5));
-        Apply(kit, new EditLineStopsCommand(Company.PlayerId, line, LineStopEdit.Add, 2, kit.StationAt(15, 5)));
-        Assert.Equal(3, lines.StopCount(line));
+        Apply(kit, new EditDestinationsCommand(Company.PlayerId, Ref(line), DestinationEdit.Add, 2, kit.StationAt(15, 5)));
+        Assert.Equal(3, VehicleDestinations.RowsOf(kit.Simulation, Ref(line)).Length);
     }
 
+    /// <summary>Buys the first vehicle at <paramref name="a"/> and gives it destinations a, b; returns its id.</summary>
     private static int Start(StationKit kit, int a, int b, string model, string cargo)
     {
-        var lines = kit.Simulation.RoadVehicles!.Lines;
-        var line = lines.NextId;
         Apply(kit, new BuyIntermodalVehicleCommand(Company.PlayerId, a, model, cargo));
         var vehicle = kit.Simulation.Intermodal!.At(0).Id;
-        Assert.False(kit.Run(new CreateLineCommand(Company.PlayerId, [a, a], IntermodalVehicleId: vehicle)).Succeeded);
-        Assert.Equal(line, lines.NextId);
-        Apply(kit, new CreateLineCommand(Company.PlayerId, [a, b], IntermodalVehicleId: vehicle));
-        return line;
+        Apply(kit, new EditDestinationsCommand(Company.PlayerId, Ref(vehicle), DestinationEdit.Add, 0, a));
+        Assert.Equal(ConstructionReasons.AdjacentDuplicate,
+            kit.Run(new EditDestinationsCommand(Company.PlayerId, Ref(vehicle), DestinationEdit.Add, 1, a)).ReasonCode);
+        Apply(kit, new EditDestinationsCommand(Company.PlayerId, Ref(vehicle), DestinationEdit.Add, 1, b));
+        return vehicle;
     }
+
+    private static VehicleRef Ref(int intermodalId) => new(FleetKind.Intermodal, intermodalId);
 
     private static (StationKit Kit, int A, int B) Terminals(bool air, int year = 1950)
     {

@@ -2,6 +2,7 @@ using System.Text.Json;
 using Talt.Core.Commands;
 using Talt.Core.Maps;
 using Talt.Core.Scenarios;
+using Talt.Core.Vehicles;
 using Talt.Core.Tests.TestCommands;
 
 namespace Talt.Core.Tests.Commands;
@@ -37,7 +38,7 @@ public class RecordedSessionTests
         using var document = JsonDocument.Parse(json);
         var root = document.RootElement;
 
-        Assert.Equal(1, root.GetProperty("formatVersion").GetInt32());
+        Assert.Equal(2, root.GetProperty("formatVersion").GetInt32());
         Assert.Equal(150, root.GetProperty("settings").GetProperty("roadRemovalChancePerMille").GetInt32());
         Assert.Equal("addVehicle", root.GetProperty("entries")[0].GetProperty("command").GetProperty("type").GetString());
         Assert.Equal("applied", root.GetProperty("entries")[0].GetProperty("outcome").GetString());
@@ -48,8 +49,31 @@ public class RecordedSessionTests
     [Fact]
     public void UnknownFormatVersion_IsRejected()
     {
-        const string json = """{ "formatVersion": 2, "settings": {}, "entries": [] }""";
+        const string json = """{ "formatVersion": 3, "settings": {}, "entries": [] }""";
         Assert.Throws<NotSupportedException>(() => RecordedSession.FromJson(json));
+    }
+
+    [Fact]
+    public void FormatOneSessionsWithCommands_AreRefused_ButSettingsOnlyOnesStillRead()
+    {
+        // Feature 023: format 1 may hold the removed line commands; saves keep their settings in a format-1 shell.
+        var withCommands = new RecordedSession(new ScenarioSettings());
+        withCommands.Entries.Add(new RecordedCommand(5, new AddVehicleCommand(1, 2), CommandOutcome.Applied));
+        var old = withCommands.ToJson().Replace("\"formatVersion\": 2", "\"formatVersion\": 1", StringComparison.Ordinal);
+        var refusal = Assert.Throws<NotSupportedException>(() => RecordedSession.FromJson(old));
+        Assert.Contains("format 1 is no longer supported", refusal.Message, StringComparison.Ordinal);
+        var settingsOnly = new RecordedSession(new ScenarioSettings(Seed: 9)).ToJson().Replace("\"formatVersion\": 2", "\"formatVersion\": 1", StringComparison.Ordinal);
+        Assert.Equal(9, RecordedSession.FromJson(settingsOnly).Settings.Seed);
+    }
+
+    [Fact]
+    public void DestinationCommands_RoundTripInFormatTwo()
+    {
+        var session = new RecordedSession(new ScenarioSettings());
+        session.Entries.Add(new RecordedCommand(3, new EditDestinationsCommand(1, new VehicleRef(FleetKind.Train, 4), DestinationEdit.Add, 0, 17, 0, StopRule.FullLoad), CommandOutcome.Applied));
+        session.Entries.Add(new RecordedCommand(4, new CopyDestinationsCommand(1, new VehicleRef(FleetKind.Road, 2), new VehicleRef(FleetKind.Train, 4)), CommandOutcome.Rejected));
+        var copy = RecordedSession.FromJson(session.ToJson());
+        Assert.Equal(session.Entries, copy.Entries);
     }
 
     [Fact]

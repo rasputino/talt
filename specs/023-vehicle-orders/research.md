@@ -197,6 +197,20 @@ frames, link rebuild ≤ 10 % over the current figure. New `DestinationBenchmark
 Edits allocate a small array per new list; they are player commands, not steady-state tick work (the current line
 commands allocate the same way).
 
+**Baselines before the change** (T001, 2026-12-02, Release, BenchmarkDotNet default job, same machine as T053; the
+road tick runs as `RoadVehicleBenchmarks`):
+
+| Benchmark | Size | Mean | Allocated |
+|---|---|---:|---:|
+| `DemandBenchmarks.BuildProblems` (link rebuild) | 50 000 vehicles | 3 246 µs | 0 |
+| `DemandBenchmarks.Solve` | 50 000 | 9 831 µs | 9 997 B |
+| `DemandBenchmarks.TablesDay` | 50 000 | 280 µs | 0 |
+| `DemandBenchmarks.Tick` | 50 000 | 3 777 µs | 8 730 B |
+| `RoadVehicleBenchmarks.Tick` | 10 000 / 50 000 / 100 000 | 629 / 3 705 / 3 556 µs | 4.6 / 6.5 / 6.9 KB |
+| `RoadVehicleBenchmarks.TickSequential` | 10 000 / 50 000 / 100 000 | 1 524 / 12 210 / 12 186 µs | 0.5 / 1.3 / 1.3 KB |
+| `TrainBenchmarks.Tick` | 1 000 / 5 000 trains | 204 / 1 444 µs | 2.1 / 3.4 KB |
+| `SaveLoadBenchmarks.Capture` / `Write` / `Load` | reference | 81.8 / 136.1 / 241.0 ms | 0 / 361 KB / 641 MB |
+
 ## R16 — No new dependencies
 
 **Decision**: None. XxHash3 (`System.IO.Hashing`) is already referenced.

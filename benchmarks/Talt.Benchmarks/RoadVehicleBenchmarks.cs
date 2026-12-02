@@ -28,7 +28,7 @@ public class RoadVehicleBenchmarks
     {
         _simulation = Create(Vehicles);
         var vehicles = _simulation.RoadVehicles!;
-        Console.WriteLine($"// {vehicles.Count} vehicles on {vehicles.Lines.Count} lines, {vehicles.Depots.Count} depots");
+        Console.WriteLine($"// {vehicles.Count} vehicles on {vehicles.Lists.Count} routes, {vehicles.Depots.Count} depots");
     }
 
     /// <summary>A seeded reference game after its vehicles left the depots (also used by tools and tests).</summary>

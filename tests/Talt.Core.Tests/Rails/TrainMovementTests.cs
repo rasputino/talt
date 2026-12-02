@@ -61,33 +61,29 @@ public sealed class TrainMovementTests
     }
 
     [Fact]
-    public void TrainWaitsOnFirstPlatformUntilItsIntervalElapses()
+    public void ALoneTrainNeverWaitsForSpacing_AndItsRouteMeasuresTheRoundTrip()
     {
         var (kit, a, b, depot) = Corridor();
         var id = kit.Train(depot);
-        var line = kit.Line([a, b], id);
-        kit.Ok(new SetLineIntervalCommand(Company.PlayerId, line, 100));
+        var list = kit.Line([a, b], id);
+        var lists = kit.Trains.Lists;
         var train = kit.Trains.Find(id)!;
-        long first = -1, next = -1;
+        var loops = 0;
         var previous = 0;
-        kit.Ticks(6_000, each: () =>
+        kit.Ticks(8_000, each: () =>
         {
+            Assert.Equal(0, lists.SpacingWait(list, kit.Simulation.CurrentTick)); // One train in service: no spacing (FR-017b).
             if (previous == 0 && train.StopIndex == 1)
             {
-                if (first < 0)
-                {
-                    first = kit.Simulation.CurrentTick;
-                }
-                else if (next < 0)
-                {
-                    next = kit.Simulation.CurrentTick;
-                }
+                loops++;
             }
 
             previous = train.StopIndex;
         });
 
-        Assert.True(first >= 0 && next >= first + (100 * GameClock.TicksPerDay));
+        Assert.True(loops >= 2, $"loops {loops}");
+        Assert.True(lists.RoundTripOf(list) > 0, "two departures from the first destination measure a round trip");
+        Assert.True(lists.LastDepartureOf(list) >= 0);
     }
 
     [Fact]

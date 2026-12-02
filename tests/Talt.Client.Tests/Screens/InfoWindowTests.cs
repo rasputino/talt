@@ -7,6 +7,7 @@ using Talt.Client.Ui.Widgets;
 using Talt.Client.Ui.Windows;
 using Talt.Core.Rails;
 using Talt.Core.Stations;
+using Talt.Core.Vehicles;
 using Talt.Tests.Support;
 using Talt.Core.Voxels;
 
@@ -147,45 +148,46 @@ public class InfoWindowTests
     }
 
     [Fact]
-    public void VehicleTrainAndLineWindows_DrawTheirGauges_WithoutSteadyAllocations()
+    public void VehicleAndRouteWindows_DrawTheirGauges_WithoutSteadyAllocations()
     {
         var session = Game.Value;
         var fake = new FakeVehicleUi(session);
         var vehicles = session.RoadVehicles!;
-        Assert.True(vehicles.Count > 0, $"vehicles {vehicles.Count}, trains {session.Simulation.Trains?.Count}, lines {vehicles.Lines.Count}");
+        Assert.True(vehicles.Count > 0, $"vehicles {vehicles.Count}, trains {session.Simulation.Trains?.Count}, routes {vehicles.Lists.Count}");
         var vehicleId = vehicles.IdAt(0);
-        var lineId = vehicles.LineAt(0);
+        var lineId = vehicles.ListAt(0);
         Assert.True(lineId >= 0);
 
         var ui = UiTestKit.CreateContext("es");
         var vehicle = VehicleWindow.Create(fake, vehicleId);
-        var line = LineWindow.Create(fake, lineId);
+        var line = RouteWindow.Create(fake, lineId);
         ui.Windows.Open(vehicle);
         ui.Windows.Open(line);
         AssertSteady(ui);
         Assert.Contains(UiTestKit.Walk(vehicle.Content!), w => w is SegmentBar { Visible: true });
         var strip = Assert.Single(UiTestKit.Walk(line.Content!).OfType<StopStrip>());
         Assert.True(strip.Visible);
-        Assert.All(strip.MarkerPositions, p => Assert.InRange(p, 0f, vehicles.Lines.StopCount(lineId)));
+        Assert.All(strip.MarkerPositions, p => Assert.InRange(p, 0f, vehicles.Lists.StopCount(lineId)));
+        Assert.Contains(UiTestKit.Walk(vehicle.Content!), w => w is Button { Text.Key: "destinations.remove" });
     }
 
     [Fact]
-    public void TrainWindowAndItsLine_DrawTheirGauges_WithoutSteadyAllocations()
+    public void TrainWindowAndItsRoute_DrawTheirGauges_WithoutSteadyAllocations()
     {
         var session = RailGame.Value;
         var trains = session.Simulation.Trains!;
         Assert.True(trains.Count > 0);
         var train = trains.TrainAt(0);
-        Assert.True(train.Line >= 0);
+        Assert.True(train.ListId >= 0);
         var fake = new FakeVehicleUi(session);
         var ui = UiTestKit.CreateContext();
         var window = ui.Windows.Open(TrainWindow.Create(fake, train.Id));
-        var line = ui.Windows.Open(LineWindow.Create(fake, train.Line));
+        var line = ui.Windows.Open(RouteWindow.Create(fake, train.ListId));
         AssertSteady(ui);
 
         Assert.Contains(UiTestKit.Walk(window.Content!), w => w is SegmentBar { Visible: true });
         var strip = Assert.Single(UiTestKit.Walk(line.Content!).OfType<StopStrip>());
-        Assert.True(strip.MarkerPositions.Count > 0, $"{TrainSystem.StatusOf(train)} flags {train.Flags} mode {train.Mode}"); // Trains show on the strip of their line.
+        Assert.True(strip.MarkerPositions.Count > 0, $"{TrainSystem.StatusOf(train)} flags {train.Flags} mode {train.Mode}"); // Trains show on the strip of their route.
         var row = Assert.Single(UiTestKit.Walk(line.Content!).OfType<VirtualTable>()).GetChild(0);
         row.OnMouseDown(ui, Silk.NET.Input.MouseButton.Left, default);
         row.OnMouseUp(ui, Silk.NET.Input.MouseButton.Left, default, true);
@@ -200,7 +202,7 @@ public class InfoWindowTests
         var session = rail ? RailGame.Value : Game.Value;
         var ui = UiTestKit.CreateContext("es");
         (bool Rail, int Id)? clicked = null;
-        var window = ui.Windows.Open(LinesWindow.Create(new FakeVehicleUi(session), (mode, id) => clicked = (mode, id)));
+        var window = ui.Windows.Open(RoutesWindow.Create(new FakeVehicleUi(session), (mode, id) => clicked = (mode, id)));
         var tabs = Assert.IsType<TabControl>(window.Content);
         tabs.Select(1);
         var filters = UiTestKit.Walk(tabs).OfType<Dropdown>().ToArray();
@@ -267,64 +269,67 @@ public class InfoWindowTests
     }
 
     [Fact]
-    public void IntervalClicksWithinOneTickAccumulate()
+    public void DestinationsSectionEditsOnlyItsVehicle_AndClearAsksAgain()
     {
-        var session = Start(new NewGameOptions(ChunksPerSide: 4, VehicleCount: 0, Seed: 2));
+        var session = Start(new NewGameOptions(ChunksPerSide: 8, VehicleCount: 0, Seed: 2, SeedVehicles: 4));
+        var vehicles = session.RoadVehicles!;
+        var lists = vehicles.Lists;
+        var first = vehicles.IdAt(0);
+        var shared = vehicles.ListAt(0);
+        var partner = Enumerable.Range(1, vehicles.Count - 1).First(slot => vehicles.ListAt(slot) == shared);
+        var before = lists.StopCount(shared);
+        Assert.True(before >= 2);
+
         var ui = UiTestKit.CreateContext();
-        var lines = session.RoadVehicles!.Lines;
-        var line = lines.Create(session.Construction.Player.Id, []);
-        var window = ui.Windows.Open(LineWindow.Create(new FakeVehicleUi(session), line));
-        var buttons = UiTestKit.Walk(window.Content!).OfType<Button>().ToArray();
-        var more = Assert.Single(buttons, b => b.Text?.Key == "line.interval.more");
-        var less = Assert.Single(buttons, b => b.Text?.Key == "line.interval.less");
+        var window = ui.Windows.Open(VehicleWindow.Create(new FakeVehicleUi(session), first));
+        ui.Layout();
+        Button Find(string key) => UiTestKit.Walk(window.Content!).OfType<Button>().First(b => b.Text?.Key == key);
 
-        more.Click();
-        more.Click();
-        more.Click();
-        less.Click();
+        // Removing a row gives this vehicle its own list; the vehicle that shared it keeps the old one.
+        Find("destinations.remove").Click();
         session.Simulation.Tick();
-        Assert.Equal(2, lines.IntervalDays(line));
+        var own = vehicles.ListAt(vehicles.SlotOf(first));
+        Assert.Equal(before - 1, lists.StopCount(own));
+        Assert.Equal(shared, vehicles.ListAt(partner));
+        Assert.Equal(before, lists.StopCount(shared));
 
-        more.Click();
+        // Clear asks again when more than one row is left.
+        ui.Layout();
+        var clear = UiTestKit.Walk(window.Content!).OfType<Button>().First(b => b.Tooltip?.Key == "destinations.clear.tooltip");
+        if (lists.StopCount(own) > 1)
+        {
+            clear.Click();
+            session.Simulation.Tick();
+            Assert.Equal(own, vehicles.ListAt(vehicles.SlotOf(first)));
+        }
+
+        clear.Click();
         session.Simulation.Tick();
-        Assert.Equal(3, lines.IntervalDays(line));
+        Assert.Equal(-1, vehicles.ListAt(vehicles.SlotOf(first)));
+        ui.Layout();
+        Assert.Contains(UiTestKit.Walk(window.Content!), w => w is Label { Text.Key: "destinations.empty" } && w.Visible);
     }
 
     [Fact]
-    public void LineDirectorySortsProfitAndRetainsEmptyLines()
+    public void RouteDirectoryListsTheCompanysRoutes_AndOpensOne()
     {
-        var session = Start(new NewGameOptions(ChunksPerSide: 4, VehicleCount: 0, Seed: 2));
+        var session = Start(new NewGameOptions(ChunksPerSide: 8, VehicleCount: 0, Seed: 2, SeedVehicles: 4));
         var ui = UiTestKit.CreateContext();
-        var owner = session.Construction.Player.Id;
-        var lines = session.RoadVehicles!.Lines;
-        var profit = lines.Create(owner, []);
-        var loss = lines.Create(owner, []);
-        lines.RecordProfit(profit, 100);
-        lines.RecordProfit(loss, -200);
         var host = new FakeVehicleUi(session);
-        var window = ui.Windows.Open(LinesWindow.Create(host, (_, _) => { }));
+        var window = ui.Windows.Open(RoutesWindow.Create(host, (_, _) => { }));
         var filters = UiTestKit.Walk(window.Content!).OfType<Dropdown>().ToArray();
-
-        void ClickFirst()
-        {
-            ui.Layout();
-            var row = UiTestKit.Walk(window.Content!).OfType<VirtualTable>().Single().GetChild(0);
-            Assert.True(row.Visible);
-            row.OnMouseDown(ui, Silk.NET.Input.MouseButton.Left, default);
-            row.OnMouseUp(ui, Silk.NET.Input.MouseButton.Left, default, true);
-        }
-
-        filters[2].OnSelected(2);
-        ClickFirst();
-        Assert.Equal(loss, host.OpenedLine);
-        filters[1].OnSelected(1);
-        ClickFirst();
-        Assert.Equal(profit, host.OpenedLine);
-
-        filters[0].OnSelected(2);
         ui.Layout();
-        var table = UiTestKit.Walk(window.Content!).OfType<VirtualTable>().Single();
-        Assert.False(table.GetChild(0).Visible);
+        var row = UiTestKit.Walk(window.Content!).OfType<VirtualTable>().First().GetChild(0);
+        Assert.True(row.Visible);
+        row.OnMouseDown(ui, Silk.NET.Input.MouseButton.Left, default);
+        row.OnMouseUp(ui, Silk.NET.Input.MouseButton.Left, default, true);
+        var lists = session.RoadVehicles!.Lists;
+        Assert.True(lists.Exists(host.OpenedRoute));
+        Assert.Equal(session.Construction.Player.Id, lists.OwnerOf(host.OpenedRoute));
+
+        filters[0].OnSelected(2); // Rail: the seeded game has road routes only.
+        ui.Layout();
+        Assert.False(UiTestKit.Walk(window.Content!).OfType<VirtualTable>().First().GetChild(0).Visible);
     }
 
     [Fact]
@@ -547,17 +552,41 @@ public class InfoWindowTests
         {
         }
 
-        public int OpenedLine { get; private set; }
+        public int OpenedRoute { get; private set; } = -1;
 
-        public void OpenLine(int lineId) => OpenedLine = lineId;
+        public void OpenRoute(int listId) => OpenedRoute = listId;
 
-        public void StartLineMode(int lineId, int vehicleId)
+        public void OpenVehicleRef(VehicleRef vehicle)
+        {
+            switch (vehicle.Kind)
+            {
+                case FleetKind.Train:
+                    OpenTrain(vehicle.Id);
+                    break;
+                case FleetKind.Intermodal:
+                    OpenIntermodalVehicle(vehicle.Id);
+                    break;
+                default:
+                    OpenVehicle(vehicle.Id);
+                    break;
+            }
+        }
+
+        public VehicleRef? Picking { get; private set; }
+
+        public void ToggleDestinationPick(VehicleRef vehicle, int insertAt) => Picking = Picking == vehicle ? null : vehicle;
+
+        public bool IsPickingDestinations(VehicleRef vehicle) => Picking == vehicle;
+
+        public void OpenCopyPicker(VehicleRef target)
+        {
+        }
+
+        public void StartCopyPick(VehicleRef target)
         {
         }
 
         public void OpenIntermodalVehicle(int vehicleId) => OpenedIntermodal = vehicleId;
-
-        public void StartIntermodalLine(int vehicleId) => OpenedIntermodal = vehicleId;
 
         public int OpenedIntermodal { get; private set; }
 

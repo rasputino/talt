@@ -6,6 +6,7 @@ using Talt.Client.Screens;
 using Talt.Client.Ui;
 using Talt.Client.Ui.Font;
 using Talt.Client.Ui.Widgets;
+using Talt.Core.Vehicles;
 
 namespace Talt.Benchmarks;
 
@@ -44,7 +45,7 @@ public class FleetDirectoryBenchmarks
     [Benchmark]
     public void Open()
     {
-        var window = LinesWindow.Create(_host, static (_, _) => { });
+        var window = RoutesWindow.Create(_host, static (_, _) => { });
         var tabs = (TabControl)window.Content!;
         tabs.Select(1);
         _ui.Screen = window;
@@ -91,7 +92,11 @@ public class FleetDirectoryBenchmarks
         public string Money(long amount, Strings s) => amount.ToString("N0", s.Culture);
         public void OpenVehicle(int vehicleId) { }
         public void OpenDepot(int depotId) { }
-        public void OpenLine(int lineId) { }
-        public void StartLineMode(int lineId, int vehicleId) { }
+        public void OpenRoute(int listId) { }
+        public void OpenVehicleRef(VehicleRef vehicle) { }
+        public void ToggleDestinationPick(VehicleRef vehicle, int insertAt) { }
+        public bool IsPickingDestinations(VehicleRef vehicle) => false;
+        public void OpenCopyPicker(VehicleRef target) { }
+        public void StartCopyPick(VehicleRef target) { }
     }
 }

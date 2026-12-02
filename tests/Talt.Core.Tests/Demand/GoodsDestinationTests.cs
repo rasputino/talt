@@ -153,8 +153,7 @@ public sealed class GoodsDestinationTests
         {
             Assert.True(kit.Run(new BuyVehicleCommand(Company.PlayerId, depot, "truck-box", cargo)).Succeeded, kit.Last.ReasonCode);
             var id = Vehicles.LastCreatedId;
-            Assert.True(kit.Run(new CreateLineCommand(Company.PlayerId, stations, id)).Succeeded, kit.Last.ReasonCode);
-            kit.Run(new StartVehicleCommand(Company.PlayerId, id, Start: false));
+            Talt.Core.Tests.Vehicles.DestinationsKit.Give(kit.Simulation, kit.Run, FleetKind.Road, stations, [id], start: false);
         }
     }
 }

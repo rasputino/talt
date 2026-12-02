@@ -46,6 +46,9 @@ internal abstract class Widget
     /// <summary>Disabled widgets ignore clicks but still show their tooltip.</summary>
     public bool Enabled { get; set; } = true;
 
+    /// <summary>When set, the widget is enabled only while this returns true (evaluated on use, so it follows the game).</summary>
+    public Func<bool>? EnabledWhen { get; set; }
+
     /// <summary>Explanation shown when the cursor rests on the widget (FR-017).</summary>
     public TextRef? Tooltip { get; set; }
 
@@ -58,7 +61,7 @@ internal abstract class Widget
     /// <summary>Whether the widget can receive keyboard focus (text inputs).</summary>
     public virtual bool IsFocusable => false;
 
-    public bool IsEnabledInTree => Enabled && (Parent?.IsEnabledInTree ?? true);
+    public bool IsEnabledInTree => Enabled && (EnabledWhen?.Invoke() ?? true) && (Parent?.IsEnabledInTree ?? true);
 
     public Widget GetChild(int index) => _children[index];
 

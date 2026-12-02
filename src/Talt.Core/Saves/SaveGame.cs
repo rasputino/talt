@@ -496,6 +496,11 @@ public static class SaveGame
             progress?.Report(0.5f + (0.5f * (i + 1) / all.Count));
         }
 
+        if (simulation.FinishDestinationListLoad() is { } listProblem)
+        {
+            throw new SaveFormatException(listProblem);
+        }
+
         changed |= simulation.Goals?.CatalogChanged == true;
         var status = changed ? SaveLoadStatus.LoadedWithChangedData : SaveLoadStatus.Loaded;
         return new SaveLoadResult(status, simulation, details, changed ? "The installed game data differs from the save's." : null) { ExtraSections = extras };

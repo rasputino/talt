@@ -27,7 +27,7 @@ public sealed class LifecycleTests
 
         var slot = kit.Slot(bus);
         Assert.Equal("bus-voltline", kit.Vehicles.ModelAt(slot).Id);
-        Assert.Equal(line, kit.Vehicles.LineAt(slot));
+        Assert.Equal(line, kit.Vehicles.ListAt(slot)); // The replacement keeps the destinations.
         Assert.Equal(1, kit.Simulation.Finance!.RunningCosts.ActiveCount);
         Assert.Equal(kit.Vehicles.ModelAt(slot).RunningCostPerYear, kit.Simulation.Finance.RunningCosts.YearlyTotal(Company.PlayerId));
     }
@@ -69,7 +69,7 @@ public sealed class LifecycleTests
         Assert.True(kit.Run(new CloneVehicleCommand(Company.PlayerId, bus)).Succeeded, kit.Last.ReasonCode);
         var copy = kit.Slot(kit.Vehicles.LastCreatedId);
         Assert.Equal("bus-voltline", kit.Vehicles.ModelAt(copy).Id);
-        Assert.Equal(line, kit.Vehicles.LineAt(copy));
+        Assert.Equal(line, kit.Vehicles.ListAt(copy)); // The clone shares the same list.
         kit.Days(20);
         Assert.Equal(2, kit.Vehicles.Count);
     }
@@ -228,8 +228,8 @@ public sealed class LifecycleTests
         var kit = VehicleKit.Flat();
         var (west, east, depot) = kit.Corridor();
         var bus = kit.Buy(depot);
-        var line = kit.Line([west, east], bus);
-        Assert.True(kit.Run(new EditLineStopsCommand(Company.PlayerId, line, LineStopEdit.Rule, 0, Rule: StopRule.FullLoad)).Succeeded);
+        kit.Line([west, east], bus);
+        Assert.True(kit.Run(new EditDestinationsCommand(Company.PlayerId, new VehicleRef(FleetKind.Road, bus), DestinationEdit.Rule, 0, Rule: StopRule.FullLoad)).Succeeded);
         kit.Days(60);
         var slot = kit.Slot(bus);
         // No passengers on this map: the bus waits for a full load at the west stop forever.
@@ -245,10 +245,10 @@ public sealed class LifecycleTests
             new BuildDepotCommand(0, 3, 4), new RemoveDepotCommand(0, 3, 4), new BuyVehicleCommand(0, 2, "truck-box", "mail"),
             new SetReplacementCommand(0, true, "wagon-hopper", "wagon-deepwell", true, false),
             new SellVehicleCommand(0, 5), new CloneVehicleCommand(0, 5), new StartVehicleCommand(0, 5, true), new SendToDepotCommand(0, 5),
-            new SetVehicleCargoCommand(0, 5, "goods"), new SetServiceIntervalCommand(0, 5, 90), new CreateLineCommand(0, [1, 2, 3], 7),
-            new DeleteLineCommand(0, 2), new RenameLineCommand(0, 2, "Harbour run"),
-            new SetLineIntervalCommand(0, 2, 3),
-            new EditLineStopsCommand(0, 2, LineStopEdit.Move, 1, 4, 0, StopRule.UnloadOnly), new AssignLineCommand(0, 5, -1),
+            new SetVehicleCargoCommand(0, 5, "goods"), new SetServiceIntervalCommand(0, 5, 90),
+            new EditDestinationsCommand(0, new VehicleRef(FleetKind.Train, 2), DestinationEdit.Move, 1, 4, 0, StopRule.UnloadOnly),
+            new EditDestinationsCommand(0, new VehicleRef(FleetKind.Road, 5), DestinationEdit.Clear),
+            new CopyDestinationsCommand(0, new VehicleRef(FleetKind.Intermodal, 7), new VehicleRef(FleetKind.Road, 5)),
         ];
         foreach (var command in commands)
         {

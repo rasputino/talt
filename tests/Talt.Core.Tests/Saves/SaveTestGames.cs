@@ -111,19 +111,19 @@ internal static class SaveTestGames
         simulation.Tick(parallel);
         var fleet = simulation.Intermodal!;
         Assert.Equal(4, fleet.Count);
-        var lines = simulation.RoadVehicles!.Lines;
-        var waterLine = lines.NextId;
-        simulation.Submit(new CreateLineCommand(player, [portA, portB], IntermodalVehicleId: fleet.At(0).Id));
-        simulation.Tick(parallel);
-        var airLine = lines.NextId;
-        simulation.Submit(new CreateLineCommand(player, [small, large], IntermodalVehicleId: fleet.At(2).Id));
-        simulation.Tick(parallel);
-        simulation.Submit(new AssignIntermodalLineCommand(player, fleet.At(1).Id, waterLine));
-        simulation.Submit(new AssignIntermodalLineCommand(player, fleet.At(3).Id, airLine));
+        for (var i = 0; i < fleet.Count; i++)
+        {
+            var self = new VehicleRef(FleetKind.Intermodal, fleet.At(i).Id);
+            foreach (var edit in EditDestinationsCommand.Append(player, self, i < 2 ? [portA, portB] : [small, large]))
+            {
+                simulation.Submit(edit);
+            }
+        }
+
         simulation.Tick(parallel);
         for (var i = 0; i < fleet.Count; i++)
         {
-            Assert.True(fleet.At(i).LineId >= 0, "every ship and aircraft has a line");
+            Assert.True(fleet.At(i).ListId >= 0, "every ship and aircraft has destinations");
         }
 
         int Access(BuildTerminalCommand dock) => TerminalPlanner.DockAccess(simulation.Construction, map.Index(dock.X, dock.Z));

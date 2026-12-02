@@ -91,13 +91,13 @@ public sealed class DifficultyTests
         var (west, east, depot) = kit.Corridor();
         var bus = kit.Buy(depot);
         kit.Run(new SetServiceIntervalCommand(Company.PlayerId, bus, 0));
-        var line = kit.Line([west, east], bus);
+        kit.Line([west, east], bus);
         var slot = kit.Slot(bus);
         long annual = kit.Vehicles.ModelAt(slot).RunningCostPerYear;
         kit.Days(1);
         var daily = -(annual * 150 / 100 / 365);
         Assert.Equal(daily, kit.Vehicles.ProfitThisYearAt(slot));
-        Assert.Equal(daily, kit.Vehicles.Lines.CurrentYear(line).Profit);
+        Assert.Equal(daily, kit.Vehicles.CurrentYearAt(slot).Profit);
         Assert.Equal(daily, kit.State.Player.Ledger!.Month(0, Ledger.Slot(LedgerCategory.RunningCosts)));
         for (var day = 0; day < 1500; day++)
         {
@@ -120,13 +120,12 @@ public sealed class DifficultyTests
         standard.Train(standardDepot);
         Assert.Equal(beforeStandardPurchase - standard.State.Player.Balance, beforePurchase - kit.State.Player.Balance);
 
-        var line = kit.Line([west, east], id);
+        kit.Line([west, east], id);
         var train = kit.Trains.Find(id)!;
         kit.Ok(new SetTrainServiceIntervalCommand(Company.PlayerId, id, 0));
         long annual = train.Parts.Sum(part => kit.Trains.ModelOf(part).RunningCostPerYear);
         kit.Ticks(GameClock.TicksPerDay);
         Assert.Equal(-(annual * 150 / 100 / 365), train.ProfitThisYear);
-        Assert.Equal(train.ProfitThisYear, kit.Trains.Lines.CurrentYear(line).Profit);
         Assert.Equal(train.ProfitThisYear, kit.State.Player.Ledger!.Month(0, Ledger.Slot(LedgerCategory.RunningCosts)));
 
         for (var day = 0; day < 1500; day++)

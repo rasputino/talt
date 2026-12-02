@@ -66,7 +66,12 @@ public sealed partial class TrainSystem
         var byId = new Dictionary<int, Train>();
         for (var i = 0; i < count; i++)
         {
-            var train = Train.ReadState(reader);
+            var train = Train.ReadState(reader, version);
+            if (version < 3)
+            {
+                // Feature 023 migration: the old line id becomes a destination list id (contracts/save-sections.md).
+                train.ListId = Lists.AcquireLegacy(train.ListId, train.Owner, ServiceMode.Rail);
+            }
             _trains.Add(train);
             if (!byId.TryAdd(train.Id, train))
             {
@@ -100,6 +105,12 @@ public sealed partial class TrainSystem
         reader.ReadDictionaryInto(_lineCargo);
         reader.Content.CargoKeys(_lineCargo, 0);
         _linkChanges = reader.ReadInt();
+        if (version < 3)
+        {
+            _lineCargo.Clear(); // Keyed by old line ids; rebuilt with the links.
+            _linkChanges++;
+        }
+
         _maintenanceCarry = reader.ReadRequiredArray<long>();
     }
 }
@@ -116,7 +127,7 @@ public sealed partial class Train
             part.WriteState(writer);
         }
 
-        writer.WriteInt(Line);
+        writer.WriteInt(ListId);
         writer.WriteInt(StopIndex);
         writer.WriteInt(Depot);
         writer.WriteInt(HomeDepot);
@@ -141,6 +152,10 @@ public sealed partial class Train
         writer.WriteInt(BreakdownTicks);
         writer.WriteLong(ProfitThisYear);
         writer.WriteLong(ProfitLastYear);
+        writer.Write(Traffic);
+        writer.Write(TrafficLastYear);
+        writer.WriteBool(HasLastYear);
+        writer.WriteLong(LastLoopStart);
         writer.WriteInt(Length);
         writer.WriteInt(MassTonnes);
         writer.WriteInt(PowerKw);
@@ -156,7 +171,7 @@ public sealed partial class Train
         writer.WriteLong(TotalLength);
     }
 
-    internal static Train ReadState(SaveReader reader)
+    internal static Train ReadState(SaveReader reader, int version)
     {
         var train = new Train(reader.ReadInt(), reader.ReadInt(), depot: -1);
         var parts = reader.ReadCount(8);
@@ -165,7 +180,7 @@ public sealed partial class Train
             train.Parts.Add(TrainPart.ReadState(reader));
         }
 
-        train.Line = reader.ReadInt();
+        train.ListId = reader.ReadInt();
         train.StopIndex = reader.ReadInt();
         train.Depot = reader.ReadInt();
         train.HomeDepot = reader.ReadInt();
@@ -190,6 +205,14 @@ public sealed partial class Train
         train.BreakdownTicks = reader.ReadInt();
         train.ProfitThisYear = reader.ReadLong();
         train.ProfitLastYear = reader.ReadLong();
+        if (version >= 3)
+        {
+            train.Traffic = reader.Read<VehicleTraffic>();
+            train.TrafficLastYear = reader.Read<VehicleTraffic>();
+            train.HasLastYear = reader.ReadBool();
+            train.LastLoopStart = reader.ReadLong();
+        }
+
         train.Length = reader.ReadInt();
         train.MassTonnes = reader.ReadInt();
         train.PowerKw = reader.ReadInt();

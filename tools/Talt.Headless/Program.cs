@@ -273,7 +273,7 @@ static void PrintSummary(GameSimulation simulation, TimeSpan setup, TimeSpan sim
     {
         // Feature 012: vehicle summary (contracts/cli.md).
         Console.WriteLine($"road-vehicles: {roadVehicles.Count}");
-        Console.WriteLine($"lines: {roadVehicles.Lines.Count}");
+        Console.WriteLine($"routes: {roadVehicles.Lists.Count}");
         Console.WriteLine($"depots: {roadVehicles.Depots.Count}");
         Console.WriteLine($"vehicle-deliveries: {roadVehicles.Deliveries}");
         Console.WriteLine($"vehicle-tiles: {roadVehicles.TotalDistance / 65_536}");

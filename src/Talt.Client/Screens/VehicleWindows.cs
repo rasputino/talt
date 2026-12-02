@@ -48,10 +48,31 @@ internal interface IVehicleUi
 
     void OpenDepot(int depotId);
 
-    void OpenLine(int lineId);
+    /// <summary>Opens the read-only window of a route (the vehicles sharing one destination list, feature 023).</summary>
+    void OpenRoute(int listId);
 
-    /// <summary>Starts the line-building mode: clicked stations are appended to <paramref name="lineId"/>, or form a new line for <paramref name="vehicleId"/>.</summary>
-    void StartLineMode(int lineId, int vehicleId);
+    /// <summary>Opens the window of any vehicle: road vehicle, train, ship or aircraft.</summary>
+    void OpenVehicleRef(VehicleRef vehicle);
+
+    /// <summary>
+    /// Starts or ends the add mode of a vehicle's destinations: clicked stations are inserted at
+    /// <paramref name="insertAt"/> (−1 at the end) until Esc or the button again.
+    /// </summary>
+    void ToggleDestinationPick(VehicleRef vehicle, int insertAt);
+
+    /// <summary>Whether clicked stations are being added to this vehicle's destinations.</summary>
+    bool IsPickingDestinations(VehicleRef vehicle);
+
+    /// <summary>Opens the list of vehicles whose destinations can be copied to <paramref name="target"/>.</summary>
+    void OpenCopyPicker(VehicleRef target);
+
+    /// <summary>Switches to picking on the map the vehicle whose destinations are copied to <paramref name="target"/>.</summary>
+    void StartCopyPick(VehicleRef target);
+
+    /// <summary>Shows a short notice to the player.</summary>
+    void ShowMessage(TextRef text)
+    {
+    }
 }
 
 /// <summary>Texts shared by the vehicle windows.</summary>
@@ -98,9 +119,10 @@ internal static class VehicleTexts
             : s.Format("vehicle.name", ("model", ModelName(s, vehicles.ModelAt(slot))), ("number", vehicleId.ToString(CultureInfo.InvariantCulture)));
     }
 
-    public static string LineName(Strings s, LineRegistry lines, int lineId) =>
-        !lines.Exists(lineId) ? s.Get("line.none")
-        : lines.NameOf(lineId) ?? s.Format("line.name", ("number", lines.NumberOf(lineId).ToString(CultureInfo.InvariantCulture)));
+    /// <summary>"Route 12", or "No route" for an empty list.</summary>
+    public static string RouteName(Strings s, DestinationListRegistry lists, int listId) =>
+        !lists.Exists(listId) ? s.Get("routes.noRoute")
+        : s.Format("routes.name", ("number", lists.NumberOf(listId).ToString(CultureInfo.InvariantCulture)));
 
     public static string StationName(Strings s, GameSession session, int stationId) =>
         session.Simulation.Stations is { } stations ? StationWindow.Name(s, stations, session.Simulation.Towns, stationId) : string.Empty;
@@ -130,9 +152,9 @@ internal static class VehicleTexts
 }
 
 /// <summary>
-/// The vehicle window (FR-035): model, line, state and target, load, speed, age, reliability, value, profits, and the
-/// buttons to start or stop, send to the depot, sell (in a depot), clone, choose or create a line and change the
-/// service interval. Every action is a recorded command.
+/// The vehicle window (FR-035): model, state and target, load, speed, age, reliability, value, profits, its own
+/// destinations (feature 023), and the buttons to start or stop, send to the depot, sell (in a depot), clone and change
+/// the service interval. Every action is a recorded command.
 /// </summary>
 internal static class VehicleWindow
 {
@@ -170,42 +192,8 @@ internal static class VehicleWindow
                 () => Slot() >= 0 ? vehicles.ProfitLastYearAt(Slot()) : 0, Tick);
         }));
 
-        // Line: a choice of the company's lines (rebuilt when lines change) and "New line".
-        content.Add(new RebuildingPanel(() => vehicles.Lines.Version ^ ((long)vehicles.Version << 32), panel =>
-        {
-            var slot = Slot();
-            if (slot < 0)
-            {
-                return;
-            }
-
-            var row = panel.Add(new StackPanel(Orientation.Horizontal) { Spacing = 6 });
-            row.Add(new Label(TextRef.Of("vehicle.line")) { Margin = new Thickness(0, 4, 0, 0) });
-            var choices = new List<DropdownChoice> { new(TextRef.Of("line.none"), -1) };
-            for (var i = 0; i < vehicles.Lines.Count; i++)
-            {
-                var lineId = vehicles.Lines.IdAt(i);
-                if (vehicles.Lines.OwnerOf(lineId) == company)
-                {
-                    choices.Add(new DropdownChoice(TextRef.Dynamic(() => vehicles.Lines.Version, s => VehicleTexts.LineName(s, vehicles.Lines, lineId)), lineId));
-                }
-            }
-
-            row.Add(new Dropdown(choices, () =>
-            {
-                var current = Slot() < 0 ? -1 : vehicles.LineAt(Slot());
-                return Math.Max(0, VehicleTexts.ChoiceIndex(choices, current));
-            }, index => session.Submit(new AssignLineCommand(company, vehicleId, (int)choices[index].Value))));
-            row.Add(new Button(TextRef.Of("vehicle.newLine"), () => ui.StartLineMode(-1, vehicleId)) { Tooltip = TextRef.Of("vehicle.newLine.tooltip") });
-            row.Add(new Button(TextRef.Of("vehicle.openLine"), () =>
-            {
-                if (Slot() >= 0 && vehicles.LineAt(Slot()) >= 0)
-                {
-                    ui.OpenLine(vehicles.LineAt(Slot()));
-                }
-            })
-            { VisibleWhen = () => Slot() >= 0 && vehicles.LineAt(Slot()) >= 0 });
-        }));
+        var self = new VehicleRef(FleetKind.Road, vehicleId);
+        content.Add(DestinationsSection.Create(ui, self));
 
         var buttons = content.Add(new StackPanel(Orientation.Horizontal) { Spacing = 6 });
         buttons.Add(new Button(TextRef.Dynamic(Tick, s => s.Get(Slot() >= 0 && vehicles.StateAt(Slot()).Has(RoadVehicleBits.Stopped) ? "vehicle.start" : "vehicle.stop")), () =>
@@ -214,7 +202,13 @@ internal static class VehicleWindow
             {
                 session.Submit(new StartVehicleCommand(company, vehicleId, vehicles.StateAt(Slot()).Has(RoadVehicleBits.Stopped)));
             }
-        }));
+        })
+        {
+            // A stopped vehicle without destinations cannot start (spec FR-008).
+            EnabledWhen = () => Slot() >= 0 && (!vehicles.StateAt(Slot()).Has(RoadVehicleBits.Stopped) || DestinationsSection.HasDestinations(session, self)),
+            Tooltip = TextRef.Dynamic(() => DestinationsSection.HasDestinations(session, self) ? 1 : 0,
+                s => s.Get(DestinationsSection.HasDestinations(session, self) ? "vehicle.startStop.tooltip" : "destinations.cannotStart")),
+        });
         buttons.Add(new Button(TextRef.Of("vehicle.sendToDepot"), () => session.Submit(new SendToDepotCommand(company, vehicleId)))
         {
             IsSelected = () => Slot() >= 0 && (vehicles.OrdersAt(Slot()) & VehicleOrders.SendToDepot) != 0,
@@ -326,187 +320,5 @@ internal static class DepotWindow
         });
         window.Content = new ScrollArea(content) { MaxHeight = 560 };
         return window;
-    }
-}
-
-/// <summary>
-/// The line window (FR-036): a strip of the stops with a mark per vehicle, the stops in order with their loading rule
-/// (reorder, remove), "add stops" mode, the road vehicles and trains on the line with a load gauge, renaming and deleting.
-/// </summary>
-internal static class LineWindow
-{
-    public const string Kind = "line";
-
-    public static UiWindow Create(IVehicleUi ui, int lineId)
-    {
-        ArgumentNullException.ThrowIfNull(ui);
-        var session = ui.Session;
-        var vehicles = session.RoadVehicles!;
-        var lines = vehicles.Lines;
-        var company = session.Construction.Player.Id;
-        var window = new UiWindow(Kind, TextRef.Dynamic(() => lines.Version, s => VehicleTexts.LineName(s, lines, lineId))) { Key = $"line:{lineId}" };
-        var content = new StackPanel(Orientation.Vertical) { Spacing = 6 };
-
-        var scratch = new List<int>();
-
-        // The stops as a strip with a mark per vehicle (road vehicles and trains), refreshed every 10 ticks.
-        content.Add(new StopStrip(() => lines.Exists(lineId) ? lines.StopCount(lineId) : 0,
-            () => (session.Simulation.CurrentTick / 10) ^ ((long)lines.Version << 40),
-            into => LineMarkers(session, lineId, scratch, into))
-        {
-            Tooltip = TextRef.Of("line.strip.tooltip"),
-            VisibleWhen = () => lines.Exists(lineId) && lines.StopCount(lineId) > 0,
-        });
-
-        content.Add(new RebuildingPanel(() => lines.Version, panel =>
-        {
-            if (!lines.Exists(lineId))
-            {
-                panel.Add(new Label(TextRef.Of("line.gone")) { Color = TextColor.Muted });
-                return;
-            }
-
-            var rules = new List<DropdownChoice>();
-            foreach (var rule in Enum.GetValues<StopRule>())
-            {
-                rules.Add(new DropdownChoice(TextRef.Of($"line.rule.{rule.ToString().ToLowerInvariant()}"), rule));
-            }
-
-            for (var i = 0; i < lines.StopCount(lineId); i++)
-            {
-                var index = i;
-                var stop = lines.StopAt(lineId, i);
-                var row = panel.Add(new StackPanel(Orientation.Horizontal) { Spacing = 4 });
-                row.Add(new Label(TextRef.Dynamic(() => 0, s => $"{index + 1}. {VehicleTexts.StationName(s, session, stop.StationId)}")) { MinWidth = 190, Margin = new Thickness(0, 4, 0, 0) });
-                row.Add(new Dropdown(rules, () => (int)lines.StopAt(lineId, Math.Min(index, lines.StopCount(lineId) - 1)).Rule,
-                    choice => session.Submit(new EditLineStopsCommand(company, lineId, LineStopEdit.Rule, index, Rule: (StopRule)rules[choice].Value))) { MinWidth = 130 });
-                row.Add(new Button(TextRef.Of("line.up"), () => session.Submit(new EditLineStopsCommand(company, lineId, LineStopEdit.Move, index, To: Math.Max(0, index - 1)))));
-                row.Add(new Button(TextRef.Of("line.remove"), () => session.Submit(new EditLineStopsCommand(company, lineId, LineStopEdit.Remove, index))));
-            }
-        }));
-
-        var buttons = content.Add(new StackPanel(Orientation.Horizontal) { Spacing = 6 });
-        buttons.Add(new Button(TextRef.Of("line.addStops"), () => ui.StartLineMode(lineId, -1)) { Tooltip = TextRef.Of("line.addStops.tooltip") });
-        buttons.Add(new Button(TextRef.Of("line.delete"), () => session.Submit(new DeleteLineCommand(company, lineId))));
-
-        var rename = content.Add(new StackPanel(Orientation.Horizontal) { Spacing = 6 });
-        var input = rename.Add(new TextInput(lines.Exists(lineId) ? lines.NameOf(lineId) ?? string.Empty : string.Empty, LineRegistry.MaxNameLength) { MinWidth = 200 });
-        rename.Add(new Button(TextRef.Of("line.rename"), () => session.Submit(new RenameLineCommand(company, lineId, input.Text))));
-
-        // Commands apply at the next tick: until then, further clicks build on the value already requested.
-        var pendingDays = -1;
-        var pendingTick = -1L;
-        int Interval()
-        {
-            if (!lines.Exists(lineId))
-            {
-                return -1;
-            }
-
-            if (pendingDays >= 0 && session.Simulation.CurrentTick <= pendingTick)
-            {
-                return pendingDays;
-            }
-
-            pendingDays = -1;
-            return lines.IntervalDays(lineId);
-        }
-
-        void ChangeInterval(int change)
-        {
-            var days = Interval();
-            if (days >= 0)
-            {
-                pendingDays = (int)Math.Clamp((long)days + change, 0, int.MaxValue);
-                pendingTick = session.Simulation.CurrentTick;
-                session.Submit(new SetLineIntervalCommand(company, lineId, pendingDays));
-            }
-        }
-
-        var interval = content.Add(new StackPanel(Orientation.Horizontal) { Spacing = 6, VisibleWhen = () => lines.Exists(lineId) });
-        interval.Add(new Label(TextRef.Dynamic(() => Interval(), s => Interval() <= 0
-            ? s.Get("line.interval.off")
-            : s.Format("line.interval.days", ("days", Interval().ToString(CultureInfo.InvariantCulture))))) { MinWidth = 200 });
-        interval.Add(new Button(TextRef.Of("line.interval.less"), () => ChangeInterval(-1)));
-        interval.Add(new Button(TextRef.Of("line.interval.more"), () => ChangeInterval(1)));
-
-        content.Add(new Label(TextRef.Of("line.vehicles"), TextSize.Title));
-        content.Add(LinesWindow.AssignedVehicles(ui, lineId));
-        window.Content = content;
-        return window;
-    }
-
-    /// <summary>Where the line's vehicles and trains are drawn on its stop strip (see <see cref="StopStrip.Position"/>).</summary>
-    public static void LineMarkers(GameSession session, int lineId, List<int> scratch, List<float> into)
-    {
-        ArgumentNullException.ThrowIfNull(session);
-        ArgumentNullException.ThrowIfNull(scratch);
-        ArgumentNullException.ThrowIfNull(into);
-        var vehicles = session.RoadVehicles!;
-        var lines = vehicles.Lines;
-        var count = lines.Exists(lineId) ? lines.StopCount(lineId) : 0;
-        if (count == 0)
-        {
-            return;
-        }
-
-        vehicles.VehiclesOnLine(lineId, scratch);
-        foreach (var id in scratch)
-        {
-            var slot = vehicles.SlotOf(id);
-            var status = slot < 0 ? RoadVehicleStatus.InDepot : vehicles.StatusAt(slot);
-            if (status is not (RoadVehicleStatus.InDepot or RoadVehicleStatus.Stopped or RoadVehicleStatus.GoingToDepot))
-            {
-                into.Add(StopStrip.Position(vehicles.StopIndexAt(slot), count, status == RoadVehicleStatus.Loading));
-            }
-        }
-
-        if (session.Simulation.Intermodal is { } fleet)
-        {
-            for (var i = 0; i < fleet.Count; i++)
-            {
-                var v = fleet.At(i);
-                if (v.LineId != lineId)
-                {
-                    continue;
-                }
-                if (v.StopIndex >= 0)
-                {
-                    into.Add(StopStrip.Position(v.StopIndex, count, v.Phase == Talt.Core.Intermodal.IntermodalPhase.Servicing));
-                }
-            }
-        }
-
-        if (session.Simulation.Trains is not { } trains)
-        {
-            return;
-        }
-
-        for (var i = 0; i < trains.Count; i++)
-        {
-            var train = trains.TrainAt(i);
-            var status = TrainSystem.StatusOf(train);
-            if (train.Line == lineId && status is not (TrainStatus.InDepot or TrainStatus.Stopped or TrainStatus.GoingToDepot))
-            {
-                into.Add(StopStrip.Position(train.StopIndex, count, status == TrainStatus.Loading));
-            }
-        }
-    }
-
-    /// <summary>Cargo on board a train against its total capacity, 0–1.</summary>
-    internal static float TrainLoad(TrainSystem trains, Train train, int cargoCount)
-    {
-        long amount = 0, capacity = 0;
-        foreach (var part in train.Parts)
-        {
-            amount += part.Hold.Total;
-        }
-
-        for (var c = 0; c < cargoCount; c++)
-        {
-            capacity += trains.CapacityOf(train, c);
-        }
-
-        return InfoRows.Share(amount, capacity);
     }
 }

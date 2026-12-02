@@ -11,6 +11,7 @@ using Talt.Client.Ui.Windows;
 using Talt.Core.Construction;
 using Talt.Core.Roads;
 using Talt.Core.Simulation;
+using Talt.Core.Vehicles;
 using Button = Talt.Client.Ui.Widgets.Button;
 
 namespace Talt.Client.Screens;
@@ -73,13 +74,12 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
     private bool _gameOverShown;
     private UiWindow? _railStationOptions; // Its options window, open exactly while its tool is active (review C).
 
-    // Line-building mode (feature 012, FR-036): clicked stations go to a line (existing, or new on Esc).
-    private readonly List<int> _lineModeStations = [];
+    // Map-pick modes of feature 023: clicked stations are added to a vehicle's destinations, or a clicked vehicle's
+    // destinations are copied to the target.
     private long _newsCursor;
-    private bool _lineMode;
-    private int _lineModeLine = -1;
-    private int _lineModeVehicle = -1;
-    private int _lineModeIntermodalVehicle = -1;
+    private VehicleRef? _pickDestinationsFor;
+    private int _pickInsertAt = -1;
+    private VehicleRef? _copyPickFor;
 
     public InGameScreen(IScreenHost host, GameSession session, OrbitCamera camera, Func<Key, bool> isKeyDown)
     {
@@ -300,9 +300,9 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
         switch (actionId)
         {
             case "back":
-                if (_lineMode)
+                if (IsPickMode)
                 {
-                    FinishLineMode();
+                    EndPickModes();
                 }
                 else if (!_tools.Cancel())
                 {
@@ -634,9 +634,9 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
         if (button == MouseButton.Left)
         {
             _rotating = false;
-            if (isClick && !IsPauseMenuOpen && _tools.Active is null && _lineMode)
+            if (isClick && !IsPauseMenuOpen && _tools.Active is null && IsPickMode)
             {
-                AddLineModeStop(_hoveredAtPress);
+                PickForMode(_hoveredAtPress);
             }
             else if (isClick && !IsPauseMenuOpen && _tools.Active is null)
             {
@@ -652,9 +652,9 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
             {
                 // A right click without movement (a right drag pans) cancels like Esc: it ends the line-building mode
                 // or puts the tool away, but never opens the pause menu. Asked for in the hand test of feature 012.
-                if (_lineMode)
+                if (IsPickMode)
                 {
-                    FinishLineMode();
+                    EndPickModes();
                 }
                 else
                 {
@@ -1009,24 +1009,16 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
             HudButtons.Add(stationTools.Add(overlayButton));
         }
 
-        // The line-building hint (feature 012) above the notifications.
-        var lineHint = root.Add(new Panel
+        // The hint of the map-pick modes (feature 023) above the notifications.
+        root.Add(new Panel
         {
             Style = PanelStyle.Panel,
             HorizontalAlignment = Alignment.Center,
             VerticalAlignment = Alignment.Start,
             Margin = new Thickness(0, theme.TopBarHeight + 8, 0, 0),
             Padding = new Thickness(10, 4),
-            VisibleWhen = () => _lineMode,
-        }).Add(new StackPanel(Orientation.Vertical) { Spacing = 2 });
-        {
-            lineHint.Add(new Label(TextRef.Dynamic(() => _lineModeStations.Count + (_lineModeLine << 16), s => _lineModeLine >= 0
-                ? s.Format("lineMode.add", ("line", VehicleTexts.LineName(s, _session.RoadVehicles!.Lines, _lineModeLine)))
-                : s.Format("lineMode.new", ("count", _lineModeStations.Count.ToString(System.Globalization.CultureInfo.InvariantCulture))))));
-
-            // The stops so far, in order (developer's hand test of feature 013).
-            lineHint.Add(new Label(TextRef.Dynamic(LineModeStopsVersion, LineModeStops)) { Color = TextColor.Muted, Wrap = true, Width = 520 });
-        }
+            VisibleWhen = () => IsPickMode,
+        }).Add(new Label(TextRef.Dynamic(PickHintVersion, PickHint)) { Wrap = true, Width = 520 });
         var typeButton = new Button(null, () => HandleAction("roadType", false), "roadType")
         {
             Style = ButtonStyle.Flat,
@@ -1572,12 +1564,29 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
         }
     }
 
-    /// <summary>Opens (or focuses) a line's window (feature 012).</summary>
-    public void OpenLine(int lineId)
+    /// <summary>Opens (or focuses) a route's read-only window (feature 023).</summary>
+    public void OpenRoute(int listId)
     {
         if (_session.RoadVehicles is not null)
         {
-            _host.Ui.Windows.Open(LineWindow.Create(this, lineId));
+            _host.Ui.Windows.Open(RouteWindow.Create(this, listId));
+        }
+    }
+
+    /// <summary>Opens the window of a road vehicle, train, ship or aircraft.</summary>
+    public void OpenVehicleRef(VehicleRef vehicle)
+    {
+        switch (vehicle.Kind)
+        {
+            case FleetKind.Road:
+                OpenVehicle(vehicle.Id);
+                break;
+            case FleetKind.Train:
+                OpenTrain(vehicle.Id);
+                break;
+            default:
+                OpenIntermodalVehicle(vehicle.Id);
+                break;
         }
     }
 
@@ -1636,130 +1645,143 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
     private static Vector2 OffsetAlongLink(int direction, int distance) =>
         new Vector2(Dir8.OffsetX(direction), Dir8.OffsetZ(direction)) * (distance / (float)Dir8.StepLength(direction));
 
-    /// <summary>Opens the list of lines (feature 012, key F4).</summary>
+    /// <summary>Opens the routes and fleet directory (feature 023, key F4).</summary>
     public void OpenLines()
     {
         if (_session.RoadVehicles is not null)
         {
-            _host.Ui.Windows.Open(LinesWindow.Create(this, LocateFleetVehicle, LocateIntermodal));
+            _host.Ui.Windows.Open(RoutesWindow.Create(this, LocateFleetVehicle, LocateIntermodal));
         }
     }
 
-    /// <summary>True while clicking stations adds them to a line (feature 012).</summary>
-    internal bool IsLineMode => _lineMode;
+    /// <summary>True while map clicks pick stations or a vehicle for a destination list (feature 023).</summary>
+    internal bool IsPickMode => _pickDestinationsFor is not null || _copyPickFor is not null;
 
-    private int LineModeStopCount()
+    public bool IsPickingDestinations(VehicleRef vehicle) => _pickDestinationsFor == vehicle;
+
+    /// <summary>Starts (or, for the same vehicle, ends) adding clicked stations to a vehicle's destinations.</summary>
+    public void ToggleDestinationPick(VehicleRef vehicle, int insertAt)
     {
-        var lines = _session.RoadVehicles?.Lines;
-        return _lineModeLine >= 0 && lines is not null && lines.Exists(_lineModeLine) ? lines.StopCount(_lineModeLine) : _lineModeStations.Count;
+        if (_pickDestinationsFor == vehicle)
+        {
+            EndPickModes();
+            return;
+        }
+
+        _tools.Select(null);
+        _copyPickFor = null;
+        _pickDestinationsFor = vehicle;
+        _pickInsertAt = insertAt;
     }
 
-    private long LineModeStopsVersion() =>
-        LineModeStopCount() + ((long)(_session.RoadVehicles?.Lines.Version ?? 0) << 20) + ((long)_lineModeLine << 44);
-
-    /// <summary>"1. Station · 2. Station …": the stops of the line being built or extended.</summary>
-    private string LineModeStops(Strings s)
+    public void OpenCopyPicker(VehicleRef target)
     {
-        var stations = _session.Simulation.Stations;
-        var lines = _session.RoadVehicles?.Lines;
-        if (stations is null || lines is null)
+        if (_session.RoadVehicles is not null)
         {
-            return string.Empty;
+            _host.Ui.Windows.Open(RoutesWindow.CopyPicker(this, target));
         }
-
-        var count = LineModeStopCount();
-        if (count == 0)
-        {
-            return s.Get("lineMode.noStops");
-        }
-
-        var builder = new System.Text.StringBuilder();
-        for (var i = 0; i < count; i++)
-        {
-            var station = _lineModeLine >= 0 ? lines.StopAt(_lineModeLine, i).StationId : _lineModeStations[i];
-            if (i > 0)
-            {
-                builder.Append("   ");
-            }
-
-            builder.Append(s.Format("lineMode.stop", ("number", (i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture)),
-                ("station", StationWindow.Name(s, stations, _session.Simulation.Towns, station))));
-        }
-
-        return builder.ToString();
     }
 
-    /// <summary>Starts the line-building mode (FR-036): stations clicked on the map are added in order; Esc ends it.</summary>
-    public void StartLineMode(int lineId, int vehicleId)
+    /// <summary>Switches to clicking the vehicle whose destinations are copied to <paramref name="target"/>.</summary>
+    public void StartCopyPick(VehicleRef target)
     {
         _tools.Select(null);
-        _lineMode = true;
-        _lineModeLine = lineId;
-        _lineModeVehicle = vehicleId;
-        _lineModeIntermodalVehicle = -1;
-        _lineModeStations.Clear();
-        var stations = _session.Simulation.Stations;
-        var owned = false;
-        for (var slot = 0; stations is not null && slot < stations.Count && !owned; slot++)
-        {
-            owned = stations.OwnerAt(slot) == _session.Construction.Player.Id && stations.KindAt(slot) != Talt.Core.Stations.StationKind.Warehouse;
-        }
-
-        if (!owned)
-        {
-            ShowMessage(TextRef.Of("lineMode.noStations")); // Found in the hand test: the hint alone did not say stops must exist.
-        }
+        _pickDestinationsFor = null;
+        _copyPickFor = target;
     }
 
-    public void StartIntermodalLine(int vehicleId)
+    internal void EndPickModes()
     {
-        StartLineMode(-1, -1);
-        _lineModeIntermodalVehicle = vehicleId;
+        _pickDestinationsFor = null;
+        _copyPickFor = null;
+        _pickInsertAt = -1;
     }
 
-    /// <summary>A click in line mode: a station of the company is appended (to the line at once, or to the new one).</summary>
-    internal void AddLineModeStop(PickResult pick)
+    private long PickHintVersion() =>
+        (_pickDestinationsFor is { } v ? ((long)v.Kind << 40) | ((long)(uint)v.Id << 8) | 1 : 0)
+        ^ (_copyPickFor is { } c ? ((long)c.Kind << 44) | ((long)(uint)c.Id << 12) | 2 : 0)
+        ^ (_pickDestinationsFor is { } p ? (long)VehicleDestinations.RowsOf(_session.Simulation, p).Length << 52 : 0);
+
+    private string PickHint(Strings s)
     {
-        var stations = _session.Simulation.Stations;
-        if (pick.Kind != PickKind.Station || stations is null || stations.SlotOf(pick.StationId) < 0
-            || stations.OwnerAt(stations.SlotOf(pick.StationId)) != _session.Construction.Player.Id)
+        if (_copyPickFor is not null)
         {
-            ShowMessage(TextRef.Of("lineMode.notStation"));
+            return s.Get("destinations.copy.pickHint");
+        }
+
+        // Never empty, even while hidden: the hint label always resolves to a translation.
+        var count = _pickDestinationsFor is { } vehicle ? VehicleDestinations.RowsOf(_session.Simulation, vehicle).Length : 0;
+        return s.Format("destinations.addMode.hint", ("count", count.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+            ("max", DestinationListRegistry.MaxDestinations.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+    }
+
+    /// <summary>A click in a pick mode: a station is added to the destinations, or a vehicle's destinations are copied.</summary>
+    internal void PickForMode(PickResult pick)
+    {
+        if (_copyPickFor is { } target)
+        {
+            if (PickedVehicle(pick) is not { } source)
+            {
+                ShowMessage(TextRef.Of("destinations.copy.notVehicle"));
+                return;
+            }
+
+            if (VehicleDestinations.OwnerOf(_session.Simulation, source) != _session.Construction.Player.Id)
+            {
+                ShowMessage(TextRef.Dynamic(() => 0, s => s.Format("command.rejected", ("reason", s.Get("construction.reason.owned-by-other")))));
+                return;
+            }
+
+            EndPickModes();
+            RoutesWindow.Copy(this, target, source);
             return;
         }
 
-        if (_lineModeLine >= 0)
+        if (_pickDestinationsFor is not { } vehicle)
         {
-            var lines = _session.RoadVehicles!.Lines;
-            _session.Submit(new Talt.Core.Vehicles.EditLineStopsCommand(_session.Construction.Player.Id, _lineModeLine,
-                Talt.Core.Vehicles.LineStopEdit.Add, lines.Exists(_lineModeLine) ? lines.StopCount(_lineModeLine) : 0, pick.StationId));
             return;
         }
 
-        if (_lineModeStations.Count == 0 || _lineModeStations[^1] != pick.StationId)
+        if (pick.Kind != PickKind.Station)
         {
-            _lineModeStations.Add(pick.StationId);
-            var number = _lineModeStations.Count;
-            var id = pick.StationId;
-            ShowMessage(TextRef.Dynamic(() => 0, s => s.Format("lineMode.added",
-                ("number", number.ToString(System.Globalization.CultureInfo.InvariantCulture)), ("station", VehicleTexts.StationName(s, _session, id)))));
+            ShowMessage(TextRef.Of("destinations.addMode.notStation"));
+            return;
+        }
+
+        // Refusals (other company, a station the vehicle cannot serve, the same station twice in a row) come back as
+        // the command's rejection message.
+        var count = VehicleDestinations.RowsOf(_session.Simulation, vehicle).Length;
+        var index = _pickInsertAt < 0 ? count : Math.Min(_pickInsertAt, count);
+        _session.Submit(new EditDestinationsCommand(_session.Construction.Player.Id, vehicle, DestinationEdit.Add, index, pick.StationId));
+        if (_pickInsertAt >= 0)
+        {
+            _pickInsertAt++;
         }
     }
 
-    /// <summary>Esc in line mode: a new line is created from the clicked stations (and the vehicle assigned).</summary>
-    internal void FinishLineMode()
+    /// <summary>The road vehicle, train, ship or aircraft under a click, if any.</summary>
+    private VehicleRef? PickedVehicle(PickResult pick)
     {
-        _lineMode = false;
-        if (_lineModeLine < 0 && _lineModeStations.Count > 0)
+        if (pick.Kind == PickKind.IntermodalVehicle)
         {
-            _session.Submit(new Talt.Core.Vehicles.CreateLineCommand(_session.Construction.Player.Id, [.. _lineModeStations], _lineModeVehicle, _lineModeIntermodalVehicle));
-        }
-        else if (_lineModeLine < 0)
-        {
-            ShowMessage(TextRef.Of("lineMode.tooFew"));
+            return new VehicleRef(FleetKind.Intermodal, pick.VehicleId);
         }
 
-        _lineModeStations.Clear();
+        if (pick.Kind == PickKind.Vehicle && _session.RoadVehicles is not null)
+        {
+            return new VehicleRef(FleetKind.Road, pick.VehicleId);
+        }
+
+        if (_session.Simulation.Trains is { } trains && _session.Construction.Map.Contains(pick.TileX, pick.TileZ))
+        {
+            var train = trains.OwnerOfTile(_session.Construction.Map.Index(pick.TileX, pick.TileZ));
+            if (train != 0)
+            {
+                return new VehicleRef(FleetKind.Train, train);
+            }
+        }
+
+        return null;
     }
 
     private void ShowLatestNews()

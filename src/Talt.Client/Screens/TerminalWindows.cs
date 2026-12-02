@@ -6,17 +6,16 @@ using Talt.Client.Ui.Widgets;
 using Talt.Client.Ui.Windows;
 using Talt.Core.Intermodal;
 using Talt.Core.Simulation;
+using Talt.Core.Vehicles;
 
 namespace Talt.Client.Screens;
 
 internal interface IIntermodalUi : IVehicleUi
 {
     void OpenIntermodalVehicle(int vehicleId);
-
-    void StartIntermodalLine(int vehicleId);
 }
 
-/// <summary>Purchase at a compatible terminal and assign a ship or aircraft to a shared line.</summary>
+/// <summary>Purchase at a compatible terminal, and the ship and aircraft windows with their own destinations.</summary>
 internal static class TerminalWindows
 {
     private static readonly string[] StatusKeys = Enum.GetNames<IntermodalPhase>().Select(name => "intermodal.phase." + name).ToArray();
@@ -170,7 +169,6 @@ internal static class TerminalWindows
         var session = ui.Session;
         var fleet = session.Simulation.Intermodal!;
         var vehicle = fleet.Find(id)!;
-        var lines = session.RoadVehicles!.Lines;
         var panel = new StackPanel { Spacing = 6 };
         var owner = session.Construction.Player.Id;
         panel.Add(new Label(TextRef.Dynamic(() => fleet.Find(id) is { } current ? (int)current.Phase : -1,
@@ -184,28 +182,12 @@ internal static class TerminalWindows
         VehicleGauges.AddAge(details, () => vehicle.AgeDays, () => model.LifeYears, Day);
         VehicleGauges.AddMoney(details, ui, () => vehicle.CurrentValue, () => vehicle.ProfitThisYear, () => vehicle.ProfitLastYear,
             () => session.Simulation.CurrentTick);
-        panel.Add(new RebuildingPanel(() => lines.Version ^ ((long)fleet.Version << 32), controls =>
+        panel.Add(new StackPanel { VisibleWhen = () => fleet.Find(id) is not null }).Add(DestinationsSection.Create(ui, new VehicleRef(FleetKind.Intermodal, id)));
+        panel.Add(new Button(TextRef.Of("vehicle.sell"), () => session.Submit(new SellIntermodalVehicleCommand(owner, id)))
         {
-            if (fleet.Find(id) is null)
-            {
-                return;
-            }
-            controls.Add(new Label(TextRef.Of("vehicle.line")));
-            var choices = new List<DropdownChoice> { new(TextRef.Of("line.none"), -1) };
-            for (var i = 0; i < lines.Count; i++)
-            {
-                var line = lines.IdAt(i);
-                if (lines.OwnerOf(line) == owner)
-                {
-                    choices.Add(new(TextRef.Dynamic(() => lines.Version, s => VehicleTexts.LineName(s, lines, line)), line));
-                }
-            }
-            controls.Add(new Dropdown(choices, () => Math.Max(0, VehicleTexts.ChoiceIndex(choices, vehicle.LineId)),
-                index => session.Submit(new AssignIntermodalLineCommand(owner, id, (int)choices[index].Value))));
-            controls.Add(new Button(TextRef.Of("lines.new"), () => ui.StartIntermodalLine(id)));
-            controls.Add(new Button(TextRef.Of("vehicle.openLine"), () => ui.OpenLine(vehicle.LineId)) { VisibleWhen = () => lines.Exists(vehicle.LineId) });
-            controls.Add(new Button(TextRef.Of("vehicle.sell"), () => session.Submit(new SellIntermodalVehicleCommand(owner, id))));
-        }));
+            HorizontalAlignment = Alignment.Start,
+            VisibleWhen = () => fleet.Find(id) is not null,
+        });
         return new UiWindow("intermodal", Title(session, vehicle)) { Key = $"intermodal:{id}", Content = panel };
     }
 }

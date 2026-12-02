@@ -25,7 +25,7 @@ public readonly record struct RecordedCheckpoint(long Tick, ulong Fingerprint);
 /// </summary>
 public sealed class RecordedSession
 {
-    public const int CurrentFormatVersion = 1;
+    public const int CurrentFormatVersion = 2; // 2: per-vehicle destinations replaced lines (feature 023).
 
     public RecordedSession(ScenarioSettings settings, string gameVersion = "0.1.0")
     {
@@ -140,7 +140,15 @@ public sealed class RecordedSession
         var root = document.RootElement;
 
         var version = root.GetProperty("formatVersion").GetInt32();
-        if (version != CurrentFormatVersion)
+        // Saves store their settings as a session without commands; those stay readable in format 1. A recorded
+        // session with commands may hold the removed line commands, so it is refused (contracts/commands.md).
+        if (version == 1 && (!root.TryGetProperty("entries", out var oldEntries) || oldEntries.GetArrayLength() > 0))
+        {
+            throw new NotSupportedException(
+                "Recorded session format 1 is no longer supported (lines were replaced by per-vehicle destinations in feature 023).");
+        }
+
+        if (version != CurrentFormatVersion && version != 1)
         {
             throw new NotSupportedException($"Recorded session format version {version} is not supported (expected {CurrentFormatVersion}).");
         }

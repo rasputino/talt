@@ -56,8 +56,7 @@ public sealed class TrainEarningTests
             var id = trains.LastCreatedId;
             Assert.True(kit.Run(new BuyRailVehicleCommand(Company.PlayerId, depot, "wagon-coach", "", id)).Succeeded, kit.Last.ReasonCode);
             Assert.True(kit.Run(new BuyRailVehicleCommand(Company.PlayerId, depot, "wagon-coach", "", id)).Succeeded, kit.Last.ReasonCode);
-            Assert.True(kit.Run(new Talt.Core.Vehicles.CreateLineCommand(Company.PlayerId, [a, b])).Succeeded, kit.Last.ReasonCode);
-            Assert.True(kit.Run(new AssignTrainLineCommand(Company.PlayerId, id, kit.Simulation.RoadVehicles!.Lines.IdAt(0))).Succeeded, kit.Last.ReasonCode);
+            Talt.Core.Tests.Vehicles.DestinationsKit.Give(kit.Simulation, kit.Run, Talt.Core.Vehicles.FleetKind.Train, [a, b], [id]);
             for (var day = 0; day < 150 && trains.Deliveries == 0; day++)
             {
                 kit.Days(1);
@@ -66,7 +65,8 @@ public sealed class TrainEarningTests
 
             Assert.True(trains.Deliveries > 0, $"no delivery; train {TrainSystem.StatusOf(trains.Find(id)!)}");
             Assert.True(trains.Find(id)!.ProfitThisYear != 0);
-            var totals = trains.Lines.CurrentYear(trains.Find(id)!.Line);
+            var train = trains.Find(id)!;
+            var totals = Talt.Core.Vehicles.VehicleYearStatistics.Of(train.ProfitThisYear, train.Traffic);
             Assert.True(totals.OccupiedDistance > 0 && totals.OccupiedDistance <= totals.CapacityDistance);
             Assert.True(totals.Passengers > 0);
             Assert.Equal(0, totals.Freight);

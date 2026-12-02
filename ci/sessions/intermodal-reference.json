@@ -1,5 +1,5 @@
 {
-  "formatVersion": 1,
+  "formatVersion": 2,
   "gameVersion": "0.1.0",
   "settings": {
     "seed": 21,
@@ -79,19 +79,6 @@
       "tick": 4,
       "outcome": "applied",
       "command": {
-        "type": "createLine",
-        "companyId": 0,
-        "stations": [
-          1,
-          2
-        ],
-        "vehicleId": -1
-      }
-    },
-    {
-      "tick": 5,
-      "outcome": "applied",
-      "command": {
         "type": "buyIntermodalVehicle",
         "companyId": 0,
         "stationId": 1,
@@ -100,13 +87,37 @@
       }
     },
     {
+      "tick": 5,
+      "outcome": "applied",
+      "command": {
+        "type": "editDestinations",
+        "companyId": 0,
+        "vehicle": {
+          "kind": 2,
+          "id": 1
+        },
+        "op": 0,
+        "index": 0,
+        "stationId": 1,
+        "to": 0,
+        "rule": 0
+      }
+    },
+    {
       "tick": 6,
       "outcome": "applied",
       "command": {
-        "type": "assignIntermodalLine",
+        "type": "editDestinations",
         "companyId": 0,
-        "vehicleId": 1,
-        "lineId": 1
+        "vehicle": {
+          "kind": 2,
+          "id": 1
+        },
+        "op": 0,
+        "index": 1,
+        "stationId": 2,
+        "to": 0,
+        "rule": 0
       }
     },
     {
@@ -124,27 +135,20 @@
       "tick": 8,
       "outcome": "applied",
       "command": {
-        "type": "assignIntermodalLine",
+        "type": "copyDestinations",
         "companyId": 0,
-        "vehicleId": 2,
-        "lineId": 1
+        "vehicle": {
+          "kind": 2,
+          "id": 2
+        },
+        "source": {
+          "kind": 2,
+          "id": 1
+        }
       }
     },
     {
       "tick": 9,
-      "outcome": "applied",
-      "command": {
-        "type": "createLine",
-        "companyId": 0,
-        "stations": [
-          3,
-          4
-        ],
-        "vehicleId": -1
-      }
-    },
-    {
-      "tick": 10,
       "outcome": "applied",
       "command": {
         "type": "buyIntermodalVehicle",
@@ -155,13 +159,37 @@
       }
     },
     {
+      "tick": 10,
+      "outcome": "applied",
+      "command": {
+        "type": "editDestinations",
+        "companyId": 0,
+        "vehicle": {
+          "kind": 2,
+          "id": 3
+        },
+        "op": 0,
+        "index": 0,
+        "stationId": 3,
+        "to": 0,
+        "rule": 0
+      }
+    },
+    {
       "tick": 11,
       "outcome": "applied",
       "command": {
-        "type": "assignIntermodalLine",
+        "type": "editDestinations",
         "companyId": 0,
-        "vehicleId": 3,
-        "lineId": 2
+        "vehicle": {
+          "kind": 2,
+          "id": 3
+        },
+        "op": 0,
+        "index": 1,
+        "stationId": 4,
+        "to": 0,
+        "rule": 0
       }
     },
     {
@@ -179,10 +207,16 @@
       "tick": 13,
       "outcome": "applied",
       "command": {
-        "type": "assignIntermodalLine",
+        "type": "copyDestinations",
         "companyId": 0,
-        "vehicleId": 4,
-        "lineId": 2
+        "vehicle": {
+          "kind": 2,
+          "id": 4
+        },
+        "source": {
+          "kind": 2,
+          "id": 3
+        }
       }
     },
     {
@@ -200,17 +234,23 @@
       "tick": 15,
       "outcome": "applied",
       "command": {
-        "type": "assignIntermodalLine",
+        "type": "copyDestinations",
         "companyId": 0,
-        "vehicleId": 5,
-        "lineId": 2
+        "vehicle": {
+          "kind": 2,
+          "id": 5
+        },
+        "source": {
+          "kind": 2,
+          "id": 3
+        }
       }
     }
   ],
   "checkpoints": [
     {
       "tick": 1000,
-      "fingerprint": "6D716CA42ED6B9AE"
+      "fingerprint": "89A52F0FFAA38308"
     }
   ]
 }

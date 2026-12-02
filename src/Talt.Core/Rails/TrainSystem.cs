@@ -50,13 +50,14 @@ public sealed partial class TrainSystem : IStateHashable, IRailOccupancy, ILevel
     private int _searchBudget;
     private long _deliveries;
     private long _distance;
+    private int _stationsVersion = -1; // A cache: dropping removed stations again is a no-op.
 
-    public TrainSystem(ConstructionState state, StationRegistry stations, FinanceSystem? finance, LineRegistry lines, GameContent content,
+    public TrainSystem(ConstructionState state, StationRegistry stations, FinanceSystem? finance, DestinationListRegistry lists, GameContent content,
         RailRules rules, VehicleRules vehicleRules, ulong seed, RoadVehicleSystem? roadVehicles)
     {
         _state = state ?? throw new ArgumentNullException(nameof(state));
         _stations = stations ?? throw new ArgumentNullException(nameof(stations));
-        Lines = lines ?? throw new ArgumentNullException(nameof(lines));
+        Lists = lists ?? throw new ArgumentNullException(nameof(lists));
         _content = content ?? throw new ArgumentNullException(nameof(content));
         Rules = rules ?? throw new ArgumentNullException(nameof(rules));
         VehicleRules = vehicleRules ?? throw new ArgumentNullException(nameof(vehicleRules));
@@ -86,8 +87,8 @@ public sealed partial class TrainSystem : IStateHashable, IRailOccupancy, ILevel
 
     public VehicleRules VehicleRules { get; }
 
-    /// <summary>The line registry shared with road vehicles (research R13).</summary>
-    public LineRegistry Lines { get; }
+    /// <summary>The destination list registry shared with road vehicles and intermodal fleets (feature 023).</summary>
+    public DestinationListRegistry Lists { get; }
 
     public RailDepotRegistry Depots => _state.RailDepots;
 
@@ -174,7 +175,7 @@ public sealed partial class TrainSystem : IStateHashable, IRailOccupancy, ILevel
 
         if (train.TargetKind == RouteGoalKind.None)
         {
-            return TrainStatus.NoOrders;
+            return TrainStatus.NoDestinations;
         }
 
         if ((train.Flags & TrainBits.StuckNotified) != 0)
@@ -293,6 +294,9 @@ public sealed partial class TrainSystem : IStateHashable, IRailOccupancy, ILevel
     private void RemoveTrain(Train train)
     {
         ReleaseAll(train);
+        Lists.Release(train.ListId);
+        train.ListId = -1;
+        OnLinksChanged();
         var slot = _slotById[train.Id];
         var last = _trains.Count - 1;
         if (slot != last)
@@ -318,18 +322,36 @@ public sealed partial class TrainSystem : IStateHashable, IRailOccupancy, ILevel
         }
     }
 
-    internal void AssignLine(Train train, int lineId)
+    /// <summary>Gives the train a new destination list (normalized rows) and retargets it (research R5).</summary>
+    internal void ReplaceList(Train train, ReadOnlySpan<Destination> rows)
     {
-        train.Line = lineId;
-        OnLinksChanged();
-        train.StopIndex = 0;
-        train.Orders &= ~VehicleOrders.SendToDepot;
-        if (lineId >= 0)
+        var oldId = train.ListId;
+        train.ListId = Lists.Replace(oldId, train.Owner, ServiceMode.Rail, rows, train.StopIndex, out var index);
+        if (train.ListId != oldId)
         {
-            train.Flags |= TrainBits.Started;
+            OnLinksChanged();
         }
 
-        ChooseTarget(train, advance: false);
+        train.StopIndex = Math.Max(index, 0);
+        if (train.Mode is TrainMode.Loading or TrainMode.InDepot)
+        {
+            return; // CurrentRule ends a visit whose row is no longer this station; a train in a depot waits to be started.
+        }
+
+        if ((train.Orders & (VehicleOrders.SendToDepot | VehicleOrders.ServiceDue)) == 0 || train.TargetKind != RouteGoalKind.Depot)
+        {
+            ChooseTarget(train, advance: false);
+        }
+    }
+
+    /// <summary>A copy of another train (clone): shares its list from the start (research R4).</summary>
+    internal void ShareList(Train train, int listId)
+    {
+        Lists.Retain(listId);
+        Lists.Release(train.ListId);
+        train.ListId = listId;
+        train.StopIndex = 0;
+        OnLinksChanged();
     }
 
     internal void ToggleSendToDepot(Train train)

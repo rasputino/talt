@@ -31,7 +31,7 @@ public sealed class RouterDeterminismTests
         d.Supply(d.A, 20);
         var forC = d.Waiting(d.A, d.TownC, d.B);
         Assert.True(forC > 0);
-        Assert.True(d.Kit.Run(new DeleteLineCommand(Company.PlayerId, d.LineBC)).Succeeded);
+        Talt.Core.Tests.Vehicles.DestinationsKit.Clear(d.Kit.Run, FleetKind.Road, d.BusesOf[d.LineBC]); // The route disappears.
 
         // A job already running finishes first; the next one, started by the change, applies a delay later.
         d.Kit.Days((2 * d.Kit.Simulation.Router!.Rules.ApplyDelayDays) + 2);
@@ -84,10 +84,7 @@ public sealed class RouterDeterminismTests
                 buses[i] = vehicles.LastCreatedId;
             }
 
-            Assert.True(kit.Run(new CreateLineCommand(Company.PlayerId, [a, b], buses[0])).Succeeded);
-            var line = vehicles.Lines.IdAt(0);
-            Assert.True(kit.Run(new AssignLineCommand(Company.PlayerId, buses[1], line)).Succeeded);
-            Assert.True(kit.Run(new AssignLineCommand(Company.PlayerId, buses[2], line)).Succeeded);
+            Talt.Core.Tests.Vehicles.DestinationsKit.Give(kit.Simulation, kit.Run, FleetKind.Road, [a, b], buses);
             return (kit, vehicles);
         }
 
@@ -119,10 +116,7 @@ public sealed class RouterDeterminismTests
             buses[i] = vehicles.LastCreatedId;
         }
 
-        Assert.True(kit.Run(new CreateLineCommand(Company.PlayerId, [a, b], buses[0])).Succeeded);
-        var line = vehicles.Lines.IdAt(0);
-        Assert.True(kit.Run(new AssignLineCommand(Company.PlayerId, buses[1], line)).Succeeded);
-        Assert.True(kit.Run(new AssignLineCommand(Company.PlayerId, buses[2], line)).Succeeded);
+        Talt.Core.Tests.Vehicles.DestinationsKit.Give(kit.Simulation, kit.Run, FleetKind.Road, [a, b], buses);
         var stations = kit.Stations;
         for (var day = 0; day < 365; day++)
         {

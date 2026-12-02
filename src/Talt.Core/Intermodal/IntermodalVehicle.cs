@@ -1,4 +1,5 @@
 using Talt.Core.Stations;
+using Talt.Core.Vehicles;
 
 namespace Talt.Core.Intermodal;
 
@@ -18,7 +19,7 @@ internal struct IntermodalMotion
     public IntermodalPhase Phase;
     public int Station;
     public int Target;
-    public int Line;
+    public int List; // Destination list id (feature 023), −1 none.
     public int StopIndex;
     public int Timer;
     public int Gate;
@@ -59,13 +60,25 @@ public sealed class IntermodalVehicle
     public long CurrentValue => _fleet.CurrentValue(this);
     public long ProfitThisYear { get; internal set; }
     public long ProfitLastYear { get; internal set; }
+
+    /// <summary>Traffic carried this year (feature 023 FR-016).</summary>
+    public VehicleTraffic Traffic { get; internal set; }
+
+    public VehicleTraffic TrafficLastYear { get; internal set; }
+
+    /// <summary>Whether a full previous year of statistics exists.</summary>
+    public bool HasLastYear { get; internal set; }
+
+    /// <summary>Tick of its last departure from its first destination, −1 none (spacing round trip).</summary>
+    internal long LastLoopStart { get; set; } = -1;
     public CargoHold Hold { get; } = new();
     public int X => Motion.X;
     public int Z => Motion.Z;
     public int Altitude => Motion.Altitude;
     public int StationId => Motion.Station;
     public int TargetStationId => Motion.Target;
-    public int LineId => Motion.Line;
+    /// <summary>The vehicle's destination list id (shared with identical lists), −1 none.</summary>
+    public int ListId => Motion.List;
     public int StopIndex => Motion.StopIndex;
     public int Gate => Motion.Gate;
     public int Runway => Motion.Runway;

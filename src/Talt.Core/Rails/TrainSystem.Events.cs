@@ -346,8 +346,8 @@ public sealed partial class TrainSystem
             return;
         }
 
-        var line = train.Line;
-        var stops = line >= 0 && Lines.Exists(line) ? Lines.StopCount(line) : 0;
+        var list = train.ListId;
+        var stops = Lists.StopCount(list);
         if (stops == 0)
         {
             train.TargetKind = RouteGoalKind.None;
@@ -363,7 +363,7 @@ public sealed partial class TrainSystem
         train.StopIndex %= stops;
         for (var tries = 0; tries < stops; tries++)
         {
-            var station = Lines.StopAt(line, train.StopIndex).StationId;
+            var station = Lists.StopAt(list, train.StopIndex).StationId;
             if (HasPlatforms(station))
             {
                 train.TargetKind = RouteGoalKind.Station;
@@ -380,7 +380,7 @@ public sealed partial class TrainSystem
         train.TargetId = -1;
     }
 
-    private bool HasPlatforms(int stationId)
+    internal bool HasPlatforms(int stationId)
     {
         var slot = _stations.SlotOf(stationId);
         if (slot < 0)
@@ -546,6 +546,12 @@ public sealed partial class TrainSystem
         {
             train.Flags |= TrainBits.NeedsRoute;
             return;
+        }
+
+        if (train.LastLoopStart >= 0 && train.StopIndex == 0 && Lists.StopCount(train.ListId) > 0 && Lists.StopAt(train.ListId, 0).StationId == train.TargetId)
+        {
+            Lists.RecordLoop(train.ListId, _tick - train.LastLoopStart); // Back at the first destination (research R7).
+            train.LastLoopStart = -1;
         }
 
         train.Mode = TrainMode.Loading;
@@ -723,13 +729,43 @@ public sealed partial class TrainSystem
         }
     }
 
-    /// <summary>The line rule of the current stop.</summary>
+    /// <summary>
+    /// The rule of the current destination; <see cref="StopRule.NoLoading"/> when the list changed during the visit and
+    /// the row is no longer this station, so the visit ends (research R5).
+    /// </summary>
     private StopRule CurrentRule(Train train)
     {
-        var line = train.Line;
-        return line >= 0 && Lines.Exists(line) && train.StopIndex < Lines.StopCount(line)
-            ? Lines.StopAt(line, train.StopIndex).Rule
-            : StopRule.LoadIfAvailable;
+        var list = train.ListId;
+        if (train.StopIndex >= Lists.StopCount(list))
+        {
+            return train.Mode == TrainMode.Loading ? StopRule.NoLoading : StopRule.LoadIfAvailable;
+        }
+
+        var row = Lists.StopAt(list, train.StopIndex);
+        return train.Mode == TrainMode.Loading && row.StationId != train.TargetId ? StopRule.NoLoading : row.Rule;
+    }
+
+    /// <summary>Removed stations leave every train's list (spec FR-006).</summary>
+    private void DropRemovedStations()
+    {
+        Span<Destination> rows = stackalloc Destination[DestinationListRegistry.MaxDestinations];
+        foreach (var train in _byId)
+        {
+            var current = Lists.RowsOf(train.ListId);
+            var kept = 0;
+            foreach (var row in current)
+            {
+                if (_stations.SlotOf(row.StationId) >= 0)
+                {
+                    rows[kept++] = row;
+                }
+            }
+
+            if (kept != current.Length)
+            {
+                ReplaceList(train, rows[..DestinationSequence.Normalize(rows, kept)]);
+            }
+        }
     }
 
     /// <summary>The station tile under a part's centre (where it stands along the train), or −1.</summary>
@@ -798,7 +834,6 @@ public sealed partial class TrainSystem
                 // Feature 013 (research R12): transfer credits move profit between the legs of a trip, never money.
                 var earned = _finance.TotalPaid - paidBefore - result.CreditDelivered + result.CreditEarned;
                 train.ProfitThisYear = Money.Add(train.ProfitThisYear, earned);
-                Lines.RecordProfit(train.Line, earned);
             }
 
             if (result.Delivered > 0)
@@ -855,7 +890,7 @@ public sealed partial class TrainSystem
             }
 
             var amount = _stations.Load(station, part.Cargo, Math.Min(model.LoadPerStep, space), part.Hold, Rules.KmhFromSpeed(train.MaxSpeed), NextStopStation(train));
-            Lines.RecordBoarding(train.Line, amount, _content.Cargo(part.Cargo).Category == Content.CargoCategory.Passenger);
+            train.Traffic = train.Traffic.WithBoarding(amount, _content.Cargo(part.Cargo).Category == Content.CargoCategory.Passenger);
             if (amount > 0)
             {
                 loaded += amount;
@@ -977,9 +1012,16 @@ public sealed partial class TrainSystem
 
     private void Depart(Train train)
     {
-        if (train.StopIndex == 0 && !Lines.TryDispatch(train.Line, train.TargetId, _tick, rail: true))
+        if (train.StopIndex == 0 && Lists.StopCount(train.ListId) > 0 && Lists.StopAt(train.ListId, 0).StationId == train.TargetId)
         {
-            return;
+            // Automatic spacing at the first destination (spec FR-017a/b, research R7).
+            if (Lists.SpacingWait(train.ListId, _tick) > 0)
+            {
+                return;
+            }
+
+            Lists.RecordDeparture(train.ListId, _tick);
+            train.LastLoopStart = _tick;
         }
 
         train.Mode = TrainMode.Running;
