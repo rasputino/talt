@@ -15,7 +15,7 @@ public partial class LocalizationCoverageTests
     private static readonly Lazy<GeneratedGame> SmallGame = new(() => GameSetup.Create(new NewGameOptions(ChunksPerSide: 4, VehicleCount: 50, Seed: 3)));
 
     /// <summary>Every screen and window this feature has, built for one language.</summary>
-    private static List<Widget> AllScreens(UiContext ui)
+    internal static List<Widget> AllScreens(UiContext ui)
     {
         var host = new FakeHost(ui);
         var session = new GameSession(SmallGame.Value, new SessionOptions(), fastForwardUnlocked: true);

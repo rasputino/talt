@@ -29,9 +29,12 @@ internal sealed class VehicleKit
     public CommandResult Last { get; private set; }
 
     /// <summary>A flat map with no towns or industries.</summary>
-    public static VehicleKit Flat(int size = 64, long balance = 100_000_000)
+    public static VehicleKit Flat(int size = 64, long balance = 100_000_000) => On(new TestMap(size), balance);
+
+    /// <summary>A hand-made map with no towns or industries.</summary>
+    public static VehicleKit On(TestMap map, long balance = 100_000_000)
     {
-        var map = new TestMap(size);
+        var size = map.Size;
         var data = map.Build();
         var settings = new ScenarioSettings(Seed: 3, StartYear: 1950, MapSizeTiles: size, RoadSpacing: 16, RoadRemovalChancePerMille: 0,
             VehicleCount: 0, LineCount: 1, Map: data.Settings);

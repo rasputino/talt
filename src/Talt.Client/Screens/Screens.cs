@@ -119,11 +119,11 @@ internal sealed class MainMenuScreen : IScreen
         });
         column.Add(new Label(TextRef.Of("app.title"), TextSize.Heading) { HorizontalAlignment = Alignment.Center, Color = TextColor.Accent });
         column.Add(new Label(TextRef.Of("menu.subtitle")) { HorizontalAlignment = Alignment.Center, Color = TextColor.Muted, Margin = new Thickness(0, 0, 0, 24) });
-        Buttons.Add(column.Add(MenuButton(new Button(TextRef.Of("menu.newGame"), _host.ShowNewGame))));
-        Buttons.Add(column.Add(MenuButton(new Button(TextRef.Of("menu.loadGame"), _host.OpenLoadWindow) { Tooltip = TextRef.Of("menu.loadGame.tooltip") })));
-        Buttons.Add(column.Add(MenuButton(new Button(TextRef.Of("menu.settings"), _host.OpenSettings) { ShortcutAction = "settings", Tooltip = TextRef.Of("menu.settings.tooltip") })));
-        Buttons.Add(column.Add(MenuButton(new Button(TextRef.Of("menu.reportBug"), _host.OpenBugReport) { Tooltip = TextRef.Of("menu.reportBug.tooltip") })));
-        Buttons.Add(column.Add(MenuButton(new Button(TextRef.Of("menu.quit"), _host.Quit))));
+        Buttons.Add(column.Add(MenuButton(new Button(TextRef.Of("menu.newGame"), _host.ShowNewGame) { Icon = "plus" })));
+        Buttons.Add(column.Add(MenuButton(new Button(TextRef.Of("menu.loadGame"), _host.OpenLoadWindow) { Icon = "load", Tooltip = TextRef.Of("menu.loadGame.tooltip") })));
+        Buttons.Add(column.Add(MenuButton(new Button(TextRef.Of("menu.settings"), _host.OpenSettings) { Icon = "settings", ShortcutAction = "settings", Tooltip = TextRef.Of("menu.settings.tooltip") })));
+        Buttons.Add(column.Add(MenuButton(new Button(TextRef.Of("menu.reportBug"), _host.OpenBugReport) { Icon = "bug", Tooltip = TextRef.Of("menu.reportBug.tooltip") })));
+        Buttons.Add(column.Add(MenuButton(new Button(TextRef.Of("menu.quit"), _host.Quit) { Icon = "exit" })));
         root.Add(new Label(TextRef.Of("menu.footer"), TextSize.Small)
         {
             Color = TextColor.Muted,
@@ -324,9 +324,9 @@ internal sealed class NewGameScreen : IScreen
         _status = column.Add(new Label(TextRef.Of("newGame.generating")) { Visible = false, Wrap = true, Margin = new Thickness(0, 8, 0, 0) });
         _bar = column.Add(new ProgressBar(() => _progress?.Fraction ?? 0f) { Visible = false });
         _buttons = column.Add(new StackPanel(Orientation.Horizontal) { Spacing = 10, Margin = new Thickness(0, 12, 0, 0) });
-        _buttons.Add(new Button(TextRef.Of("newGame.back"), _host.ShowMainMenu) { ShortcutAction = "back", Tooltip = TextRef.Of("newGame.back.tooltip") });
+        _buttons.Add(new Button(TextRef.Of("newGame.back"), _host.ShowMainMenu) { Icon = "arrowLeft", ShortcutAction = "back", Tooltip = TextRef.Of("newGame.back.tooltip") });
         _buttons.Add(new Spacer { Fill = true });
-        _buttons.Add(new Button(TextRef.Of("newGame.start"), Start) { Style = ButtonStyle.Menu, TextSize = TextSize.Title, Tooltip = TextRef.Of("newGame.start.tooltip") });
+        _buttons.Add(new Button(TextRef.Of("newGame.start"), Start) { Icon = "flag", Style = ButtonStyle.Menu, TextSize = TextSize.Title, Tooltip = TextRef.Of("newGame.start.tooltip") });
         return root;
     }
 

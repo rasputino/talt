@@ -111,6 +111,7 @@ internal static class StationWindow
         var buttons = content.Add(new StackPanel(Orientation.Horizontal) { Spacing = 6 });
         buttons.Add(new Button(TextRef.Of("info.station.catchment"), () => session.ToggleCatchment(stationId))
         {
+            Icon = "catchment",
             IsSelected = () => session.CatchmentStationId == stationId,
             Tooltip = TextRef.Of("info.station.catchment.tooltip"),
         });
@@ -123,6 +124,7 @@ internal static class StationWindow
             rename.Add(new Button(TextRef.Of("info.station.rename"), () =>
                 session.Submit(new RenameStationCommand(session.Construction.Player.Id, stationId, input.Text)))
             {
+                Icon = "edit",
                 Tooltip = TextRef.Of("info.station.rename.tooltip"),
             });
         }

@@ -77,8 +77,8 @@ internal static class HistoryCharts
 
         const int slots = Ledger.MonthsKept;
         var pages = content.Add(new StackPanel(Orientation.Horizontal) { Spacing = 6, VisibleWhen = () => annual && ledger.YearCount > slots });
-        pages.Add(new Button(TextRef.Of("history.older"), () => page = Math.Min((ledger.YearCount - 1) / slots, page + 1)));
-        pages.Add(new Button(TextRef.Of("history.newer"), () => page = Math.Max(0, page - 1)));
+        pages.Add(new Button(TextRef.Of("history.older"), () => page = Math.Min((ledger.YearCount - 1) / slots, page + 1)) { Icon = "arrowLeft" });
+        pages.Add(new Button(TextRef.Of("history.newer"), () => page = Math.Max(0, page - 1)) { Icon = "arrowRight" });
         var valueVersion = long.MinValue;
         long currentValue = 0;
         long? Value(int back)

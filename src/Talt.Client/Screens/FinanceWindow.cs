@@ -81,6 +81,7 @@ internal static class FinanceWindow
         {
             var button = buttons.Add(new Button(TextRef.Of(key), () => session.Submit(new ChangeLoanCommand(company.Id, mode)))
             {
+                Icon = mode is LoanMode.Borrow or LoanMode.BorrowMax ? "borrow" : "repay",
                 Tooltip = TextRef.Of(key + ".tooltip"),
             });
             button.Visible = !company.HasInfiniteMoney;
@@ -90,6 +91,7 @@ internal static class FinanceWindow
         // Feature 011 (research R17): one way only, after a confirmation.
         var infinite = buttons.Add(new Button(TextRef.Of("finance.infinite"), requestInfiniteMoney)
         {
+            Icon = "infinity",
             Tooltip = TextRef.Of("finance.infinite.tooltip"),
             Visible = !company.HasInfiniteMoney,
         });
@@ -135,8 +137,8 @@ internal static class FinanceWindow
                 ("volume", rating.DeliveredUnits), ("servicePoints", rating.ServicePoints));
         })) { Wrap = true, Width = 540 });
         var navigation = content.Add(new StackPanel(Orientation.Horizontal) { Spacing = 8, VisibleWhen = () => goals.RatingCount > 1 });
-        navigation.Add(new Button(TextRef.Of("rating.older"), () => yearsBack++) { VisibleWhen = () => yearsBack + 1 < goals.RatingCount });
-        navigation.Add(new Button(TextRef.Of("rating.newer"), () => yearsBack--) { VisibleWhen = () => yearsBack > 0 });
+        navigation.Add(new Button(TextRef.Of("rating.older"), () => yearsBack++) { Icon = "arrowLeft", VisibleWhen = () => yearsBack + 1 < goals.RatingCount });
+        navigation.Add(new Button(TextRef.Of("rating.newer"), () => yearsBack--) { Icon = "arrowRight", VisibleWhen = () => yearsBack > 0 });
     }
 
     /// <summary>Hides the loan and infinite-money buttons once the mode is on (checked when the window is laid out).</summary>
