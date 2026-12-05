@@ -39,6 +39,7 @@ public partial class LocalizationCoverageTests
                 session.Simulation.Stations?.Rules ?? Talt.Core.Stations.StationRules.Default,
                 session.Construction.RailRules),
             SampleWindows.Create(1),
+            FlowWindow.Create(session.Simulation.Content),
             ObjectInfoWindow.Create(new Talt.Client.Picking.PickResult(Talt.Client.Picking.PickKind.Tile, 3, 4, 10, Core.Voxels.VoxelMaterial.Grass, -1, -1, default, default, 1), session),
             ObjectInfoWindow.Create(new Talt.Client.Picking.PickResult(Talt.Client.Picking.PickKind.Road, 3, 4, 10, Core.Voxels.VoxelMaterial.Road, -1, -1, default, default, 1), session),
             ObjectInfoWindow.Create(new Talt.Client.Picking.PickResult(Talt.Client.Picking.PickKind.Vehicle, 3, 4, 0, Core.Voxels.VoxelMaterial.Air, 1, -1, default, default, 1), session),

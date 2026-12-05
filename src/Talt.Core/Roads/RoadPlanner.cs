@@ -66,6 +66,10 @@ public sealed partial class RoadPlanner
 
     private bool IsWater(int tile) => _map.IsWater(tile);
 
+    /// <summary>"River" when the water is a river, "water" otherwise, so the tool can name the real obstacle.</summary>
+    private string WaterReason(int tile) =>
+        (_map.Flags[tile] & (byte)TileTraits.River) != 0 ? ConstructionReasons.River : ConstructionReasons.Water;
+
     /// <summary>Ground or water surface, whichever is higher.</summary>
     private int Surface(int tile) => Math.Max(_map.Heights[tile], _map.IsWater(tile) ? _map.WaterLevels[tile] : 0);
 
@@ -325,7 +329,7 @@ public sealed partial class RoadPlanner
     {
         if (IsWater(tile))
         {
-            return ConstructionReasons.Water;
+            return WaterReason(tile);
         }
 
         if (IsIndustry(tile))

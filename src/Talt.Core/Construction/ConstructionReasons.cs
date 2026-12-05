@@ -10,6 +10,7 @@ public static class ConstructionReasons
     public const string CompanyNotFound = "company-not-found";
     public const string NothingToDo = "nothing-to-do";
     public const string Water = "water";
+    public const string River = "river";
     public const string WouldFlood = "would-flood";
     public const string HeightLimit = "height-limit";
     public const string TooSteep = "too-steep";
@@ -111,6 +112,7 @@ public static class ConstructionReasons
         CompanyNotFound => "The company does not exist.",
         NothingToDo => "Nothing would change.",
         Water => "A tile that must change is under water.",
+        River => "A river is in the way; cross it with a bridge.",
         WouldFlood => "Land would end below the water next to it.",
         HeightLimit => "The land would go below the lowest or above the highest allowed height.",
         TooSteep => "The land around is too steep for this change.",
@@ -198,7 +200,7 @@ public static class ConstructionReasons
     /// <summary>Every code, for localization coverage tests.</summary>
     public static IReadOnlyList<string> All { get; } =
     [
-        NoMap, CompanyNotFound, NothingToDo, Water, WouldFlood, HeightLimit, TooSteep, ObjectInTheWay,
+        NoMap, CompanyNotFound, NothingToDo, Water, River, WouldFlood, HeightLimit, TooSteep, ObjectInTheWay,
         OwnedByOther, TooLarge, NotEnoughMoney, NothingToUndo, UndoExpired, ChangedSince,
         NoPath, RoadTypeUnavailable, UnknownRoadType, Downgrade, Industry, BridgeTooLong, BridgeEnds, BridgeBlocked,
         TunnelNoExit, TunnelTooLong, TunnelBlocked, NotStraight, MotorwayJunction, NotARoad, TownNeedsRoad,

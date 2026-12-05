@@ -66,6 +66,10 @@ public sealed partial class RailPlanner
 
     private bool IsWater(int tile) => _map.IsWater(tile);
 
+    /// <summary>"River" when the water is a river, "water" otherwise, so the tool can name the real obstacle.</summary>
+    private string WaterReason(int tile) =>
+        (_map.Flags[tile] & (byte)TileTraits.River) != 0 ? ConstructionReasons.River : ConstructionReasons.Water;
+
     private int Surface(int tile) => Math.Max(_map.Heights[tile], _map.IsWater(tile) ? _map.WaterLevels[tile] : 0);
 
     private bool IsIndustry(int tile) => _state.IsIndustry(tile % Width, tile / Width);
