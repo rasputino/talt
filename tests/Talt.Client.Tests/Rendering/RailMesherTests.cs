@@ -66,6 +66,28 @@ public class RailMesherTests
         Assert.All(mesher.Vertices.ToArray(), v => Assert.True(v.Position.Y > 10.05f));
     }
 
+    [Theory]
+    [InlineData(10, 18)]
+    [InlineData(18, 10)]
+    public void Bridge_RisesOneStepAtTheEndsAndStaysLevelOnTheDeck(int fromX, int toX)
+    {
+        var state = SlopedMap();
+        Build(state, new BuildRailCommand(0, "normal", 2, 5, 10, 5));
+        Build(state, new BuildRailCommand(0, "normal", 18, 5, 26, 5));
+        Build(state, new BuildRailBridgeCommand(0, "normal", fromX, 5, toX, 5));
+        var mesher = new RailMesher(state.Rails, state.Map, state.RailRules);
+
+        mesher.BuildDetail(0, 0, 32, 32);
+        var vertices = mesher.Vertices.ToArray();
+
+        // The deck and its rails sit one step (plus the drawing lift) above the end tiles.
+        Assert.Contains(vertices, v => v.Position.Y > 11.0f && v.Position.Y < 11.2f);
+
+        // Both approach ramps come down to the ground at the outer edges of the end tiles.
+        Assert.Contains(vertices, v => v.Position.X <= 10.01f && MathF.Abs(v.Position.Y - 10.07f) < 0.001f);
+        Assert.Contains(vertices, v => v.Position.X >= 18.99f && MathF.Abs(v.Position.Y - 10.07f) < 0.001f);
+    }
+
     [Fact]
     public void FlatTrack_LiesJustAboveTheTerrain()
     {

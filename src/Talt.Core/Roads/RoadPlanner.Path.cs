@@ -396,7 +396,8 @@ public sealed partial class RoadPlanner
                 return;
             }
 
-            if (Surface(t) > h || IsIndustry(t) || (Piece(t).Flags & (RoadFeatures.OverBridgeX | RoadFeatures.OverBridgeZ)) != 0)
+            if (Surface(t) > h || IsIndustry(t) || (Piece(t).Flags & (RoadFeatures.OverBridgeX | RoadFeatures.OverBridgeZ)) != 0
+                || (_state.Rails.FlagsAt(t) & (Rails.RailFeatures.OverBridgeX | Rails.RailFeatures.OverBridgeZ)) != 0)
             {
                 return;
             }

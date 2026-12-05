@@ -644,6 +644,7 @@
   "construction.reason.bridge-too-long": "Puente demasiado largo para esta época",
   "construction.reason.bridge-ends": "Los extremos del puente deben ser tierra a la misma altura, en línea recta",
   "construction.reason.bridge-blocked": "Algo bajo el puente es demasiado alto",
+  "construction.reason.bridge-crossing": "Una carretera o vía bajo un puente debe cruzarlo en ángulo recto",
   "construction.reason.tunnel-no-exit": "El túnel no tiene salida a la misma altura",
   "construction.reason.tunnel-too-long": "Túnel demasiado largo",
   "construction.reason.tunnel-blocked": "Otro túnel está en medio",

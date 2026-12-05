@@ -17,7 +17,7 @@ roads.json. Coordinates are tiles.
 ## New reason codes (`construction.reason.<code>`, en + es)
 
 `no-path`, `road-type-unavailable`, `unknown-road-type`, `downgrade`, `industry`, `bridge-too-long`,
-`bridge-ends`, `bridge-blocked`, `tunnel-no-exit`, `tunnel-too-long`, `tunnel-blocked`, `not-straight`,
+`bridge-ends`, `bridge-blocked`, `bridge-crossing`, `tunnel-no-exit`, `tunnel-too-long`, `tunnel-blocked`, `not-straight`,
 `motorway-junction`, `not-a-road`, `town-needs-road`, `use-road-removal`, `not-a-carriageway`.
 Existing codes reused: `water`, `too-steep`, `owned-by-other`, `too-large`, `not-enough-money`,
 `nothing-to-do`, `object-in-the-way`.
