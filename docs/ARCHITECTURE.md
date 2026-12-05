@@ -283,7 +283,7 @@ Design: `specs/007-roads/` (clarifications, research R1–R12, data model, contr
 - **Road tool** (research R4): weighted A* over (tile, arrival direction) states inside the bounding box of
   the two ends plus 48 tiles; costs prefer straight lines, reuse of roads, few turns and ramps; short bridges
   over water are found automatically; when no path exists the first obstacle on the straight line is named
-  (too steep, water, industry, motorway...). Buffers are reused: a preview allocates nothing.
+  (too steep, water, a river, industry, motorway...). Buffers are reused: a preview allocates nothing.
 - **Structures.** Bridges: straight, ends on land at the same height, deck one step above, anything not
   higher than the ends below (roads keep working underneath), span limited by era (8 / 16 / 32 tiles).
   Tunnels: straight from a hillside to the first tile at the same height, up to 64 tiles. Motorways: two
@@ -1012,8 +1012,9 @@ Specs in `specs/015-railways/` (spec with five clarifications, plan, research R1
   snaps a fixed drag's end onto its line (`PathOptions.Snap`, nearest tile, kept on the map) for both preview and
   release. `buildRail` and `buildRoad` carry `PathOptions` as optional JSON fields (`direction`, `freeTurns`) written
   only when not default, so recorded sessions and their goldens are unchanged. In the planners a fixed direction allows
-  only that step, so the plan is one straight run or is refused (the rail planner names the first obstacle, the road
-  planner's existing failure walk does the same); free turns make a 90° turn cost a 45° one and a diagonal a little more
+  only that step, so the plan is one straight run or is refused (the rail planner names the first obstacle in a fixed
+  run, and a free path that finds no route walks the straight line between the ends and names what blocks it, as the
+  road planner does; a river becomes its own reason); free turns make a 90° turn cost a 45° one and a diagonal a little more
   than two grid steps, with a plain grid-distance heuristic, so the route is an L instead of a diagonal or staircase.
   The window warns that corners slow trains to `sharpCorners.speedKmh` (or that the rules turned corners off); road
   vehicles already slow on 90° turns (`vehicles.json` `curveSpeedPercent`), so roads needed no new limit. The motorway

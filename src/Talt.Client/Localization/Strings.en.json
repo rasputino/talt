@@ -541,6 +541,7 @@
   "construction.reason.company-not-found": "that company does not exist",
   "construction.reason.nothing-to-do": "nothing would change",
   "construction.reason.water": "Water",
+  "construction.reason.river": "A river is in the way: cross it with a bridge",
   "construction.reason.would-flood": "Would flood",
   "construction.reason.height-limit": "Height limit reached",
   "construction.reason.too-steep": "Too steep around",
