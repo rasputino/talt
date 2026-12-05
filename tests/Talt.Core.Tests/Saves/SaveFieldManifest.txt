@@ -423,6 +423,7 @@ RoadVehicleSystem._occupied = saved
 RoadVehicleSystem._occupiedTick = saved
 RoadVehicleSystem._orders = saved
 RoadVehicleSystem._owner = saved
+RoadVehicleSystem._poseRamps = derived # render-only ramp profile per slot, recomputed from the lane and the map when stale
 RoadVehicleSystem._profitLastYear = saved
 RoadVehicleSystem._profitThisYear = saved
 RoadVehicleSystem._purchaseDay = saved

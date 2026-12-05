@@ -870,6 +870,13 @@ tile's edge; the full piece and the bridge query run only on tiles with long-lin
 checks the flags of the piece it already reads for ramps). The rest of the sequential gap is that neighbour byte, needed
 to start the ramp at the right place. Poses and the fingerprint are unchanged.
 
+Ordinary road ramps (a tile whose straight link leads to a tile one step higher) also give a pose height, so a vehicle
+climbs along the slope the road mesh draws instead of stepping up a whole height at a tile edge. Reading the heights of
+the tile under the vehicle and its two neighbours on every copy cost about 70 % (20 000 buses: 532–573 µs sequential,
+117–121 µs parallel), so each slot keeps a render-only `PoseRamp` (lane key, network version, packed profile of the
+lane's two halves), computed once when the vehicle enters a lane; the copy then reads only that sequential array. Same
+machine, short job: `RoadSequential` 312 µs / 978 µs and `RoadParallel` 78 µs / 282 µs for 20 000 / 50 000 buses.
+
 ## Destination demand and cargo routing (feature 013)
 
 Passengers, mail and goods want a specific destination **town** and travel there over the player's lines, changing
