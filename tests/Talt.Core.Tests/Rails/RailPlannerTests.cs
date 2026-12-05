@@ -43,6 +43,43 @@ public sealed class RailPlannerTests
     }
 
     [Fact]
+    public void ReusingTrackOfTheSameTypeIsAnAcceptedNoOp()
+    {
+        var kit = new RailKit();
+        var initial = kit.State.Player.Balance;
+        Assert.True(kit.Track(5, 10, 20, 10).Succeeded, kit.Last.ReasonCode);
+        var before = kit.State.Player.Balance;
+        var tiles = kit.Rails.RailTileCount;
+
+        var plan = new ConstructionPlan();
+        var preview = new BuildRailCommand(Company.PlayerId, "normal", 8, 10, 18, 10).Preview(kit.State, kit.State.Planner, plan);
+        Assert.True(preview.Succeeded, preview.ReasonCode);
+        Assert.Equal(0, plan.Cost);
+        Assert.Equal(0, plan.ChangeCount);
+
+        // The drag starts on the existing track and only overlaps it: accepted, free and with nothing to apply.
+        Assert.True(kit.Track(8, 10, 18, 10).Succeeded, kit.Last.ReasonCode);
+        Assert.Equal(before, kit.State.Player.Balance);
+        Assert.Equal(tiles, kit.Rails.RailTileCount);
+
+        // A no-op must not replace the undo record of the previous action.
+        Assert.True(kit.Run(new UndoConstructionCommand(Company.PlayerId)).Succeeded, kit.Last.ReasonCode);
+        Assert.Equal(0, kit.Rails.RailTileCount);
+        Assert.Equal(initial, kit.State.Player.Balance);
+    }
+
+    [Fact]
+    public void ReusingTrackOfAnotherTypeIsStillNothingToDo()
+    {
+        var kit = new RailKit(startYear: 1960);
+        Assert.True(kit.Track(5, 10, 20, 10, "electrified").Succeeded, kit.Last.ReasonCode);
+
+        var result = kit.Track(8, 10, 18, 10);
+        Assert.False(result.Succeeded);
+        Assert.Equal(ConstructionReasons.NothingToDo, result.ReasonCode);
+    }
+
+    [Fact]
     public void DiagonalDragMakesGentleCurves()
     {
         var kit = new RailKit();
