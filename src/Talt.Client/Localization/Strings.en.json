@@ -918,6 +918,8 @@
   "info.town.demand.goods": "Goods: wanted from {sources} factories, {moved} sent here last month",
   "toolbar.demand.tooltip": "Unserved demand: lines between towns whose travellers nobody carries",
   "action.demandOverlay": "Unserved demand overlay",
+  "info.cargo.expand": "+",
+  "info.cargo.collapse": "-",
   "info.cargo.expand.tooltip": "Show or hide where they want to go",
   "info.cargo.destination": "{amount} to {town} (next stop {next})",
   "info.cargo.destination.noRoute": "{amount} to {town} (no route yet)",
