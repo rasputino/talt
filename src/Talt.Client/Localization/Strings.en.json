@@ -957,8 +957,6 @@
   "railStationOptions.orientation": "Orientation",
   "railStationOptions.rotate": "Rotate",
   "railStationOptions.rotate.tooltip": "Turn the station 90°; the preview follows at once",
-  "railStationOptions.less": "-",
-  "railStationOptions.more": "+",
   "railStationOptions.platforms.decrease.tooltip": "One platform fewer",
   "railStationOptions.platforms.increase.tooltip": "One platform more",
   "railStationOptions.length.decrease.tooltip": "One tile shorter",

@@ -84,7 +84,7 @@ internal static class RailStationWindow
     private static void AddStepper(StackPanel content, string labelKey, Func<int> value, Action<int> nudge, string decreaseTooltip, string increaseTooltip)
     {
         var row = Row(content, labelKey);
-        row.Add(new Button(TextRef.Of("railStationOptions.less"), () => nudge(-1)) { Icon = "minus", Tooltip = TextRef.Of(decreaseTooltip) });
+        row.Add(new Button(null, () => nudge(-1)) { Icon = "minus", Tooltip = TextRef.Of(decreaseTooltip) });
         row.Add(new Label(TextRef.Dynamic(
             () => RailToolOptions.Version,
             _ => value().ToString(CultureInfo.InvariantCulture)), TextSize.Title)
@@ -92,7 +92,7 @@ internal static class RailStationWindow
             Width = 32,
             TextAlignment = Alignment.Center,
         });
-        row.Add(new Button(TextRef.Of("railStationOptions.more"), () => nudge(1)) { Icon = "plus", Tooltip = TextRef.Of(increaseTooltip) });
+        row.Add(new Button(null, () => nudge(1)) { Icon = "plus", Tooltip = TextRef.Of(increaseTooltip) });
     }
 
     private static StackPanel Row(StackPanel content, string labelKey)

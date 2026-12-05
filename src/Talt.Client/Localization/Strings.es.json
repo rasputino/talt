@@ -957,8 +957,6 @@
   "railStationOptions.orientation": "Orientación",
   "railStationOptions.rotate": "Girar",
   "railStationOptions.rotate.tooltip": "Gira la estación 90°; la vista previa cambia al momento",
-  "railStationOptions.less": "-",
-  "railStationOptions.more": "+",
   "railStationOptions.platforms.decrease.tooltip": "Un andén menos",
   "railStationOptions.platforms.increase.tooltip": "Un andén más",
   "railStationOptions.length.decrease.tooltip": "Una casilla menos",
