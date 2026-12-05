@@ -1024,6 +1024,21 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
             HudButtons.Add(columnTools[(int)tool.Column].Add(button));
         }
 
+        // The demolition tool also sits in every other construction column, so removing something does
+        // not mean opening the terrain column first.
+        foreach (var column in ToolColumns)
+        {
+            if (column == ConstructionTool.Clear.Column)
+            {
+                continue;
+            }
+
+            var clear = ToolButton(ConstructionTool.Clear.Id, () => ToggleTool(ConstructionTool.Clear.ActionId),
+                $"tool.{ConstructionTool.Clear.Id}.tooltip", ConstructionTool.Clear.ActionId);
+            clear.IsSelected = () => _tools.Active == ConstructionTool.Clear;
+            HudButtons.Add(columnTools[(int)column].Add(clear));
+        }
+
         // One button per construction category: it opens its column, or closes it when it is the open one.
         // The icon is named after the column ("groupTerrain", "groupRoads"...).
         foreach (var column in ToolColumns)
@@ -1328,7 +1343,13 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
         if (_tools.Active is not null)
         {
             _selected = PickResult.None;
-            _openColumn = (int)_tools.Active.Column; // A shortcut also shows a tool of a hidden column.
+
+            // A shortcut also shows a tool of a hidden column; the demolition tool is in every column, so it
+            // keeps whichever column is open.
+            if (!(_tools.Active == ConstructionTool.Clear && _openColumn >= 0))
+            {
+                _openColumn = (int)_tools.Active.Column;
+            }
         }
 
         SyncRailStationOptions();

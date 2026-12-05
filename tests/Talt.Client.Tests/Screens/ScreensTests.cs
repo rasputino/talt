@@ -381,9 +381,9 @@ public class InGameScreenTests
         host.Ui.Layout();
         Assert.Equal((int)Talt.Client.Construction.ToolColumn.Roads, screen.OpenColumn);
 
-        screen.HandleAction("toolClear", false); // A shortcut for a tool of the (now hidden) terrain column.
+        screen.HandleAction("toolRaise", false); // A shortcut for a tool of the (now hidden) terrain column.
         host.Ui.Layout();
-        Assert.Same(Talt.Client.Construction.ConstructionTool.Clear, screen.Tools.Active);
+        Assert.Same(Talt.Client.Construction.ConstructionTool.Raise, screen.Tools.Active);
         Assert.Equal((int)Talt.Client.Construction.ToolColumn.Terrain, screen.OpenColumn);
 
         roads.Click(); // Clicking the open column's button hides it.
@@ -392,5 +392,28 @@ public class InGameScreenTests
         roads.Click();
         host.Ui.Layout();
         Assert.Equal(-1, screen.OpenColumn);
+    }
+
+    [Fact]
+    public void DemolishTool_IsInEveryConstructionColumn_AndKeepsTheOpenColumn()
+    {
+        var (screen, _, host) = Create();
+        host.Ui.Layout();
+        var columns = Enum.GetValues<Talt.Client.Construction.ToolColumn>().Length;
+        var clears = screen.HudButtons.Where(b => b.ShortcutAction == "toolClear").ToList();
+        Assert.Equal(columns, clears.Count);
+
+        screen.HudButtons.Single(b => b.Icon == "groupRail").Click();
+        screen.HandleAction("toolClear", false);
+        host.Ui.Layout();
+        Assert.Same(Talt.Client.Construction.ConstructionTool.Clear, screen.Tools.Active);
+        Assert.Equal((int)Talt.Client.Construction.ToolColumn.Rail, screen.OpenColumn);
+        Assert.All(clears, b => Assert.True(b.IsSelected!()));
+
+        screen.HandleAction("toolClear", false); // Put away, then picked with every column hidden.
+        screen.HudButtons.Single(b => b.Icon == "groupRail").Click();
+        Assert.Equal(-1, screen.OpenColumn);
+        screen.HandleAction("toolClear", false);
+        Assert.Equal((int)Talt.Client.Construction.ToolColumn.Terrain, screen.OpenColumn);
     }
 }
