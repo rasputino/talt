@@ -174,4 +174,27 @@ public sealed class StationPlacementTests
         Assert.Equal(rules.FindPiece("bus-stop"), StationPlanner.ChoosePiece(kit.State, StationPieceKind.Bus, 20, 20));
         Assert.Equal(rules.FindPiece("truck-bay"), StationPlanner.ChoosePiece(kit.State, StationPieceKind.Truck, 20, 21));
     }
+
+    [Fact]
+    public void TerminalPreview_CoversTheFootprintGrownByItsRadius()
+    {
+        // Feature 021: a dock or airport is a station, so a placement previews the area it would cover.
+        var kit = StationKit.Flat();
+        var rules = kit.Stations.Rules;
+        var preview = new CatchmentPreview();
+
+        var dock = rules.FindPiece(StationPieceKind.Dock, StationPieceForm.Terminal);
+        kit.Stations.PreviewTerminal(dock, 20, 20, 20, 20, preview);
+        var radius = rules.Pieces[dock].CatchmentRadius;
+        Assert.Equal((1 + (2 * radius)) * (1 + (2 * radius)), preview.Tiles.Count);
+        Assert.Equal(new TileRect(20 - radius, 20 - radius, 20 + radius, 20 + radius),
+            new TileRect(preview.X0, preview.Z0, preview.X1, preview.Z1));
+        Assert.Equal(-1, preview.JoinStationId);
+
+        var airport = rules.FindPiece(StationPieceKind.Airport, StationPieceForm.Terminal);
+        kit.Stations.PreviewTerminal(airport, 30, 30, 34, 32, preview);
+        radius = rules.Pieces[airport].CatchmentRadius;
+        Assert.Equal((5 + (2 * radius)) * (3 + (2 * radius)), preview.Tiles.Count);
+        Assert.Equal(-1, preview.JoinStationId);
+    }
 }

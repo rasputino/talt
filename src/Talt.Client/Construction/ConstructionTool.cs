@@ -90,6 +90,12 @@ internal sealed record ConstructionTool(
 
     public bool IsTerminal { get; init; }
 
+    /// <summary>The terminal kind of a terminal tool (canal, lock, dock or airport); null for other tools.</summary>
+    public TerminalKind? TerminalType { get; init; }
+
+    /// <summary>True for the terminal tools that build a station with a catchment (docks and airports).</summary>
+    public bool IsStationTerminal => TerminalType is TerminalKind.Dock or TerminalKind.SmallAirport or TerminalKind.LargeAirport;
+
     /// <summary>
     /// The tool's drag follows <see cref="PathToolOptions"/> (playtest 2026-11-30): a fixed direction snaps the end onto
     /// its line, and the options window opens with the tool.
@@ -278,7 +284,7 @@ internal sealed record ConstructionTool(
     private static ConstructionTool Terminal(string id, string action, DragShape shape, TerminalKind kind) =>
         new(id, action, shape,
             (_, state, company, a, b, plan) => TerminalPlanner.PlanBuild(state, company, kind, a.X, a.Z, b.X, b.Z, plan),
-            (company, a, b) => new BuildTerminalCommand(company, kind, a.X, a.Z, b.X, b.Z)) { IsTerminal = true };
+            (company, a, b) => new BuildTerminalCommand(company, kind, a.X, a.Z, b.X, b.Z)) { IsTerminal = true, TerminalType = kind };
 
     private static StationRules RulesOf(ConstructionState state) => state.Stations?.Rules ?? StationRules.Default;
 
