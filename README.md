@@ -200,6 +200,7 @@ month. The heatmap first becomes available on February 1 in a new game.
   a lock.
 - Small airports have one short runway and one gate. Large airports support long-runway aircraft,
   two simultaneous runway operations and four gates.
+- Fishing boats carry fish from coastal fishing banks to food plants.
 
 ### Default keys
 

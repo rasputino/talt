@@ -89,6 +89,17 @@
       "vehicleKinds": ["road", "rail", "ship"]
     },
     {
+      "id": "fish",
+      "nameKey": "cargo.fish",
+      "category": "raw",
+      "unitKey": "unit.tonnes",
+      "destinationRequired": false,
+      "valueDecayPerDayPerMille": 30,
+      "minimumValuePercent": 20,
+      "color": "#3E8FB0",
+      "vehicleKinds": ["road", "rail", "ship"]
+    },
+    {
       "id": "steel",
       "nameKey": "cargo.steel",
       "category": "processed",

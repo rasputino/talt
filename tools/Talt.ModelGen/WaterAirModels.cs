@@ -7,6 +7,7 @@ internal static class WaterAirModels
     {
         Ship(catalog, "estuary-ferry", ferry: true);
         Ship(catalog, "basin-freighter", ferry: false);
+        FishingBoat(catalog, "fishing-boat");
         Aircraft(catalog, "swift-courier", jet: false);
         Aircraft(catalog, "meridian-airliner", jet: true);
     }
@@ -43,6 +44,33 @@ internal static class WaterAirModels
             c.Box(2, 6, 4, 4, 7, 6, paint);
         }
 
+        catalog.Add("intermodal:" + id, id + ".vox", c, [paint]);
+    }
+
+    private static void FishingBoat(ModelCatalog catalog, string id)
+    {
+        const int length = 11;
+        var c = new VoxelCanvas(5, 10, length);
+        var paint = c.Reserve(0x2F6F86);
+        var deck = c.Color(0xCFB68B);
+        var cabin = c.Color(0xEEE6CD);
+        var glass = c.Color(0x528AA5);
+        var wood = c.Color(0x6B4A2F);
+        var net = c.Color(0x5E6E4A);
+        for (var z = 0; z < length; z++)
+        {
+            var inset = Math.Clamp(2 - (length - z), 0, 1);
+            c.Box(1 + inset, 0, z, 4 - inset, 2, z + 1, paint);
+            c.Box(inset, 2, z, 5 - inset, 3, z + 1, deck);
+        }
+
+        // Small wheelhouse forward, mast and boom aft, nets stacked on the deck.
+        c.Box(1, 3, 1, 4, 5, 4, cabin);
+        c.Box(1, 4, 1, 4, 5, 3, glass);
+        c.Box(2, 3, 6, 3, 9, 7, wood);
+        c.Box(1, 7, 6, 4, 8, 7, wood);
+        c.Box(1, 3, 4, 4, 4, 6, net);
+        c.Box(2, 4, 4, 3, 5, 6, net);
         catalog.Add("intermodal:" + id, id + ".vox", c, [paint]);
     }
 

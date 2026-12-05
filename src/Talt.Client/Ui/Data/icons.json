@@ -1468,6 +1468,27 @@
         "................"
       ]
     },
+    "cargo.fish": {
+      "palette": { "b": "#3E8FB0", "l": "#9FD8EA", "k": "#102A33" },
+      "rows": [
+        "................",
+        "................",
+        "................",
+        ".......bbb......",
+        "......bbbbb.....",
+        ".....bbbbbbb....",
+        "b...bbbbbbbbbb..",
+        "bb.bbbbbbbbbbbb.",
+        "bbb.bbbbbbbbbbkb",
+        "bb.bbbbbbbbbbbb.",
+        "b...bbbbbbbbbb..",
+        ".....bbbbbbb....",
+        "......bbbbb.....",
+        ".......bbb......",
+        "................",
+        "................"
+      ]
+    },
     "cargo.steel": {
       "palette": { "s": "#C8D0D8", "d": "#6E7780" },
       "rows": [

@@ -24,7 +24,7 @@ namespace Talt.Core.Tests.Determinism;
 public class ConstructionReplayTests
 {
     // Feature 017 extends the active company ledger with delivered cargo and valuation slots, including the open month.
-    private const string ExpectedAtTick600 = "C82FFBA2D75FDE78";
+    private const string ExpectedAtTick600 = "FFA2F7C6B4503D9A";
 
     private static readonly ScenarioSettings Settings = new(
         Seed: 9,

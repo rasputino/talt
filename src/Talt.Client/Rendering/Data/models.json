@@ -19,6 +19,9 @@
     "industry:farm": [
       { "file": "industry-farm.vox", "glow": [1] }
     ],
+    "industry:fishing-bank": [
+      { "file": "industry-fishing-bank.vox", "glow": [1] }
+    ],
     "industry:food-plant": [
       { "file": "industry-food-plant.vox", "glow": [1] }
     ],
@@ -48,6 +51,9 @@
     ],
     "intermodal:estuary-ferry": [
       { "file": "estuary-ferry.vox", "paint": [1] }
+    ],
+    "intermodal:fishing-boat": [
+      { "file": "fishing-boat.vox", "paint": [1] }
     ],
     "intermodal:meridian-airliner": [
       { "file": "meridian-airliner.vox", "paint": [1] }

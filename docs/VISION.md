@@ -33,7 +33,7 @@ fast on very large maps.
 
 | Cargo kind | Examples | Where it can go |
 |---|---|---|
-| Raw materials | Coal, wood, ore, grain | Any place that accepts it |
+| Raw materials | Coal, wood, ore, grain, fish | Any place that accepts it |
 | Most processed goods | Steel, lumber, fuel | Any place that accepts it |
 | Destination cargo | Passengers, mail, consumer goods | A specific town or destination |
 
@@ -117,6 +117,7 @@ The game is developed mostly through AI-assisted coding. To keep the project man
 | 2026-11-28 | Saves are local `.talt` files in the user profile. Autosave every 10 real minutes of unpaused play (off/5/10/15/30), keeping 3; F5/F9 quick save and load; thumbnails are a top-down map overview; saves whose data changed load with a warning when every referenced id still exists. | specs/014 clarifications |
 | 2026-11-22 | Map picking is done on the CPU (ray against tile columns and object boxes) so the answer is ready in the same frame. | specs/005 research R5 |
 | 2026-11-23 | Freight economy: 13 cargo types and 11 industry kinds, all in validated data files; raw materials and processed goods are destination-free, passengers/mail/town goods are destination-based. | specs/009 contracts/content-schema.md |
+| 2026-12-05 | Fishing banks are coastal industries that produce raw fish for the food plant (`4 fish -> 3 food`); the fishing boat is a ship model whose only cargo is fish. The catalog now has 14 cargo types and 12 industry kinds. | specs/009 contracts/content-schema.md |
 | 2026-11-23 | About 75 % of the reserved industry sites start occupied; industries grow with deliveries, decline after ~24 months of neglect and may close after ~5 years, while new ones open on free sites. Waiting cargo is capped per cargo and production beyond the cap is discarded. | specs/009 clarifications |
 | 2026-11-23 | Audio lives only in the client (miniaudio through MiniAudioEx, MIT/Unlicense) and never touches the simulation; music starts in the main menu and continues through the game, with separate master/music/effects/ambient volumes, a mute control and a silent fallback when there is no device. All sounds and music are original. | specs/019 plan, research |
 | 2026-11-24 | Roads are tile data with eight directions (straight and 45° diagonal pieces, curves drawn smoothed). Four road types in data: dirt road (1850, 50 km/h), paved road (1920, 80 km/h), fast road (1960, 100 km/h) and motorway (1980, no limit of its own); upgrading pays the cost difference, downgrading is refused. | specs/007 clarifications |

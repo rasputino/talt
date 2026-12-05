@@ -47,7 +47,7 @@
   "cargoCategories": {
     "passengers": ["passengers"],
     "mail": ["mail"],
-    "bulk": ["coal", "iron-ore", "grain", "wood"],
+    "bulk": ["coal", "iron-ore", "grain", "wood", "fish"],
     "tanker": ["oil", "fuel"],
     "box": ["goods", "food", "steel", "lumber", "livestock"]
   },
