@@ -39,6 +39,7 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
     private readonly TownLabels? _labels;
     private readonly DemandOverlay? _demandOverlay;
     private readonly NetworkOverlay? _networkOverlay;
+    private readonly DestinationPickOverlay? _destinationPickOverlay;
     private bool _showLayerControls;
     private bool _showVisualControls;
     private readonly HighlightBox[] _highlights = new HighlightBox[2];
@@ -112,9 +113,10 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
             }
         }
 
-        if (session.Simulation.Stations is not null)
+        if (session.Simulation.Stations is { } stations)
         {
             _networkOverlay = new NetworkOverlay(session.Simulation);
+            _destinationPickOverlay = new DestinationPickOverlay(session.Simulation, stations, session.Heightmap);
         }
 
         _moneyTexts = new MoneyTexts(session.Heightmap);
@@ -272,6 +274,19 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
         if (_demandOverlay is not null && viewport.X >= 1 && viewport.Y >= 1)
         {
             _demandOverlay.Update(_session.Simulation.CurrentTick / Talt.Core.Simulation.GameClock.TicksPerDay, _camera.ViewProjection(viewport.X / viewport.Y), viewport);
+        }
+
+        if (_destinationPickOverlay is not null)
+        {
+            if (viewport.X >= 1 && viewport.Y >= 1)
+            {
+                _destinationPickOverlay.Update(_pickDestinationsFor, _pickInsertAt, Hovered.Kind == PickKind.Station ? Hovered.StationId : -1,
+                    _camera.ViewProjection(viewport.X / viewport.Y), viewport);
+            }
+            else
+            {
+                _destinationPickOverlay.Visible = false;
+            }
         }
 
         if (viewport.X >= 1 && viewport.Y >= 1)
@@ -854,6 +869,11 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
         if (_demandOverlay is not null)
         {
             root.Add(_demandOverlay); // Feature 013: unserved demand lines, under the HUD.
+        }
+
+        if (_destinationPickOverlay is not null)
+        {
+            root.Add(_destinationPickOverlay); // Feature 023: stations a map click can add as destinations.
         }
 
         root.Add(_moneyTexts); // Floating income texts (feature 011), above the town plates.
