@@ -145,8 +145,8 @@ public sealed partial class StationRegistry : IStateHashable, IProductionSink
 
         _passengerCargo = content.CargoIndex("passengers");
         _mailCargo = content.CargoIndex("mail");
-        _goodsCargo = content.CargoIndex("goods");
-        _foodCargo = content.CargoIndex("food");
+        _goodsCargo = content.TownCargoIndex(TownAcceptance.Goods);
+        _foodCargo = content.TownCargoIndex(TownAcceptance.Food);
         _ratingPhase = RatingPhase;
         InitGroups();
         InitCoverage();

@@ -383,7 +383,9 @@ player only transports it. Everything is data-driven (constitution VII).
   iron ore, grain, livestock, oil, fish, steel, lumber, fuel, food, goods) and 12 industry kinds (coal
   and iron mines, forest, farm, oil well, fishing bank, power station, sawmill, steel mill, refinery,
   factory, food plant). The factory turns steel or lumber into goods. Validation names the file and
-  the offending id/field and stops the game at startup.
+  the offending id/field and stops the game at startup. A cargo's optional `townAcceptance` (`goods` or
+  `food`) binds it to a town building acceptance column; `GameContent.TownCargoIndex` is the only way
+  station coverage, town demand and the flow diagram find the cargo towns accept (no cargo ids in code).
 - **Fishing**: the coastal fishing bank produces the raw `fish` cargo, and the food plant accepts it
   alongside grain and livestock (`4 fish -> 3 food`). The food plant, the fishing bank and the
   fishing boat enter service in 1900, the boat's only cargo is fish, and fresh fish decays faster
@@ -421,7 +423,7 @@ player only transports it. Everything is data-driven (constitution VII).
   amounts. Final models are feature 018.
 - **Production flow diagram**: `MaterialFlow.FromContent` derives a presentation-only graph from
   `cargo.json` and `industries.json`: raw materials from production entries, factories from recipes
-  (staged by how many factory layers feed them), final destinations from towns (goods and food) and
+  (staged by how many factory layers feed them), final destinations from towns (the cargo with a `townAcceptance` column) and
   industries that accept cargo without a recipe, and the closed passenger and mail cycles inside
   towns. Edges carry the cargo id, so the client can colour them and mark factory outputs nothing
   accepts. `Screens/FlowWindow.cs` draws the three columns with a cached layout and cached localized
@@ -579,7 +581,7 @@ the consumers around them. Spec and design: `specs/010-stations-cargo/` (researc
   pieces in the registry through `ConstructionCommand.Committed` and clear the undo record.
 - **Coverage** (derived, never hashed; research R5): per station the industries and town buildings with a tile
   in its catchment (union of the pieces' squares, radius 3 bus / 4 truck), acceptance in eighths (industry 8;
-  buildings: goods/food from `town-buildings.json`, passengers and mail from their production), the received
+  buildings: goods/food from `town-buildings.json`, mapped to cargo by `townAcceptance`, passengers and mail from their production), the received
   and accepted cargo masks (only handled categories), and a CSR producer table (producer → covering stations).
   It is rebuilt at the start of a day only when construction, industry openings/closings (`IndustryFleet.Version`,
   through a 16-tile station grid) or town building changes (`TownBuildings.StationWatch`, only the stations whose

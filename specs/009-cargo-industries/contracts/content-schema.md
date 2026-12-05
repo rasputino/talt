@@ -32,6 +32,10 @@ and the id/field.
 
 `category`: `raw`, `processed`, `passenger`, `mail`, `goods`.
 `vehicleKinds`: any of `road`, `rail`, `ship`, `air`.
+`townAcceptance` (optional): `goods` or `food`, the town building acceptance column
+(`goodsAcceptance` / `foodAcceptance` in `town-buildings.json`, feature 008) through which towns accept
+this cargo. Station coverage, town demand and the production flow diagram's towns node read it; omit it
+for cargo towns do not accept.
 
 Validation:
 
@@ -41,6 +45,7 @@ Validation:
 | `passenger`, `mail`, `goods` require `destinationRequired: true`; `raw`, `processed` require `false` | the cargo id |
 | `valueDecayPerDayPerMille` 0–1000; `minimumValuePercent` 0–100; `color` `#RRGGBB` | the field |
 | `vehicleKinds` non-empty and known | the cargo id |
+| `townAcceptance` absent, `goods` or `food`; each value on one cargo at most; not on `passenger` or `mail` | the cargo id (and the other cargo for a repeat) |
 
 Default cargo (all cargo amounts are whole numbers in the stated unit):
 
@@ -59,6 +64,8 @@ Default cargo (all cargo amounts are whole numbers in the stated unit):
 | `fuel` | processed | `unit.tonnes` | no | 12 | 30 | road rail ship | `#C46A2A` |
 | `food` | processed | `unit.tonnes` | no | 15 | 25 | road rail ship | `#5FA84F` |
 | `goods` | goods | `unit.crates` | yes | 10 | 20 | road rail | `#B45FA8` |
+
+`food` has `townAcceptance: food` and `goods` has `townAcceptance: goods`; no other cargo sets it.
 
 ## industries.json
 

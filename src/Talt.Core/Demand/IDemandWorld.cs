@@ -1,3 +1,4 @@
+using Talt.Core.Content;
 using Talt.Core.Industries;
 using Talt.Core.Towns;
 
@@ -33,7 +34,7 @@ public interface IDemandWorld
 /// <summary>The game's towns and industries as an <see cref="IDemandWorld"/>.</summary>
 public sealed class GameDemandWorld(TownRegistry towns, IndustryFleet industries) : IDemandWorld
 {
-    private readonly int _foodCargo = industries.Content.CargoIndex("food");
+    private readonly int _foodCargo = industries.Content.TownCargoIndex(TownAcceptance.Food);
 
     public int TownCount => towns.Count;
 

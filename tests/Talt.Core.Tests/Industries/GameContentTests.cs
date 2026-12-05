@@ -101,6 +101,67 @@ public class GameContentTests
     }
 
     [Fact]
+    public void DefaultContent_BindsGoodsAndFoodToTheTownAcceptanceColumns()
+    {
+        var content = GameContent.Default;
+
+        Assert.Equal(content.CargoIndex("goods"), content.TownCargoIndex(TownAcceptance.Goods));
+        Assert.Equal(content.CargoIndex("food"), content.TownCargoIndex(TownAcceptance.Food));
+        Assert.Equal(-1, content.TownCargoIndex(TownAcceptance.None));
+        Assert.Equal(2, content.AllCargo.Count(cargo => cargo.TownAcceptance != TownAcceptance.None));
+    }
+
+    [Fact]
+    public void TownAcceptance_IsOptionalAndHashed()
+    {
+        var plain = Content();
+        Assert.Equal(-1, plain.TownCargoIndex(TownAcceptance.Food));
+
+        var food = GameContent.FromJson(
+            IndustryTestData.CargoFile(WithTownAcceptance(IndustryTestData.RawCargo, "food")),
+            IndustryTestData.IndustryFile(IndustryTestData.MinimalIndustry));
+        Assert.Equal(0, food.TownCargoIndex(TownAcceptance.Food));
+        Assert.Equal(-1, food.TownCargoIndex(TownAcceptance.Goods));
+        Assert.NotEqual(plain.Fingerprint(), food.Fingerprint());
+    }
+
+    [Fact]
+    public void UnknownTownAcceptance_IsRejected()
+    {
+        var error = Assert.Throws<InvalidDataException>(() => GameContent.FromJson(
+            IndustryTestData.CargoFile(WithTownAcceptance(IndustryTestData.RawCargo, "fuel")),
+            IndustryTestData.IndustryFile(IndustryTestData.MinimalIndustry)));
+        Assert.Contains("townAcceptance", error.Message, StringComparison.Ordinal);
+        Assert.Contains("test-cargo", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TownAcceptance_UsedTwice_IsRejected()
+    {
+        var second = WithTownAcceptance(IndustryTestData.RawCargo, "food")
+            .Replace("\"test-cargo\"", "\"other-cargo\"", StringComparison.Ordinal);
+        var error = Assert.Throws<InvalidDataException>(() => GameContent.FromJson(
+            IndustryTestData.CargoFile($"{WithTownAcceptance(IndustryTestData.RawCargo, "food")},{second}"),
+            IndustryTestData.IndustryFile(IndustryTestData.MinimalIndustry)));
+        Assert.Contains("already used by cargo 'test-cargo'", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TownAcceptance_OnPassengers_IsRejected()
+    {
+        var passenger = WithTownAcceptance(IndustryTestData.RawCargo, "goods")
+            .Replace("\"category\": \"raw\"", "\"category\": \"passenger\"", StringComparison.Ordinal)
+            .Replace("\"destinationRequired\": false", "\"destinationRequired\": true", StringComparison.Ordinal);
+        var error = Assert.Throws<InvalidDataException>(() => GameContent.FromJson(
+            IndustryTestData.CargoFile(passenger),
+            IndustryTestData.IndustryFile(IndustryTestData.MinimalIndustry)));
+        Assert.Contains("cannot have 'townAcceptance'", error.Message, StringComparison.Ordinal);
+    }
+
+    private static string WithTownAcceptance(string cargo, string value) =>
+        cargo.Replace("\"id\": \"test-cargo\",", $"\"id\": \"test-cargo\", \"townAcceptance\": \"{value}\",", StringComparison.Ordinal);
+
+    [Fact]
     public void UnknownVehicleKind_IsRejected()
     {
         var cargo = IndustryTestData.RawCargo.Replace("\"road\"", "\"teleport\"", StringComparison.Ordinal);

@@ -141,7 +141,8 @@
       "valueDecayPerDayPerMille": 15,
       "minimumValuePercent": 25,
       "color": "#5FA84F",
-      "vehicleKinds": ["road", "rail", "ship"]
+      "vehicleKinds": ["road", "rail", "ship"],
+      "townAcceptance": "food"
     },
     {
       "id": "goods",
@@ -152,7 +153,8 @@
       "valueDecayPerDayPerMille": 10,
       "minimumValuePercent": 20,
       "color": "#B45FA8",
-      "vehicleKinds": ["road", "rail"]
+      "vehicleKinds": ["road", "rail"],
+      "townAcceptance": "goods"
     }
   ]
 }

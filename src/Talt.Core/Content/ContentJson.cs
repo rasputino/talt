@@ -27,6 +27,8 @@ internal sealed class CargoJson
     public string? Color { get; set; }
 
     public List<string>? VehicleKinds { get; set; }
+
+    public string? TownAcceptance { get; set; }
 }
 
 internal sealed class IndustryFileJson

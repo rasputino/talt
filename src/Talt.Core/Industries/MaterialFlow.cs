@@ -205,17 +205,15 @@ public sealed class MaterialFlow
             }
         }
 
+        // Towns accept the cargo the data binds to a town building acceptance column, in column order.
         var townCargo = new List<string>();
-        var goodsIndex = content.CargoIndex("goods");
-        var foodIndex = content.CargoIndex("food");
-        if (goodsIndex >= 0)
+        foreach (var column in (ReadOnlySpan<TownAcceptance>)[TownAcceptance.Goods, TownAcceptance.Food])
         {
-            townCargo.Add(content.Cargo(goodsIndex).Id);
-        }
-
-        if (foodIndex >= 0)
-        {
-            townCargo.Add(content.Cargo(foodIndex).Id);
+            var index = content.TownCargoIndex(column);
+            if (index >= 0)
+            {
+                townCargo.Add(content.Cargo(index).Id);
+            }
         }
 
         if (townCargo.Count > 0)

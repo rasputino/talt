@@ -19,6 +19,22 @@ public enum CargoCategory : byte
     Goods,
 }
 
+/// <summary>
+/// Which acceptance column of the town buildings (<c>town-buildings.json</c>) lets towns accept a cargo.
+/// At most one cargo uses each column; passengers and mail follow the buildings' own production instead.
+/// </summary>
+public enum TownAcceptance : byte
+{
+    /// <summary>Town buildings do not accept the cargo (or, for passengers and mail, their production rules apply).</summary>
+    None = 0,
+
+    /// <summary>Accepted through the buildings' <c>goodsAcceptance</c>.</summary>
+    Goods,
+
+    /// <summary>Accepted through the buildings' <c>foodAcceptance</c>.</summary>
+    Food,
+}
+
 /// <summary>Kinds of vehicle that may carry a cargo (feature 016 decides the actual vehicles).</summary>
 [Flags]
 public enum VehicleKind : byte
@@ -43,6 +59,7 @@ public enum VehicleKind : byte
 /// <param name="MinimumValuePercent">Lowest remaining value after decay, in percent.</param>
 /// <param name="Color">Packed <c>0xRRGGBB</c> colour for icons and overlays.</param>
 /// <param name="VehicleKinds">Vehicle kinds that may carry it.</param>
+/// <param name="TownAcceptance">Town building acceptance column that makes towns accept it, if any.</param>
 public readonly record struct CargoDefinition(
     string Id,
     string NameKey,
@@ -52,7 +69,8 @@ public readonly record struct CargoDefinition(
     int ValueDecayPerDayPerMille,
     int MinimumValuePercent,
     uint Color,
-    VehicleKind VehicleKinds)
+    VehicleKind VehicleKinds,
+    TownAcceptance TownAcceptance = TownAcceptance.None)
 {
     /// <summary>Unit used by this cargo (short form, for console tools; the UI uses <see cref="UnitKey"/>).</summary>
     public string Unit => UnitKey.StartsWith("unit.", StringComparison.Ordinal) ? UnitKey[5..] : UnitKey;

@@ -81,6 +81,38 @@ public class MaterialFlowTests
     }
 
     [Fact]
+    public void TownsNode_ListsTheCargoBoundToTownAcceptanceInTheData()
+    {
+        Assert.Equal(new[] { "goods", "food" }, Node(MaterialFlow.TownsId).Inputs);
+
+        // Move the food column to fuel in the data: the towns node follows it, not fixed cargo ids.
+        var cargo = WithoutTownAcceptance(EmbeddedText("content/cargo.json"), "food")
+            .Replace("\"color\": \"#C46A2A\",", "\"color\": \"#C46A2A\", \"townAcceptance\": \"food\",", StringComparison.Ordinal);
+        Assert.Contains("\"townAcceptance\": \"food\",", cargo, StringComparison.Ordinal);
+        var content = GameContent.FromJson(cargo, EmbeddedText("content/industries.json"));
+        var flow = MaterialFlow.FromContent(content);
+
+        var towns = flow.Nodes.Single(node => node.Id == MaterialFlow.TownsId);
+        Assert.Equal(new[] { "goods", "fuel" }, towns.Inputs);
+        var refinery = flow.Nodes.Single(node => node.Id == "refinery");
+        var foodPlant = flow.Nodes.Single(node => node.Id == "food-plant");
+        Assert.Empty(refinery.OutputsWithoutDestination);
+        Assert.Equal(new[] { "food" }, foodPlant.OutputsWithoutDestination);
+        var townsIndex = flow.Nodes.ToList().IndexOf(towns);
+        Assert.Contains(flow.Edges, edge => edge.To == townsIndex && edge.CargoId == "fuel");
+        Assert.DoesNotContain(flow.Edges, edge => edge.To == townsIndex && edge.CargoId == "food");
+    }
+
+    [Fact]
+    public void TownsNode_IsLeftOutWhenNoCargoIsAcceptedByTowns()
+    {
+        var cargo = WithoutTownAcceptance(WithoutTownAcceptance(EmbeddedText("content/cargo.json"), "food"), "goods");
+        var flow = MaterialFlow.FromContent(GameContent.FromJson(cargo, EmbeddedText("content/industries.json")));
+
+        Assert.DoesNotContain(flow.Nodes, node => node.Id == MaterialFlow.TownsId);
+    }
+
+    [Fact]
     public void Factories_NameTheOutputsNothingAccepts()
     {
         Assert.Empty(Node("sawmill").OutputsWithoutDestination);
@@ -106,5 +138,22 @@ public class MaterialFlowTests
             Assert.NotEqual(edge.From, edge.To);
             Assert.True(content.CargoIndex(edge.CargoId) >= 0, edge.CargoId);
         });
+    }
+
+    private static string EmbeddedText(string name)
+    {
+        using var stream = typeof(GameContent).Assembly.GetManifestResourceStream(name)
+            ?? throw new InvalidOperationException($"Missing embedded data file '{name}'.");
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    }
+
+    private static string WithoutTownAcceptance(string cargoJson, string value)
+    {
+        var field = $"\"townAcceptance\": \"{value}\"";
+        var start = cargoJson.IndexOf(field, StringComparison.Ordinal);
+        Assert.True(start >= 0, field);
+        var comma = cargoJson.LastIndexOf(',', start);
+        return cargoJson.Remove(comma, start + field.Length - comma);
     }
 }
