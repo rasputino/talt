@@ -103,6 +103,20 @@ internal sealed class TownLabels : Widget
     /// <summary>True when two rectangles overlap (touching edges do not).</summary>
     public static bool Overlaps(in RectF a, in RectF b) => a.X < b.Right && b.X < a.Right && a.Y < b.Bottom && b.Y < a.Bottom;
 
+    /// <summary>True when a plate already drawn this frame overlaps <paramref name="rect"/> (station labels yield to towns).</summary>
+    public bool OverlapsPlaced(in RectF rect)
+    {
+        for (var i = 0; i < _placedCount; i++)
+        {
+            if (Overlaps(rect, _placed[i]))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     protected override Vector2 MeasureCore(UiContext ui, Vector2 available) => Vector2.Zero;
 
     protected override void DrawSelf(UiContext ui, UiDrawList list)
