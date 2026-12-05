@@ -1532,6 +1532,7 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
         }
 
         column.Add(new Button(TextRef.Of("pause.settings"), _host.OpenSettings) { Style = ButtonStyle.Menu, TextSize = TextSize.Title });
+        column.Add(new Button(TextRef.Of("pause.reportBug"), _host.OpenBugReport) { Style = ButtonStyle.Menu, TextSize = TextSize.Title, Tooltip = TextRef.Of("menu.reportBug.tooltip") });
         column.Add(new Button(TextRef.Of("pause.mainMenu"), _host.ShowMainMenu) { Style = ButtonStyle.Menu, TextSize = TextSize.Title, Tooltip = TextRef.Of("pause.mainMenu.tooltip") });
         column.Add(new Button(TextRef.Of("pause.quit"), _host.Quit) { Style = ButtonStyle.Menu, TextSize = TextSize.Title });
         return overlay;

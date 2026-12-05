@@ -144,18 +144,19 @@ public class NewGameOptionsTests
 public class MainMenuTests
 {
     [Fact]
-    public void Menu_OffersTheFourEntries_LoadOpensTheCatalog()
+    public void Menu_OffersTheFiveEntries_LoadOpensTheCatalog()
     {
         var ui = UiTestKit.CreateContext();
         var host = new FakeHost(ui);
         var menu = new MainMenuScreen(host);
-        Assert.Equal(4, menu.Buttons.Count);
+        Assert.Equal(5, menu.Buttons.Count);
         Assert.True(menu.Buttons[1].Enabled);
         Assert.NotNull(menu.Buttons[1].Tooltip);
         menu.Buttons[0].Click();
         menu.Buttons[1].Click();
         menu.Buttons[3].Click();
-        Assert.Equal(["newGame", "load", "quit"], host.Calls);
+        menu.Buttons[4].Click();
+        Assert.Equal(["newGame", "load", "reportBug", "quit"], host.Calls);
     }
 }
 

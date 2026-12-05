@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Numerics;
+using System.Reflection;
+using System.Runtime.InteropServices;
 using Silk.NET.Input;
 using Silk.NET.Maths;
 using Silk.NET.Windowing;
@@ -42,7 +44,7 @@ internal sealed record ClientOptions(
 /// Input goes through <see cref="InputRouter"/> (interface first, then key bindings, then the world);
 /// the game itself lives in <see cref="GameSession"/>.
 /// </summary>
-internal sealed class GameWindow : IDisposable, IScreenHost, ISaveHost
+internal sealed class GameWindow : IDisposable, IScreenHost, ISaveHost, IBugReportHost
 {
     private const double LongFrameMilliseconds = 33.4; // Two refreshes at 60 Hz.
     private const int AtlasSize = 1024;
@@ -242,6 +244,84 @@ internal sealed class GameWindow : IDisposable, IScreenHost, ISaveHost
     }
 
     public void Quit() => ConfirmDiscard(_window.Close);
+
+    // ---- Bug reports ----
+
+    public void OpenBugReport() => Ui.Windows.Open(BugReportWindow.Create(this));
+
+    /// <summary>
+    /// Technical details for the bug report. They describe the machine and the running game (never
+    /// the player's name, save paths or files) and are shown in the report window before submission.
+    /// </summary>
+    public string BugReportDetails
+    {
+        get
+        {
+            var version = typeof(GameWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+                ?? GameVersion;
+            var graphics = ActiveGraphics;
+            var scale = _ui?.Scale ?? Settings.UiScale ?? 1f;
+            var lines = new List<string>(8)
+            {
+                $"Version: {version}",
+                $"OS: {RuntimeInformation.OSDescription} ({RuntimeInformation.OSArchitecture}; process {RuntimeInformation.ProcessArchitecture})",
+                $"Runtime: {RuntimeInformation.FrameworkDescription}",
+                $"GPU: {_renderer?.AdapterDescription ?? "not available"}",
+                FormattableString.Invariant($"Window: {_window.Size.X}x{_window.Size.Y}, interface scale {scale * 100:F0} %, language {_language}"),
+                $"Graphics: {graphics.Preset}; shadows {(graphics.Shadows ? "on" : "off")} ({graphics.ShadowQuality}); anti-aliasing {graphics.AntiAliasing}; water {(graphics.WaterEffects ? "on" : "off")}; scenery {graphics.SceneryDensity}; models {graphics.ModelDetail}; ambient occlusion {graphics.AmbientOcclusion}; day/night {(graphics.DayNight ? "on" : "off")}",
+            };
+            if (_session is { } session)
+            {
+                var map = session.Game.Map.Settings;
+                var date = session.Simulation.Date;
+                lines.Add($"Map: {map.ToText()}");
+                lines.Add(FormattableString.Invariant(
+                    $"Game: {date.Year}-{date.Month:00}-{date.Day:00}, tick {session.Simulation.CurrentTick}, scenario {session.Game.Scenario.ScenarioId ?? "free game"}"));
+            }
+            else
+            {
+                lines.Add("Game: main menu (no game running)");
+            }
+
+            return string.Join(Environment.NewLine, lines);
+        }
+    }
+
+    public bool CopyToClipboard(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        try
+        {
+            var keyboards = _input?.Keyboards;
+            if (keyboards is null || keyboards.Count == 0)
+            {
+                return false;
+            }
+
+            keyboards[0].ClipboardText = text;
+            return true;
+        }
+#pragma warning disable CA1031 // The clipboard is optional platform glue: a failure must show a message, never stop the game.
+        catch (Exception)
+        {
+            return false;
+        }
+#pragma warning restore CA1031
+    }
+
+    public bool OpenInBrowser(string url)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(url);
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            return true;
+        }
+        catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException or PlatformNotSupportedException)
+        {
+            return false;
+        }
+    }
 
     // ---- Saving and loading (feature 014) ----
 
