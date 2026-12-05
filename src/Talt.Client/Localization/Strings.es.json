@@ -541,6 +541,7 @@
   "construction.reason.company-not-found": "esa empresa no existe",
   "construction.reason.nothing-to-do": "no cambiaría nada",
   "construction.reason.water": "Agua",
+  "construction.reason.river": "Hay un río en medio: crúzalo con un puente",
   "construction.reason.would-flood": "Se inundaría",
   "construction.reason.height-limit": "Límite de altura",
   "construction.reason.too-steep": "Demasiado empinado alrededor",

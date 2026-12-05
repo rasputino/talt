@@ -57,6 +57,13 @@ internal sealed class TestMap
         return this;
     }
 
+    public TestMap River(int x, int z, int bed, int level)
+    {
+        Water(x, z, bed, level);
+        _flags[x + z * Size] = (byte)TileTraits.River;
+        return this;
+    }
+
     public TestMap Tree(int x, int z)
     {
         _scenery[x + z * Size] = Scenery.Pack(Scenery.KindConifer, 3);
