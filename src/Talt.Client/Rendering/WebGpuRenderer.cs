@@ -40,6 +40,14 @@ internal sealed unsafe class WebGpuRenderer : IDisposable
     // Native code keeps pointers to these callbacks, so the delegates must stay alive.
     private static readonly ErrorCallback OnError = HandleError;
     private static readonly PfnErrorCallback OnErrorPfn = new(OnError);
+    private static readonly DeviceLostCallback OnDeviceLost = HandleDeviceLost;
+    private static readonly PfnDeviceLostCallback OnDeviceLostPfn = new(OnDeviceLost);
+
+    /// <summary>
+    /// Handle to <see cref="Faults"/> passed to the native callbacks as user data. Never freed: wgpu-native may
+    /// call back from its own threads until the process ends, and there is one renderer per process.
+    /// </summary>
+    private readonly GCHandle _faultsHandle;
 
     private readonly WebGPU _wgpu;
     private readonly ShadowCascade[] _cascades = new ShadowCascade[ShadowCascades.MaxCascades];
@@ -100,7 +108,10 @@ internal sealed unsafe class WebGpuRenderer : IDisposable
     private bool _disposed;
     private bool _townsPrepared;
 
-    private GraphicsParameters _graphics = GraphicsPresets.Default.Resolve(GraphicsSettings.For(GraphicsPreset.Medium));
+    /// <summary>GPU failures reported by WebGPU or by the frame loop, for the client to warn the player about.</summary>
+    public GpuFaultMonitor Faults { get; } = new();
+
+    private GraphicsParameters _graphics =GraphicsPresets.Default.Resolve(GraphicsSettings.For(GraphicsPreset.Medium));
     private LightState _light = LightState.Day;
     private float _seconds;
     private MapData? _map;
@@ -113,6 +124,7 @@ internal sealed unsafe class WebGpuRenderer : IDisposable
         ArgumentNullException.ThrowIfNull(window);
 
         _wgpu = WebGPU.GetApi();
+        _faultsHandle = GCHandle.Alloc(Faults);
 
         var instanceDescriptor = new InstanceDescriptor();
         _instance = _wgpu.CreateInstance(&instanceDescriptor);
@@ -121,7 +133,7 @@ internal sealed unsafe class WebGpuRenderer : IDisposable
         RequestAdapter();
         RequestDevice();
         _queue = _wgpu.DeviceGetQueue(_device);
-        _wgpu.DeviceSetUncapturedErrorCallback(_device, OnErrorPfn, null);
+        _wgpu.DeviceSetUncapturedErrorCallback(_device, OnErrorPfn, (void*)GCHandle.ToIntPtr(_faultsHandle));
 
         _surfaceFormat = ChooseSurfaceFormat();
         _presentMode = verticalSync ? PresentMode.Fifo : _uncappedMode;
@@ -482,9 +494,28 @@ internal sealed unsafe class WebGpuRenderer : IDisposable
                 _wgpu.TextureRelease(surfaceTexture.Texture);
             }
 
-            Resize(_size); // Outdated or lost: reconfigure and try again next frame.
+            switch (surfaceTexture.Status)
+            {
+                case SurfaceGetCurrentTextureStatus.OutOfMemory:
+                    Faults.Report(GpuFaultKind.OutOfMemory, "The window surface could not get a texture (out of memory).");
+                    break;
+                case SurfaceGetCurrentTextureStatus.DeviceLost:
+                    Faults.Report(GpuFaultKind.DeviceLost, "The window surface reports a lost device.");
+                    break;
+                default:
+                    Faults.SurfaceFailed(surfaceTexture.Status.ToString());
+                    break;
+            }
+
+            if (!Faults.DeviceLost)
+            {
+                Resize(_size); // Outdated or lost: reconfigure and try again next frame.
+            }
+
             return;
         }
+
+        Faults.SurfaceAcquired();
 
         var world = _worldRenderer;
         var aspect = _size.X / (float)_size.Y;
@@ -828,7 +859,11 @@ internal sealed unsafe class WebGpuRenderer : IDisposable
 
     private void RequestDevice()
     {
-        var descriptor = new DeviceDescriptor();
+        var descriptor = new DeviceDescriptor
+        {
+            DeviceLostCallback = OnDeviceLostPfn,
+            DeviceLostUserdata = (void*)GCHandle.ToIntPtr(_faultsHandle),
+        };
         string? error = null;
         var callback = new PfnRequestDeviceCallback((status, device, message, _) =>
         {
@@ -1077,7 +1112,35 @@ internal sealed unsafe class WebGpuRenderer : IDisposable
 
     private static void HandleError(ErrorType type, byte* message, void* userData)
     {
-        Console.Error.WriteLine($"[WebGPU {type}] {SilkMarshal.PtrToString((nint)message)}");
+        var text = SilkMarshal.PtrToString((nint)message);
+        Console.Error.WriteLine($"[WebGPU {type}] {text}");
+        var kind = type switch
+        {
+            ErrorType.NoError => (GpuFaultKind?)null,
+            ErrorType.Validation => GpuFaultKind.Validation,
+            ErrorType.OutOfMemory => GpuFaultKind.OutOfMemory,
+            ErrorType.DeviceLost => GpuFaultKind.DeviceLost,
+            _ => GpuFaultKind.Internal,
+        };
+        if (kind is { } k && userData != null && GCHandle.FromIntPtr((nint)userData).Target is GpuFaultMonitor faults)
+        {
+            faults.Report(k, text);
+        }
+    }
+
+    private static void HandleDeviceLost(DeviceLostReason reason, byte* message, void* userData)
+    {
+        if (reason == DeviceLostReason.Destroyed)
+        {
+            return; // Released on exit: not a failure.
+        }
+
+        var text = SilkMarshal.PtrToString((nint)message);
+        Console.Error.WriteLine($"[WebGPU device lost: {reason}] {text}");
+        if (userData != null && GCHandle.FromIntPtr((nint)userData).Target is GpuFaultMonitor faults)
+        {
+            faults.Report(GpuFaultKind.DeviceLost, text);
+        }
     }
 
     /// <summary>Uniform buffer layout. Must match <c>Uniforms</c> in lighting.wgsl.</summary>

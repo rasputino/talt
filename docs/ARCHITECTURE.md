@@ -1318,6 +1318,14 @@ default statistical job):
 - `voxel.wgsl`: unpacks `PackedVertex`, adds the region origin (per-instance attribute), applies
   palette colour × per-voxel variation × interpolated AO, the shared lighting of `lighting.wgsl`, and
   the animated water of feature 018.
+- **GPU failures.** WebGPU's uncaptured-error callback, the device-lost callback and failed surface
+  acquisitions feed `GpuFaultMonitor` (thread-safe: the callbacks may run on driver threads; the native
+  user data is a never-freed `GCHandle` to it). Out-of-memory and device-lost acquisitions report at
+  once; other acquisition failures only after `SurfaceFailureLimit` frames in a row, since a few are
+  normal while resizing. After each frame `GameWindow` opens one warning window per failure kind and
+  run (texts `gpu.failed.*`, with the native message shortened as details) and logs it to stderr. A
+  device lost on exit (`Destroyed`) is ignored. Failures the driver does not report (a frame that
+  comes out blank without an error) cannot be detected this way.
 
 ### Visual quality (feature 018)
 
