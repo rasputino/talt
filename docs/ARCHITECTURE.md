@@ -2138,7 +2138,10 @@ shared lines are gone. Spec and design: `specs/023-vehicle-orders/` (research R1
   session with commands is refused with a clear message.
 - **Client** (R13). A shared `DestinationsSection` in the vehicle, train and terminal windows: numbered rows with the
   current-target marker and a rule dropdown, up/down/remove, Add (map pick mode, Esc ends), "Copy from…" (picker of
-  compatible vehicles or pick on the map), Clear (click twice) and the spacing wait. `RoutesWindow` (F4) lists routes
+  compatible vehicles or pick on the map), Clear (click twice) and the spacing wait. While Add is on,
+  `DestinationPickOverlay` rings with a plus every station of the company that `VehicleDestinations.StationProblem`
+  accepts for that vehicle and that the current insertion point would not merge as an adjacent repeat (the ring under
+  the cursor also shows the station's name), so only clickable stations are marked. `RoutesWindow` (F4) lists routes
   and the fleet in virtualized tables; `RouteWindow` shows one route's vehicles. The network overlay draws routes
   (`LineOverlayRouter`) with their colour and number.
 - **Seeders** (R14). `VehicleSeeder` and `TrainSeeder` give the first vehicle of each pair a list with
