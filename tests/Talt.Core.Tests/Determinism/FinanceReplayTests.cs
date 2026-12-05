@@ -21,7 +21,7 @@ namespace Talt.Core.Tests.Determinism;
 public class FinanceReplayTests
 {
     // Feature 017 includes period valuations, physical cargo delivery totals, and closed station and town histories.
-    private const string ExpectedAtTick6000 = "9DE275F8ABE690D5";
+    private const string ExpectedAtTick6000 = "6649A61DB5861AB7";
 
     private static readonly ScenarioSettings Settings = new(
         Seed: 33,

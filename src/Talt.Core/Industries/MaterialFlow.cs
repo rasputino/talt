@@ -58,10 +58,11 @@ public sealed class MaterialFlow
     /// <summary>Node id of the towns' final destination.</summary>
     public const string TownsId = "towns";
 
-    private MaterialFlow(IReadOnlyList<MaterialFlowNode> nodes, IReadOnlyList<MaterialFlowEdge> edges)
+    private MaterialFlow(IReadOnlyList<MaterialFlowNode> nodes, IReadOnlyList<MaterialFlowEdge> edges, IReadOnlyList<string> cycles)
     {
         Nodes = nodes;
         Edges = edges;
+        Cycles = cycles;
     }
 
     /// <summary>Raw materials first, then factories by stage, then final destinations.</summary>
@@ -69,6 +70,9 @@ public sealed class MaterialFlow
 
     /// <summary>Cargo arrows between nodes, in node order.</summary>
     public IReadOnlyList<MaterialFlowEdge> Edges { get; }
+
+    /// <summary>Closed town cycles that never enter a factory: passengers and mail.</summary>
+    public IReadOnlyList<string> Cycles { get; }
 
     /// <summary>Builds the diagram from a content catalogue.</summary>
     public static MaterialFlow FromContent(GameContent content)
@@ -312,7 +316,19 @@ public sealed class MaterialFlow
             }
         }
 
-        return new MaterialFlow(nodes, edges);
+        // Passengers and mail are generated and consumed by town buildings: closed cycles that never
+        // pass through a factory. The client draws them as loops on the towns card.
+        var cycles = new List<string>();
+        for (var c = 0; c < content.CargoCount; c++)
+        {
+            var cargo = content.Cargo(c);
+            if (cargo.Category is CargoCategory.Passenger or CargoCategory.Mail)
+            {
+                cycles.Add(cargo.Id);
+            }
+        }
+
+        return new MaterialFlow(nodes, edges, cycles);
     }
 
     private static CargoDefinition? Cargo(GameContent content, string cargoId)

@@ -12,8 +12,8 @@ namespace Talt.Core.Tests.Determinism;
 /// </summary>
 public class IndustryGoldenFingerprintTests
 {
-    private const string ExpectedAtTick1000 = "4BC85BA4B0E09E14";
-    private const string ExpectedAtTick4000 = "F3CBF78A5A779D23";
+    private const string ExpectedAtTick1000 = "16D8994A62930BE1";
+    private const string ExpectedAtTick4000 = "07DA3983E5DF5712";
 
     [Fact]
     public void GeneratedMapWithIndustries_MatchesTheGoldenFingerprints()

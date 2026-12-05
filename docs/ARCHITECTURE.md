@@ -379,8 +379,8 @@ player only transports it. Everything is data-driven (constitution VII).
   `Talt.Core` and loaded by `GameContent`. Version 1 has 14 cargo types (passengers, mail, coal, wood,
   iron ore, grain, livestock, oil, fish, steel, lumber, fuel, food, goods) and 12 industry kinds (coal
   and iron mines, forest, farm, oil well, fishing bank, power station, sawmill, steel mill, refinery,
-  factory, food plant). Validation names the file and the offending id/field and stops the game at
-  startup.
+  factory, food plant). The factory turns steel or lumber into goods. Validation names the file and
+  the offending id/field and stops the game at startup.
 - **Fishing**: the coastal fishing bank produces the raw `fish` cargo, and the food plant accepts it
   alongside grain and livestock (`4 fish -> 3 food`). The food plant, the fishing bank and the
   fishing boat enter service in 1900, the boat's only cargo is fish, and fresh fish decays faster
@@ -418,12 +418,14 @@ player only transports it. Everything is data-driven (constitution VII).
   amounts. Final models are feature 018.
 - **Production flow diagram**: `MaterialFlow.FromContent` derives a presentation-only graph from
   `cargo.json` and `industries.json`: raw materials from production entries, factories from recipes
-  (staged by how many factory layers feed them), and final destinations from towns (goods and food)
-  and industries that accept cargo without a recipe. Edges carry the cargo id, so the client can
-  colour them and mark factory outputs nothing accepts. `Screens/FlowWindow.cs` draws the three
-  columns with a cached layout and cached localized text (no allocation per frame); the pause menu and
-  the F6 action open it. It has no simulation state, so recorded sessions and fingerprints are
-  unaffected.
+  (staged by how many factory layers feed them), final destinations from towns (goods and food) and
+  industries that accept cargo without a recipe, and the closed passenger and mail cycles inside
+  towns. Edges carry the cargo id, so the client can colour them and mark factory outputs nothing
+  accepts. `Screens/FlowWindow.cs` draws the three columns with a cached layout and cached localized
+  text (no allocation per frame): raw materials are ordered to face their factories, each arrow has
+  its own lane and entry point, and raw-to-destination arrows go around the outside of the diagram so
+  they cross nothing. The pause menu and the F6 action open it. It has no simulation state, so
+  recorded sessions and fingerprints are unaffected.
 
 Measured on the development machine (AMD Ryzen 7 160, 8 cores / 16 threads, 4096 × 4096 map, about
 1 000 industries, `IndustryBenchmarks`, short job, 2026-11-23):

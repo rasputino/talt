@@ -59,6 +59,9 @@ public class MaterialFlowTests
     public void Edges_FollowFactoryOutputsIntoTheNextFactory()
     {
         Assert.True(HasEdge("steel-mill", "factory", "steel"));
+        Assert.True(HasEdge("sawmill", "factory", "lumber"));
+        Assert.Contains(Node("factory").Recipes, recipe =>
+            recipe.InputCargoId == "lumber" && recipe.OutputCargoId == "goods");
     }
 
     [Fact]
@@ -80,10 +83,16 @@ public class MaterialFlowTests
     [Fact]
     public void Factories_NameTheOutputsNothingAccepts()
     {
-        Assert.Equal(new[] { "lumber" }, Node("sawmill").OutputsWithoutDestination);
+        Assert.Empty(Node("sawmill").OutputsWithoutDestination);
         Assert.Equal(new[] { "fuel" }, Node("refinery").OutputsWithoutDestination);
         Assert.Empty(Node("factory").OutputsWithoutDestination);
         Assert.Empty(Node("food-plant").OutputsWithoutDestination);
+    }
+
+    [Fact]
+    public void TownCycles_ArePassengersAndMail()
+    {
+        Assert.Equal(new[] { "passengers", "mail" }, Flow.Cycles);
     }
 
     [Fact]

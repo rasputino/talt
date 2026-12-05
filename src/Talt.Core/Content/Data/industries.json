@@ -191,8 +191,11 @@
       "siteKinds": ["plain"],
       "era": [1930, 9999],
       "weight": 8,
-      "accepts": ["steel"],
-      "recipes": [{ "input": "steel", "inputAmount": 3, "output": "goods", "outputAmount": 2 }],
+      "accepts": ["steel", "lumber"],
+      "recipes": [
+        { "input": "steel", "inputAmount": 3, "output": "goods", "outputAmount": 2 },
+        { "input": "lumber", "inputAmount": 4, "output": "goods", "outputAmount": 2 }
+      ],
       "model": [
         { "x": 0, "y": 0, "z": 0, "width": 4, "depth": 4, "height": 2, "color": "#B0A898" },
         { "x": 0, "y": 2, "z": 0, "width": 4, "depth": 4, "height": 1, "color": "#7A7264" },
@@ -200,6 +203,7 @@
       ],
       "stock": [
         { "cargo": "steel", "capacity": 450 },
+        { "cargo": "lumber", "capacity": 450 },
         { "cargo": "goods", "capacity": 600 }
       ]
     },
