@@ -124,15 +124,23 @@ internal sealed class FakeHost : IScreenHost
 /// <summary>A bug report host that records what the window copied and opened.</summary>
 internal sealed class FakeBugReportHost : IBugReportHost
 {
+    private readonly Func<string> _details;
+
     public FakeBugReportHost(UiContext ui, string? details = null)
+        : this(ui, () => details ?? "Version: test\nOS: test")
+    {
+    }
+
+    /// <summary>A host whose details are produced on every read, like the live game date and tick.</summary>
+    public FakeBugReportHost(UiContext ui, Func<string> details)
     {
         Ui = ui;
-        BugReportDetails = details ?? "Version: test\nOS: test";
+        _details = details;
     }
 
     public UiContext Ui { get; }
 
-    public string BugReportDetails { get; }
+    public string BugReportDetails => _details();
 
     public bool CopySucceeds { get; set; } = true;
 

@@ -127,6 +127,46 @@ public class BugReportWindowTests
         Assert.Contains("Changed text", preview.Text.Resolve(ui), StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("en")]
+    [InlineData("es")]
+    public void CopyAndOpenGitHub_SendExactlyThePreviewEvenWhenTheDetailsChange(string language)
+    {
+        var ui = UiTestKit.CreateContext(language);
+        var reads = 0;
+        var host = new FakeBugReportHost(ui, () => $"Version: 1.2.3\nTick: {++reads}");
+        var window = BugReportWindow.Create(host);
+        var summary = UiTestKit.Walk(window).OfType<TextInput>().Single();
+        var preview = UiTestKit.Walk(window).OfType<Label>().First(l => l.Text.Key is null);
+
+        summary.Text = "Cargo disappears";
+        summary.OnChanged?.Invoke(summary.Text);
+        var shown = preview.Text.Resolve(ui);
+        Click(window, "bugReport.copy");
+        Click(window, "bugReport.openGitHub");
+
+        Assert.Contains("Tick: 1", shown, StringComparison.Ordinal);
+        Assert.Equal(shown, host.Clipboard);
+        Assert.Equal(BugReportText.IssueUrl(ui.Strings, "Cargo disappears", "Version: 1.2.3\nTick: 1"), host.OpenedUrl);
+        Assert.Equal(1, reads);
+    }
+
+    [Fact]
+    public void Preview_FollowsALanguageChange()
+    {
+        var (window, summary, _, ui) = Create();
+        summary.Text = "Signals stay red";
+        summary.OnChanged?.Invoke(summary.Text);
+        var preview = UiTestKit.Walk(window).OfType<Label>().First(l => l.Text.Key is null);
+        var english = preview.Text.Resolve(ui);
+
+        ui.SetStrings(Strings.Load("es"));
+
+        var spanish = preview.Text.Resolve(ui);
+        Assert.NotEqual(english, spanish);
+        Assert.Equal(BugReportText.ClipboardText(ui.Strings, "Signals stay red", "Version: 1.2.3\nGPU: Test GPU"), spanish);
+    }
+
     private static void Click(Widget window, string key)
     {
         var button = UiTestKit.Walk(window).OfType<Button>().Single(b => b.Text?.Key == key);

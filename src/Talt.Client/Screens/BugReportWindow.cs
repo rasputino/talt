@@ -85,6 +85,11 @@ internal static class BugReportText
 /// issue receives, so the player can see the technical details before submitting anything, and offers
 /// a clipboard fallback for when no browser can be opened.
 /// </summary>
+/// <remarks>
+/// The technical details (which include the live game date, tick and window size) are read once when
+/// the window opens. The preview, the Copy button and the GitHub address are all built from that one
+/// snapshot, so what the player sends is exactly what they reviewed.
+/// </remarks>
 internal static class BugReportWindow
 {
     public const string Kind = "bugReport";
@@ -102,10 +107,11 @@ internal static class BugReportWindow
         var summary = column.Add(new TextInput(string.Empty, BugReportText.MaxSummaryLength) { Fill = true });
 
         column.Add(new Label(TextRef.Of("bugReport.preview"), TextSize.Title) { Color = TextColor.Accent, Margin = new Thickness(0, 6, 0, 0) });
+        var details = host.BugReportDetails;
         var version = 0;
         var report = TextRef.Dynamic(
             () => version,
-            s => BugReportText.ClipboardText(s, summary.Text, host.BugReportDetails));
+            s => BugReportText.ClipboardText(s, summary.Text, details));
         var preview = column.Add(new ScrollArea(new Label(report, TextSize.Small) { Wrap = true, Color = TextColor.Muted })
         {
             MaxHeight = 200,
@@ -122,12 +128,12 @@ internal static class BugReportWindow
         buttons.Add(new Button(TextRef.Of("bugReport.close"), () => ui.Windows.Close(window)) { ShortcutAction = "back" });
         buttons.Add(new Button(TextRef.Of("bugReport.copy"), () =>
         {
-            var copied = host.CopyToClipboard(BugReportText.ClipboardText(ui.Strings, summary.Text, host.BugReportDetails));
+            var copied = host.CopyToClipboard(BugReportText.ClipboardText(ui.Strings, summary.Text, details));
             ShowStatus(copied ? "bugReport.copied" : "bugReport.copyFailed");
         }));
         buttons.Add(new Button(TextRef.Of("bugReport.openGitHub"), () =>
         {
-            var url = BugReportText.IssueUrl(ui.Strings, summary.Text, host.BugReportDetails);
+            var url = BugReportText.IssueUrl(ui.Strings, summary.Text, details);
             if (host.OpenInBrowser(url))
             {
                 ui.Windows.Close(window);
