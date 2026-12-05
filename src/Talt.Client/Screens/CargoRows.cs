@@ -94,7 +94,9 @@ internal static class CargoRows
         var expanded = false;
         var block = content.Add(new StackPanel(Orientation.Vertical) { Spacing = 1, VisibleWhen = visible });
         var row = block.Add(new StackPanel(Orientation.Horizontal) { Spacing = 6 });
-        row.Add(new Button(TextRef.Dynamic(() => expanded ? 1 : 0, _ => expanded ? "−" : "+"), () => expanded = !expanded)
+        row.Add(new Button(
+            TextRef.Dynamic(() => expanded ? 1 : 0, s => s.Get(expanded ? "info.cargo.collapse" : "info.cargo.expand")),
+            () => expanded = !expanded)
         {
             Style = ButtonStyle.Flat,
             MinWidth = 24,
