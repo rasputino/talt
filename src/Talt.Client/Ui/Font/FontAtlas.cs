@@ -93,12 +93,9 @@ internal sealed unsafe class FontAtlas
         }
 
         yield return 0x2122; // ™
-        yield return 0x2190; // ←
-        yield return 0x2191;
-        yield return 0x2192;
-        yield return 0x2193;
-        yield return 0x2212; // −
-        yield return 0x2715; // ✕ (when the font has it)
+        // The bundled Noto Sans subset has no minus sign (U+2212), arrows or ✕, and a request for a
+        // missing glyph would draw '?': interface text uses ASCII '-' for the minus and never relies
+        // on the other symbols. Do not add them here expecting the font to provide them.
     }
 
     /// <summary>Loads the embedded font and adds its glyphs to <paramref name="atlas"/>.</summary>

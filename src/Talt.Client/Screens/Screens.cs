@@ -43,6 +43,9 @@ internal interface IScreenHost
 
     void OpenKeyBindings();
 
+    /// <summary>Opens the bug report window (the report becomes a GitHub issue).</summary>
+    void OpenBugReport();
+
     /// <summary>Saves the settings and applies them at once (language, scale, display...).</summary>
     void ApplySettings();
 
@@ -119,6 +122,7 @@ internal sealed class MainMenuScreen : IScreen
         Buttons.Add(column.Add(MenuButton(new Button(TextRef.Of("menu.newGame"), _host.ShowNewGame))));
         Buttons.Add(column.Add(MenuButton(new Button(TextRef.Of("menu.loadGame"), _host.OpenLoadWindow) { Tooltip = TextRef.Of("menu.loadGame.tooltip") })));
         Buttons.Add(column.Add(MenuButton(new Button(TextRef.Of("menu.settings"), _host.OpenSettings) { ShortcutAction = "settings", Tooltip = TextRef.Of("menu.settings.tooltip") })));
+        Buttons.Add(column.Add(MenuButton(new Button(TextRef.Of("menu.reportBug"), _host.OpenBugReport) { Tooltip = TextRef.Of("menu.reportBug.tooltip") })));
         Buttons.Add(column.Add(MenuButton(new Button(TextRef.Of("menu.quit"), _host.Quit))));
         root.Add(new Label(TextRef.Of("menu.footer"), TextSize.Small)
         {

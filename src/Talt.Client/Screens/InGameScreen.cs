@@ -37,6 +37,7 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
     private readonly MapPicker _picker = new();
     private readonly PickContext _pickContext;
     private readonly TownLabels? _labels;
+    private readonly StationLabels? _stationLabels;
     private readonly DemandOverlay? _demandOverlay;
     private readonly NetworkOverlay? _networkOverlay;
     private bool _showLayerControls;
@@ -115,6 +116,8 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
         if (session.Simulation.Stations is not null)
         {
             _networkOverlay = new NetworkOverlay(session.Simulation);
+            _stationLabels = new StationLabels(session.Simulation.Stations, session.Simulation.Towns,
+                session.Heightmap, session.Construction.Player.Id, _labels);
         }
 
         _moneyTexts = new MoneyTexts(session.Heightmap);
@@ -262,11 +265,22 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
             {
                 Hovered = TownPick(labelTown); // A town's plate is in front of the world.
             }
+
+            var labelStation = _stationLabels?.StationUnder(cursor) ?? -1;
+            if (labelStation >= 0)
+            {
+                Hovered = StationPick(labelStation); // A station plate too.
+            }
         }
 
         if (_labels is not null && viewport.X >= 1 && viewport.Y >= 1)
         {
             _labels.Update(_camera.ViewProjection(viewport.X / viewport.Y), viewport, _camera.Position, _camera.Distance * 2.5f);
+        }
+
+        if (_stationLabels is not null && viewport.X >= 1 && viewport.Y >= 1)
+        {
+            _stationLabels.Update(_camera.ViewProjection(viewport.X / viewport.Y), viewport, _camera.Position, _camera.Distance * 2.5f);
         }
 
         if (_demandOverlay is not null && viewport.X >= 1 && viewport.Y >= 1)
@@ -424,6 +438,9 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
                 return true;
             case "finance":
                 OpenFinance();
+                return true;
+            case "flow":
+                OpenFlow();
                 return true;
             default:
                 return false;
@@ -758,6 +775,16 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
             new Vector3(cx - radius, ground, cz - radius), new Vector3(cx + radius + 1, ground + 0.5f, cz + radius + 1), 0f, town);
     }
 
+    /// <summary>A pick of a station from its plate, so clicking the name opens its window.</summary>
+    private PickResult StationPick(int stationId)
+    {
+        _session.Simulation.Stations!.TryGetCentre(stationId, out var cx, out var cz);
+        var ground = _session.Heightmap.Get(cx, cz);
+        var min = new Vector3(cx, ground, cz);
+        return new PickResult(PickKind.Station, cx, cz, ground, Talt.Core.Voxels.VoxelMaterial.Air, -1, -1,
+            min, min + new Vector3(1f, 1.3f, 1f), 0f, StationId: stationId);
+    }
+
     /// <summary>Drops the highlight of a demolished town building (the town window stays open).</summary>
     private void FollowSelectedTown()
     {
@@ -849,6 +876,11 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
         if (_labels is not null)
         {
             root.Add(_labels); // Town plates under every other HUD element (feature 008).
+        }
+
+        if (_stationLabels is not null)
+        {
+            root.Add(_stationLabels); // Station names and waiting cargo, after the town plates they avoid.
         }
 
         if (_demandOverlay is not null)
@@ -1078,6 +1110,19 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
         buttons.Add(new Button(TextRef.Of("map.routes"), () => overlay.Routes = !overlay.Routes) { IsSelected = () => overlay.Routes });
         buttons.Add(new Button(TextRef.Of("map.areas"), () => overlay.Areas = !overlay.Areas) { IsSelected = () => overlay.Areas });
         buttons.Add(new Button(TextRef.Of("map.traffic"), () => overlay.Traffic = !overlay.Traffic) { IsSelected = () => overlay.Traffic });
+        if (_stationLabels is { } stationLabels)
+        {
+            buttons.Add(new Button(TextRef.Of("map.stations"), () => stationLabels.ShowNames = !stationLabels.ShowNames)
+            {
+                IsSelected = () => stationLabels.ShowNames,
+                Tooltip = TextRef.Of("map.stations.tooltip"),
+            });
+            buttons.Add(new Button(TextRef.Of("map.stationCargo"), () => stationLabels.ShowCargo = !stationLabels.ShowCargo)
+            {
+                IsSelected = () => stationLabels.ShowCargo,
+                Tooltip = TextRef.Of("map.stationCargo.tooltip"),
+            });
+        }
         panel.Add(new Label(TextRef.Of("map.routing"), TextSize.Small) { VisibleWhen = () => overlay.Routes && overlay.Routing });
         panel.Add(new Label(TextRef.Of("map.routeGap"), TextSize.Small)
         {
@@ -1531,7 +1576,15 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
             }) { Style = ButtonStyle.Menu, TextSize = TextSize.Title });
         }
 
+        column.Add(new Button(TextRef.Of("pause.flow"), OpenFlow)
+        {
+            Style = ButtonStyle.Menu,
+            TextSize = TextSize.Title,
+            Tooltip = TextRef.Of("pause.flow.tooltip"),
+            ShortcutAction = "flow",
+        });
         column.Add(new Button(TextRef.Of("pause.settings"), _host.OpenSettings) { Style = ButtonStyle.Menu, TextSize = TextSize.Title });
+        column.Add(new Button(TextRef.Of("pause.reportBug"), _host.OpenBugReport) { Style = ButtonStyle.Menu, TextSize = TextSize.Title, Tooltip = TextRef.Of("menu.reportBug.tooltip") });
         column.Add(new Button(TextRef.Of("pause.mainMenu"), _host.ShowMainMenu) { Style = ButtonStyle.Menu, TextSize = TextSize.Title, Tooltip = TextRef.Of("pause.mainMenu.tooltip") });
         column.Add(new Button(TextRef.Of("pause.quit"), _host.Quit) { Style = ButtonStyle.Menu, TextSize = TextSize.Title });
         return overlay;
@@ -1884,6 +1937,17 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
 
     private void ShowTrainRenewalNotice(Talt.Core.Rails.TrainSystem trains, int id) =>
         ShowMessage(TextRef.Dynamic(() => 0, s => s.Format("vehicle.notice.renewaldue", ("vehicle", TrainTexts.Name(s, trains, id)))));
+
+    /// <summary>Opens (or focuses) the raw material → factory → destination diagram.</summary>
+    public void OpenFlow()
+    {
+        if (IsPauseMenuOpen)
+        {
+            ClosePauseMenu();
+        }
+
+        _host.Ui.Windows.Open(FlowWindow.Create(_session.Simulation.Content));
+    }
 
     /// <summary>Opens (or focuses) the finance window (feature 011, US4).</summary>
     public void OpenFinance()

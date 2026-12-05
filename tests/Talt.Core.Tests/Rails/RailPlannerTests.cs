@@ -282,6 +282,24 @@ public sealed class RailPlannerTests
     }
 
     [Fact]
+    public void TrackAcrossARiver_NamesTheRiverInsteadOfJustNoPath()
+    {
+        // Bug report: a free-drag track over a river was refused with "no path" and said nothing about the river.
+        var map = new TestMap();
+        for (var z = 0; z < map.Size; z++)
+        {
+            for (var x = 20; x <= 24; x++)
+            {
+                map.River(x, z, 7, 9);
+            }
+        }
+
+        var kit = new RailKit(map);
+
+        Assert.Equal(ConstructionReasons.River, kit.Track(10, 10, 40, 10).ReasonCode);
+    }
+
+    [Fact]
     public void GamesWithoutRailKeepTheirFingerprint()
     {
         var a = new RailKit();

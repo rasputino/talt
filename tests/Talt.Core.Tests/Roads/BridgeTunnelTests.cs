@@ -67,6 +67,23 @@ public class BridgeTunnelTests
     }
 
     [Fact]
+    public void RoadTool_NamesTheRiver_WhenTheCrossingIsTooWideToBridge()
+    {
+        var map = new TestMap();
+        for (var z = 0; z < map.Size; z++)
+        {
+            for (var x = 20; x <= 30; x++)
+            {
+                map.River(x, z, 7, 9);
+            }
+        }
+
+        var kit = new RoadKit(map, startYear: 1900);
+
+        Assert.Equal(ConstructionReasons.River, kit.Road(10, 10, 40, 10, "dirt").ReasonCode);
+    }
+
+    [Fact]
     public void BridgeLongerThanTheEraAllows_IsRefused()
     {
         var kit = new RoadKit(River(20, 40), startYear: 1900);

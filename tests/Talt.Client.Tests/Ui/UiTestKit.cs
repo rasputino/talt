@@ -98,6 +98,8 @@ internal sealed class FakeHost : IScreenHost
 
     public void OpenKeyBindings() => Calls.Add("keyBindings");
 
+    public void OpenBugReport() => Calls.Add("reportBug");
+
     public void OpenSaveWindow() => Calls.Add("save");
 
     public void OpenLoadWindow() => Calls.Add("load");
@@ -117,4 +119,38 @@ internal sealed class FakeHost : IScreenHost
     }
 
     public void Quit() => Calls.Add("quit");
+}
+
+/// <summary>A bug report host that records what the window copied and opened.</summary>
+internal sealed class FakeBugReportHost : IBugReportHost
+{
+    public FakeBugReportHost(UiContext ui, string? details = null)
+    {
+        Ui = ui;
+        BugReportDetails = details ?? "Version: test\nOS: test";
+    }
+
+    public UiContext Ui { get; }
+
+    public string BugReportDetails { get; }
+
+    public bool CopySucceeds { get; set; } = true;
+
+    public bool OpenSucceeds { get; set; } = true;
+
+    public string? Clipboard { get; private set; }
+
+    public string? OpenedUrl { get; private set; }
+
+    public bool CopyToClipboard(string text)
+    {
+        Clipboard = text;
+        return CopySucceeds;
+    }
+
+    public bool OpenInBrowser(string url)
+    {
+        OpenedUrl = url;
+        return OpenSucceeds;
+    }
 }

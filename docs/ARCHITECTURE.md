@@ -283,7 +283,7 @@ Design: `specs/007-roads/` (clarifications, research R1–R12, data model, contr
 - **Road tool** (research R4): weighted A* over (tile, arrival direction) states inside the bounding box of
   the two ends plus 48 tiles; costs prefer straight lines, reuse of roads, few turns and ramps; short bridges
   over water are found automatically; when no path exists the first obstacle on the straight line is named
-  (too steep, water, industry, motorway...). Buffers are reused: a preview allocates nothing.
+  (too steep, water, a river, industry, motorway...). Buffers are reused: a preview allocates nothing.
 - **Structures.** Bridges: straight, ends on land at the same height, deck one step above, anything not
   higher than the ends below (roads keep working underneath), span limited by era (8 / 16 / 32 tiles).
   Tunnels: straight from a hillside to the first tile at the same height, up to 64 tiles. Motorways: two
@@ -410,6 +410,14 @@ player only transports it. Everything is data-driven (constitution VII).
   `IndustryPickLayer` (priority 75) picks industries, and the information window shows production,
   acceptance, recipes, waiting/pending cargo, cargo properties and last month's delivered/shipped
   amounts. Final models are feature 018.
+- **Production flow diagram**: `MaterialFlow.FromContent` derives a presentation-only graph from
+  `cargo.json` and `industries.json`: raw materials from production entries, factories from recipes
+  (staged by how many factory layers feed them), and final destinations from towns (goods and food)
+  and industries that accept cargo without a recipe. Edges carry the cargo id, so the client can
+  colour them and mark factory outputs nothing accepts. `Screens/FlowWindow.cs` draws the three
+  columns with a cached layout and cached localized text (no allocation per frame); the pause menu and
+  the F6 action open it. It has no simulation state, so recorded sessions and fingerprints are
+  unaffected.
 
 Measured on the development machine (AMD Ryzen 7 160, 8 cores / 16 threads, 4096 × 4096 map, about
 1 000 industries, `IndustryBenchmarks`, short job, 2026-11-23):
@@ -585,7 +593,10 @@ the consumers around them. Spec and design: `specs/010-stations-cargo/` (researc
   preview adds the catchment tiles (`PreviewBoxes.AppendArea`) and "Receives … / Accepts …" to the cursor label;
   placeholder boxes (`StationPlaceholders`) are appended to the industry placeholder instances (no new renderer;
   feature 018 replaces them); `StationPickLayer` (priority 80) and `StationWindow` (cargo table, catchment toggle
-  through `GameSession.ToggleCatchment`, rename field).
+  through `GameSession.ToggleCatchment`, rename field). `StationLabels` projects the player's stations and draws up
+  to 64 name plates, yielding to town plates and to one another; the Map layers panel toggles the names and an
+  optional waiting-cargo line ("24 Passengers · 3 Mail", one group figure at the group's key station). Both texts
+  are cached per day and language, and clicking a plate opens the station window.
 
 ### Station numbers
 
@@ -1014,8 +1025,9 @@ Specs in `specs/015-railways/` (spec with five clarifications, plan, research R1
   snaps a fixed drag's end onto its line (`PathOptions.Snap`, nearest tile, kept on the map) for both preview and
   release. `buildRail` and `buildRoad` carry `PathOptions` as optional JSON fields (`direction`, `freeTurns`) written
   only when not default, so recorded sessions and their goldens are unchanged. In the planners a fixed direction allows
-  only that step, so the plan is one straight run or is refused (the rail planner names the first obstacle, the road
-  planner's existing failure walk does the same); free turns make a 90° turn cost a 45° one and a diagonal a little more
+  only that step, so the plan is one straight run or is refused (the rail planner names the first obstacle in a fixed
+  run, and a free path that finds no route walks the straight line between the ends and names what blocks it, as the
+  road planner does; a river becomes its own reason); free turns make a 90° turn cost a 45° one and a diagonal a little more
   than two grid steps, with a plain grid-distance heuristic, so the route is an L instead of a diagonal or staircase.
   The window warns that corners slow trains to `sharpCorners.speedKmh` (or that the rules turned corners off); road
   vehicles already slow on 90° turns (`vehicles.json` `curveSpeedPercent`), so roads needed no new limit. The motorway
@@ -1628,6 +1640,16 @@ The client draws its own interface on top of the world (research in `specs/005-u
 - **Settings**: `PlayerSettings` reads each property on its own (invalid values fall back alone and are
   reported once), saves after every change through a temporary file, and keeps the feature 001 file.
   Version 7 adds the visual options (trees, buildings and decoration: normal, see-through or hidden).
+- **Bug reports**: the main menu and the pause menu open `BugReportWindow`
+  (`Screens/BugReportWindow.cs`). `BugReportText` builds a localized Markdown body from the summary
+  and from the technical details `GameWindow.BugReportDetails` collects (build version, OS and
+  runtime, GPU adapter, window and interface scale, language, graphics preset, map code and in-game
+  date and tick; never player names, save paths or save files). The game sends nothing: **Open GitHub
+  issue** launches `https://github.com/rasputino/talt/issues/new` with the title, body and `bug` label
+  prefilled, and **Copy report** is the fallback when the browser or the clipboard is unavailable.
+  There is no token, HTTP client or telemetry in the client; the player reviews the report in the
+  window and submits it on GitHub. `.github/ISSUE_TEMPLATE/bug_report.yml` is the same form for
+  reports filed outside the game.
 
 **New-game screen and map generation (T069, after feature 004):** `DefaultNewGameOptionsSource` is bound
 to 004's `MapSettings`: width and depth (256–4096), roughness, maximum height, water and sea level as

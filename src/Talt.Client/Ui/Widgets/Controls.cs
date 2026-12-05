@@ -433,6 +433,9 @@ internal sealed class ScrollArea : Widget
     /// <summary>Scrolled distance in framebuffer pixels.</summary>
     public float Offset => _offset;
 
+    /// <summary>Scrolls back to the top, for content that changed underneath.</summary>
+    public void ScrollToTop() => _offset = 0;
+
     /// <summary>Largest scroll offset: the part of the content that hangs below the area.</summary>
     public float MaxOffset => MathF.Max(0, _contentHeight - Bounds.Height);
 

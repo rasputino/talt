@@ -88,6 +88,10 @@ public sealed partial class RailPlanner
             {
                 ExplainStraight(start, goal, _fixedStep);
             }
+            else
+            {
+                ExplainFailure(start, goal);
+            }
 
             Refuse(goal, ConstructionReasons.NoPath);
             return;
@@ -324,11 +328,46 @@ public sealed partial class RailPlanner
         {
             if (!TerrainAllows(tile, step, out var next))
             {
-                Refuse(next >= 0 ? next : tile, next >= 0 && IsWater(next) ? ConstructionReasons.Water : ConstructionReasons.TooSteep);
+                Refuse(next >= 0 ? next : tile, next >= 0 && IsWater(next) ? WaterReason(next) : ConstructionReasons.TooSteep);
                 return;
             }
 
             if (EnterBlocker(next, step, next == goal) is { } blocker)
+            {
+                Refuse(next, blocker);
+                return;
+            }
+
+            tile = next;
+        }
+    }
+
+    /// <summary>
+    /// When no free path exists, names the first obstacle on the straight line between the ends (a river, water,
+    /// a hill, an industry, someone else's track...), so the player knows what to fix; "no path" otherwise.
+    /// </summary>
+    private void ExplainFailure(int start, int goal)
+    {
+        var width = Width;
+        var tile = start;
+        var guard = width + _map.Depth;
+        while (tile != goal && guard-- > 0)
+        {
+            var d = Dir8.Octant((goal % width) - (tile % width), (goal / width) - (tile / width));
+            var next = Neighbour(tile, d);
+            if (next < 0)
+            {
+                Refuse(tile, ConstructionReasons.NoPath);
+                return;
+            }
+
+            if (!TerrainAllows(tile, d, out _))
+            {
+                Refuse(next, IsWater(next) ? WaterReason(next) : ConstructionReasons.TooSteep);
+                return;
+            }
+
+            if (EnterBlocker(next, d, next == goal) is { } blocker)
             {
                 Refuse(next, blocker);
                 return;

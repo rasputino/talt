@@ -144,18 +144,19 @@ public class NewGameOptionsTests
 public class MainMenuTests
 {
     [Fact]
-    public void Menu_OffersTheFourEntries_LoadOpensTheCatalog()
+    public void Menu_OffersTheFiveEntries_LoadOpensTheCatalog()
     {
         var ui = UiTestKit.CreateContext();
         var host = new FakeHost(ui);
         var menu = new MainMenuScreen(host);
-        Assert.Equal(4, menu.Buttons.Count);
+        Assert.Equal(5, menu.Buttons.Count);
         Assert.True(menu.Buttons[1].Enabled);
         Assert.NotNull(menu.Buttons[1].Tooltip);
         menu.Buttons[0].Click();
         menu.Buttons[1].Click();
         menu.Buttons[3].Click();
-        Assert.Equal(["newGame", "load", "quit"], host.Calls);
+        menu.Buttons[4].Click();
+        Assert.Equal(["newGame", "load", "reportBug", "quit"], host.Calls);
     }
 }
 
@@ -236,6 +237,27 @@ public class InGameScreenTests
         Assert.True(trees.Bounds.Width > 0 && trees.Bounds.Height > 0);
         Assert.True(trees.Bounds.X + trees.Bounds.Width <= host.Ui.ViewportSize.X, $"{trees.Bounds} of {host.Ui.ViewportSize}");
         Assert.Contains("Trees: normal", trees.Text!.Resolve(host.Ui));
+    }
+
+    [Fact]
+    public void MapLayers_ToggleStationNamesAndWaitingCargo()
+    {
+        var (screen, _, host) = Create();
+        host.Ui.Layout();
+        screen.HudButtons.First(b => b.Tooltip?.Key == "map.layers.tooltip").Click();
+        host.Ui.Layout();
+        var labels = UiTestKit.Walk(screen.Root).OfType<StationLabels>().Single();
+        var names = UiTestKit.Walk(screen.Root).OfType<Button>().Single(b => b.Text?.Key == "map.stations");
+        var cargo = UiTestKit.Walk(screen.Root).OfType<Button>().Single(b => b.Text?.Key == "map.stationCargo");
+        Assert.True(names.Visible);
+        Assert.True(cargo.Visible);
+        Assert.True(labels.ShowNames);
+        Assert.False(labels.ShowCargo);
+
+        names.Click();
+        cargo.Click();
+        Assert.False(labels.ShowNames);
+        Assert.True(labels.ShowCargo);
     }
 
     [Fact]
