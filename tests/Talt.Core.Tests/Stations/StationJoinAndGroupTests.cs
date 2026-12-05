@@ -31,6 +31,21 @@ public sealed class StationJoinAndGroupTests
     }
 
     [Fact]
+    public void PieceKinds_ListEveryKindJoinedIntoTheStation()
+    {
+        var kit = Street();
+        Assert.True(kit.Build("bus-bay", 15, 21).Succeeded);
+        var slot = kit.Stations.SlotOf(kit.StationAt(15, 21));
+        Assert.Equal(1 << (int)StationPieceKind.Bus, kit.Stations.PieceKindsAt(slot));
+
+        Assert.True(kit.Build("truck-bay", 16, 21).Succeeded);
+        Assert.Equal((1 << (int)StationPieceKind.Bus) | (1 << (int)StationPieceKind.Truck), kit.Stations.PieceKindsAt(slot));
+
+        Assert.True(kit.Warehouse("small", 30, 21).Succeeded, kit.Last.ReasonCode);
+        Assert.Equal(0, kit.Stations.PieceKindsAt(kit.Stations.SlotOf(kit.StationAt(30, 21))));
+    }
+
+    [Fact]
     public void PieceTouchingTwoStations_IsRefused()
     {
         var kit = Street();

@@ -609,7 +609,9 @@ the consumers around them. Spec and design: `specs/010-stations-cargo/` (researc
   through `GameSession.ToggleCatchment`, rename field). `StationLabels` projects the player's stations and draws up
   to 64 name plates, yielding to town plates and to one another; the Map layers panel toggles the names and an
   optional waiting-cargo line ("24 Passengers · 3 Mail", one group figure at the group's key station). Both texts
-  are cached per day and language, and clicking a plate opens the station window.
+  are cached per day and language, and clicking a plate opens the station window. Before the name, a plate shows
+  one font-sized icon per piece kind joined into the station (`StationRegistry.PieceKindsAt`: bus stop, truck stop,
+  rail, dock, airport; warehouses show the warehouse icon), cached with the texts.
 
 ### Station numbers
 

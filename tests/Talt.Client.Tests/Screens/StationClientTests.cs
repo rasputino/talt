@@ -226,6 +226,23 @@ public class StationClientTests
     }
 
     [Fact]
+    public void StationLabels_ShowOneExistingIconPerStationKind()
+    {
+        var (session, _) = Game.Value;
+        var stations = session.Simulation.Stations!;
+        var ui = Talt.Client.Tests.Ui.UiTestKit.CreateContext();
+        for (var bit = 0; bit <= Enum.GetValues<StationPieceKind>().Length; bit++)
+        {
+            Assert.True(ui.Icons.Contains(StationLabels.IconName(bit)), StationLabels.IconName(bit));
+        }
+
+        for (var slot = 0; slot < stations.Count; slot++)
+        {
+            Assert.NotEqual(0, StationLabels.IconKinds(stations, slot));
+        }
+    }
+
+    [Fact]
     public void StationLabels_SummariseTheCargoWaitingInBothLanguages()
     {
         // The debug service marks the seeded stations served, so town and industry cargo reaches them.

@@ -280,6 +280,25 @@ public sealed partial class StationRegistry : IStateHashable, IProductionSink
         }
     }
 
+    /// <summary>
+    /// Bit set of the piece kinds a station is made of (bit = <see cref="StationPieceKind"/>): a station joined from
+    /// bus stops, truck stops and platforms has several. 0 for warehouses. Walks the station's tiles; allocates nothing.
+    /// </summary>
+    public int PieceKindsAt(int slot)
+    {
+        var kinds = 0;
+        foreach (var tile in _tiles[slot])
+        {
+            var type = _pieces[tile].Type;
+            if (type != WarehousePiece)
+            {
+                kinds |= 1 << (int)Rules.Pieces[type].Kind;
+            }
+        }
+
+        return kinds;
+    }
+
     private static int PackCentre(int x, int z) => (z << 16) | x;
 
     /// <summary>The station with a tile on (x, z).</summary>

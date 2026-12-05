@@ -16,7 +16,9 @@ namespace Talt.Client.Screens;
 /// Every frame <see cref="Update"/> projects the stations near the camera; <see cref="DrawSelf"/> then places at
 /// most <see cref="MaxLabels"/> plates, skipping any that would cover a town plate or another station plate.
 /// Names and cargo texts are cached per day and rebuilt only when the station set, the language or the day
-/// changes. Cargo is a group figure, so it is shown once per group, at the group's key station.
+/// changes. Cargo is a group figure, so it is shown once per group, at the group's key station. Before the name,
+/// one font-sized icon per piece kind the station is made of (bus stop, truck stop, rail, dock, airport, or a
+/// warehouse) shows at a glance what was joined into it.
 /// </summary>
 internal sealed class StationLabels : Widget
 {
@@ -27,6 +29,11 @@ internal sealed class StationLabels : Widget
 
     /// <summary>Height of the plate's anchor above the station centre's ground (world units).</summary>
     private const float AnchorHeight = 7f;
+
+    /// <summary>Icon of each <see cref="StationPieceKind"/>, in bit order.</summary>
+    private static readonly string[] PieceKindIcons = ["busStop", "truckStop", "railStation", "dock", "smallAirport"];
+
+    private const string WarehouseIcon = "warehouse";
 
     private readonly StationRegistry _stations;
     private readonly TownRegistry? _towns;
@@ -40,6 +47,7 @@ internal sealed class StationLabels : Widget
     private bool[] _visible;
     private string?[] _name;
     private string?[] _cargo;
+    private int[] _kinds;
     private bool[] _textReady;
     private Strings? _textStrings;
     private int _textDay = -1;
@@ -66,6 +74,7 @@ internal sealed class StationLabels : Widget
         _visible = new bool[capacity];
         _name = new string?[capacity];
         _cargo = new string?[capacity];
+        _kinds = new int[capacity];
         _textReady = new bool[capacity];
     }
 
@@ -80,6 +89,16 @@ internal sealed class StationLabels : Widget
 
     /// <summary>The waiting-cargo line of a station, for tests; null when none waits there.</summary>
     internal string? CargoLine(Strings strings, int stationId) => CargoText(strings, stationId);
+
+    /// <summary>
+    /// Bit set of the icons on a station's plate: bits 0–4 the <see cref="StationPieceKind"/>s of its pieces, bit 5
+    /// a warehouse. Never 0 for a station that exists.
+    /// </summary>
+    internal static int IconKinds(StationRegistry stations, int slot) =>
+        stations.KindAt(slot) == StationKind.Warehouse ? 1 << PieceKindIcons.Length : stations.PieceKindsAt(slot);
+
+    /// <summary>Icon name of bit <paramref name="bit"/> of <see cref="IconKinds"/>.</summary>
+    internal static string IconName(int bit) => bit < PieceKindIcons.Length ? PieceKindIcons[bit] : WarehouseIcon;
 
     /// <summary>
     /// Projects the centres of the player's stations for this frame (framebuffer pixels). Stations beyond the fog
@@ -144,6 +163,8 @@ internal sealed class StationLabels : Widget
         var gap = 1f * ui.Scale;
         var padX = 6f * ui.Scale;
         var padY = 2f * ui.Scale;
+        var icon = MathF.Round(nameSize);
+        var iconGap = MathF.Round(2f * ui.Scale);
         var theme = ui.Theme;
         for (var order = 0; order < _orderCount; order++)
         {
@@ -166,8 +187,10 @@ internal sealed class StationLabels : Widget
                 continue;
             }
 
+            var icons = name is null ? 0 : System.Numerics.BitOperations.PopCount((uint)_kinds[slot]);
+            var iconsWidth = icons * (icon + iconGap);
             var width = MathF.Ceiling(MathF.Max(
-                name is null ? 0f : TextLayout.Measure(ui.Font, name, nameSize),
+                name is null ? 0f : iconsWidth + TextLayout.Measure(ui.Font, name, nameSize),
                 cargo is null ? 0f : TextLayout.Measure(ui.Font, cargo, cargoSize))) + (2 * padX);
             var height = (2 * padY)
                 + (name is null ? 0f : nameLine)
@@ -191,7 +214,16 @@ internal sealed class StationLabels : Widget
             var textY = rect.Y + padY;
             if (name is not null)
             {
-                list.AddText(ui.Font, name, new Vector2(rect.X + padX, textY), nameSize, theme.Text);
+                var x = rect.X + padX;
+                var iconY = MathF.Round(textY + ((nameLine - icon) / 2f));
+                for (var kinds = _kinds[slot]; kinds != 0; kinds &= kinds - 1)
+                {
+                    var bit = System.Numerics.BitOperations.TrailingZeroCount(kinds);
+                    list.AddIcon(ui.Icons.Get(IconName(bit)), new RectF(x, iconY, icon, icon), UiColor.White);
+                    x += icon + iconGap;
+                }
+
+                list.AddText(ui.Font, name, new Vector2(x, textY), nameSize, theme.Text);
                 textY += nameLine + gap;
             }
 
@@ -219,6 +251,7 @@ internal sealed class StationLabels : Widget
         Array.Resize(ref _visible, capacity);
         Array.Resize(ref _name, capacity);
         Array.Resize(ref _cargo, capacity);
+        Array.Resize(ref _kinds, capacity);
         Array.Resize(ref _textReady, capacity);
         _orderVersion = -1;
         _textVersion = -1;
@@ -271,6 +304,7 @@ internal sealed class StationLabels : Widget
         var stationId = _stations.IdAt(slot);
         _name[slot] = StationWindow.Name(strings, _stations, _towns, stationId);
         _cargo[slot] = CargoText(strings, stationId);
+        _kinds[slot] = IconKinds(_stations, slot);
     }
 
     /// <summary>
