@@ -203,10 +203,39 @@ public sealed partial class StationRegistry
         var joinSlot = join >= 0 ? SlotOf(join) : -1;
         var categories = piece.CategoryMask | (joinSlot >= 0 ? _categories[joinSlot] : 0);
         var radius = Math.Max(piece.CatchmentRadius, joinSlot >= 0 ? _radius[joinSlot] : 0);
-        var x0 = x - piece.CatchmentRadius;
-        var z0 = z - piece.CatchmentRadius;
-        var x1 = xEnd + piece.CatchmentRadius;
-        var z1 = zEnd + piece.CatchmentRadius;
+        PreviewRegion(joinSlot, radius, piece.CatchmentRadius, categories, x, z, xEnd, zEnd, into);
+        into.JoinStationId = join;
+    }
+
+    /// <summary>
+    /// The catchment preview of a dock or airport footprint (feature 021): their station joins no other, so it is
+    /// the footprint grown by the piece's catchment radius, with the cargo the new station would receive and accept.
+    /// </summary>
+    public void PreviewTerminal(int typeIndex, int x, int z, int xEnd, int zEnd, CatchmentPreview into)
+    {
+        ArgumentNullException.ThrowIfNull(into);
+        into.Reset();
+        if (!_map.Contains(x, z) || (uint)typeIndex >= (uint)Rules.Pieces.Count)
+        {
+            return;
+        }
+
+        EnsureCoverage();
+        var piece = Rules.Pieces[typeIndex];
+        PreviewRegion(-1, piece.CatchmentRadius, piece.CatchmentRadius, piece.CategoryMask, x, z, xEnd, zEnd, into);
+    }
+
+    /// <summary>
+    /// The tiles and cargo of a preview region: the rectangle grown by <paramref name="pieceRadius"/>, plus the
+    /// catchment of the station a new piece would join when there is one.
+    /// </summary>
+    private void PreviewRegion(int joinSlot, int radius, int pieceRadius, int categories,
+        int x, int z, int xEnd, int zEnd, CatchmentPreview into)
+    {
+        var x0 = x - pieceRadius;
+        var z0 = z - pieceRadius;
+        var x1 = xEnd + pieceRadius;
+        var z1 = zEnd + pieceRadius;
         if (joinSlot >= 0)
         {
             x0 = Math.Min(x0, _x0[joinSlot] - radius);
@@ -224,8 +253,8 @@ public sealed partial class StationRegistry
         {
             for (var tx = into.X0; tx <= into.X1; tx++)
             {
-                var inNew = tx >= x - piece.CatchmentRadius && tx <= xEnd + piece.CatchmentRadius
-                    && tz >= z - piece.CatchmentRadius && tz <= zEnd + piece.CatchmentRadius;
+                var inNew = tx >= x - pieceRadius && tx <= xEnd + pieceRadius
+                    && tz >= z - pieceRadius && tz <= zEnd + pieceRadius;
                 if (!inNew && (joinSlot < 0 || !InCatchmentSlot(joinSlot, tx, tz)))
                 {
                     continue;
@@ -261,7 +290,6 @@ public sealed partial class StationRegistry
 
         into.Receives = supplies;
         into.Accepts = accepts;
-        into.JoinStationId = join;
     }
 
     private void InitCoverage()

@@ -95,6 +95,34 @@ public class StationClientTests
     }
 
     [Fact]
+    public void TerminalTools_PreviewTheWholeStationCatchment()
+    {
+        // Regression: placing a dock showed only its tile, never the area of influence it would cover.
+        var (session, _) = Game.Value;
+        var state = session.Construction;
+        var stations = session.Simulation.Stations!;
+        var plan = new ConstructionPlan();
+        var preview = new CatchmentPreview();
+
+        plan.Area = new TileRect(60, 60, 60, 60);
+        plan.HasArea = true;
+        Assert.True(ToolCatchment.TryPreview(ConstructionTool.All.Single(t => t.Id == "dock"), state, stations, plan, preview));
+        var dock = stations.Rules.Pieces[stations.Rules.FindPiece(StationPieceKind.Dock, StationPieceForm.Terminal)];
+        Assert.Equal((1 + (2 * dock.CatchmentRadius)) * (1 + (2 * dock.CatchmentRadius)), preview.Tiles.Count);
+        Assert.Equal(-1, preview.JoinStationId);
+        Assert.True(dock.CategoryMask > 0);
+
+        plan.Area = new TileRect(100, 100, 104, 102);
+        Assert.True(ToolCatchment.TryPreview(ConstructionTool.All.Single(t => t.Id == "smallAirport"), state, stations, plan, preview));
+        var airport = stations.Rules.Pieces[stations.Rules.FindPiece(StationPieceKind.Airport, StationPieceForm.Terminal)];
+        Assert.Equal((5 + (2 * airport.CatchmentRadius)) * (3 + (2 * airport.CatchmentRadius)), preview.Tiles.Count);
+
+        // Canals and locks are terminal tools too, but they build no station.
+        Assert.False(ConstructionTool.All.Single(t => t.Id == "canal").IsStationTerminal);
+        Assert.False(ConstructionTool.All.Single(t => t.Id == "lock").IsStationTerminal);
+    }
+
+    [Fact]
     public void Placeholders_HaveBoxesForEveryPiece()
     {
         var (session, _) = Game.Value;

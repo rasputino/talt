@@ -1427,24 +1427,8 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
             {
                 _previewBoxes.Build(_tools.Preview, _tools.PreviewResult.Succeeded, state.Map, _host.Ui.Theme,
                     _tools.Active?.Removes == true, IsPathPreview(_tools.Active));
-                if (stations is not null && _tools.Active == ConstructionTool.RailStation && _tools.Preview.HasArea)
+                if (ToolCatchment.TryPreview(_tools.Active, state, stations, _tools.Preview, _catchment))
                 {
-                    // Feature 015: the catchment of the whole platform rectangle.
-                    var area = _tools.Preview.Area;
-                    var type = stations.Rules.FindPiece(Talt.Core.Stations.StationPieceKind.Rail, Talt.Core.Stations.StationPieceForm.Platform);
-                    stations.PreviewArea(state.Player.Id, type, area.X0, area.Z0, area.X1, area.Z1, _catchment);
-                    _previewBoxes.AppendArea(_catchment.Tiles, state.Map, _host.Ui.Theme);
-                }
-                else if (stations is not null && _tools.Active is { IsStation: true, Removes: false } tool && _tools.Preview.HasArea)
-                {
-                    // Feature 010 (FR-011): the catchment and the cargo the placement would receive and accept.
-                    var area = _tools.Preview.Area;
-                    var warehouse = tool == ConstructionTool.Warehouse;
-                    var kind = tool == ConstructionTool.BusStop ? Talt.Core.Stations.StationPieceKind.Bus : Talt.Core.Stations.StationPieceKind.Truck;
-                    var type = warehouse
-                        ? StationToolOptions.SizeIndex(stations.Rules)
-                        : Talt.Core.Stations.StationPlanner.ChoosePiece(state, kind, area.X0, area.Z0);
-                    stations.PreviewCatchment(state.Player.Id, warehouse, type, area.X0, area.Z0, _catchment);
                     _previewBoxes.AppendArea(_catchment.Tiles, state.Map, _host.Ui.Theme);
                 }
             }
@@ -1546,7 +1530,8 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
         var text = _tools.PreviewResult.Succeeded || reason is null
             ? cost
             : s.Format("construction.costAndReason", ("cost", cost), ("reason", s.Get($"construction.reason.{reason}")));
-        if ((_tools.Active is { IsStation: true, Removes: false } && _tools.Active != ConstructionTool.Warehouse) || _tools.Active == ConstructionTool.RailStation)
+        if ((_tools.Active is { IsStation: true, Removes: false } && _tools.Active != ConstructionTool.Warehouse)
+            || _tools.Active == ConstructionTool.RailStation || _tools.Active is { IsStationTerminal: true })
         {
             // Feature 010 (US1): what the station would receive and accept.
             var content = _session.Simulation.Content;
