@@ -1626,6 +1626,8 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
                 {
                     _selected = PickResult.None;
                 }
+
+                EndPickModesFor(new VehicleRef(FleetKind.Road, vehicleId));
             };
         }
     }
@@ -1635,14 +1637,19 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
     {
         if (_session.Simulation.Intermodal?.Find(vehicleId) is not null)
         {
-            var window = _host.Ui.Windows.Open(TerminalWindows.Vehicle(this, vehicleId));
-            window.Closed += _ =>
+            var window = TerminalWindows.Vehicle(this, vehicleId);
+            if (_host.Ui.Windows.Open(window) == window)
             {
-                if (_selected.Kind == PickKind.IntermodalVehicle && _selected.VehicleId == vehicleId)
+                window.Closed += _ =>
                 {
-                    _selected = PickResult.None;
-                }
-            };
+                    if (_selected.Kind == PickKind.IntermodalVehicle && _selected.VehicleId == vehicleId)
+                    {
+                        _selected = PickResult.None;
+                    }
+
+                    EndPickModesFor(new VehicleRef(FleetKind.Intermodal, vehicleId));
+                };
+            }
         }
     }
 
@@ -1650,7 +1657,11 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
     {
         if (_session.Simulation.Trains is not null)
         {
-            _host.Ui.Windows.Open(TrainWindow.Create(this, trainId));
+            var window = TrainWindow.Create(this, trainId);
+            if (_host.Ui.Windows.Open(window) == window)
+            {
+                window.Closed += _ => EndPickModesFor(new VehicleRef(FleetKind.Train, trainId));
+            }
         }
     }
 
@@ -1812,6 +1823,18 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
         _pickDestinationsFor = null;
         _copyPickFor = null;
         _pickInsertAt = -1;
+    }
+
+    /// <summary>
+    /// Ends a map-pick mode working on <paramref name="vehicle"/>: closing a vehicle's window cancels the actions on
+    /// that vehicle (adding destinations, or copying destinations to it).
+    /// </summary>
+    internal void EndPickModesFor(VehicleRef vehicle)
+    {
+        if (_pickDestinationsFor == vehicle || _copyPickFor == vehicle)
+        {
+            EndPickModes();
+        }
     }
 
     private long PickHintVersion() =>

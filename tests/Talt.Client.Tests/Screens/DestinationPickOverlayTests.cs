@@ -58,6 +58,32 @@ public sealed class DestinationPickOverlayTests
     }
 
     [Fact]
+    public void ClosingTheVehicleWindow_EndsAddingDestinationsToThatVehicle()
+    {
+        var session = new GameSession(GameSetup.Create(new NewGameOptions(ChunksPerSide: 8, VehicleCount: 0,
+            Seed: 7, SeedStations: 4, SeedVehicles: 2)), new SessionOptions(), true);
+        session.Simulation.ProcessPendingCommands();
+        var vehicles = session.RoadVehicles!;
+        var first = vehicles.IdAt(0);
+        var second = vehicles.IdAt(1);
+        var ui = UiTestKit.CreateContext();
+        var screen = new InGameScreen(new FakeHost(ui), session, new OrbitCamera { Distance = 40 }, _ => false);
+        ui.Screen = screen.Root;
+
+        screen.OpenVehicle(first);
+        screen.OpenVehicle(second);
+        var firstWindow = ui.Windows.FindByKey($"vehicle:{first}")!;
+        var secondWindow = ui.Windows.FindByKey($"vehicle:{second}")!;
+
+        screen.ToggleDestinationPick(new VehicleRef(FleetKind.Road, first), -1);
+        ui.Windows.Close(secondWindow); // Another vehicle's window: the mode stays.
+        Assert.True(screen.IsPickingDestinations(new VehicleRef(FleetKind.Road, first)));
+
+        ui.Windows.Close(firstWindow);
+        Assert.False(screen.IsPickMode);
+    }
+
+    [Fact]
     public void AddMode_DoesNotHighlightStationsTheVehicleCannotServe()
     {
         var session = new GameSession(GameSetup.Create(new NewGameOptions(ChunksPerSide: 8, VehicleCount: 0,
