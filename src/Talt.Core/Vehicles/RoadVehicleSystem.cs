@@ -408,6 +408,9 @@ public sealed partial class RoadVehicleSystem : IStateHashable, IVehicleOccupanc
     /// <summary>Use <c>heights</c> instead of the ground (bridges).</summary>
     public const byte PoseHeight = 8;
 
+    /// <summary>Flags of a tile that may carry a bridge surface (a ramp or the deck); see <see cref="BridgeRules"/>.</summary>
+    private const RoadFeatures BridgeSurface = RoadFeatures.BridgeEnd | RoadFeatures.OverBridgeX | RoadFeatures.OverBridgeZ;
+
     private void WritePose(int v, VehiclePose[] poses, float[] heights, byte[] flags)
     {
         ref readonly var h = ref _hot[v];
@@ -439,12 +442,13 @@ public sealed partial class RoadVehicleSystem : IStateHashable, IVehicleOccupanc
             f |= PoseElectric;
         }
 
-        var piece = _roads.PieceAt(tile);
-        var features = piece.Flags;
-        var span = piece.Span;
-        var longLink = (features & RoadFeatures.LongLinkEnd) != 0 && piece.LongDir == dir + 1;
+        // Only the flag byte for ordinary tiles: the full piece is read just on long-link ends (benchmarked, see the pose
+        // copy notes in ARCHITECTURE.md; vehicles are in slot order, so each tile read is likely a cache miss).
+        var features = _roads.FlagsAt(tile);
+        var longLink = (features & RoadFeatures.LongLinkEnd) != 0 && _roads.PieceAt(tile).LongDir == dir + 1;
         if (longLink && (features & RoadFeatures.TunnelPortal) != 0)
         {
+            var span = _roads.PieceAt(tile).Span;
             if (along > 0.5f && along < span - 0.5f)
             {
                 f &= unchecked((byte)~PoseVisible); // Inside the tunnel.
@@ -453,8 +457,16 @@ public sealed partial class RoadVehicleSystem : IStateHashable, IVehicleOccupanc
         else
         {
             // The surface follows the bridge end ramps and the deck, so the vehicle climbs with the bridge.
-            var deck = longLink && (features & RoadFeatures.BridgeEnd) != 0 ? _state.Map.Heights[tile] + 1f : (float?)null;
-            if (BridgeRules.TryRoadSurfaceHeight(_roads, _state.Map, position.X, position.Y, deck, out var surface))
+            // Only a tile with bridge flags can have a surface; the tile under the vehicle is usually its lane's tile, whose
+            // flags are already read, so the neighbour's byte is read only past the tile's edge.
+            var map = _state.Map;
+            var deck = longLink && (features & RoadFeatures.BridgeEnd) != 0 ? map.Heights[tile] + 1f : (float?)null;
+            var under = map.Index(
+                Math.Clamp((int)MathF.Floor(position.X), 0, map.Width - 1),
+                Math.Clamp((int)MathF.Floor(position.Y), 0, map.Depth - 1));
+            var underFlags = under == tile ? features : _roads.FlagsAt(under);
+            if ((underFlags & BridgeSurface) != 0
+                && BridgeRules.TryRoadSurfaceHeight(_roads, map, position.X, position.Y, deck, out var surface))
             {
                 f |= PoseHeight;
                 heights[v] = surface;

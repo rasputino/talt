@@ -611,8 +611,8 @@ public sealed partial class TrainSystem : IStateHashable, IRailOccupancy, ILevel
                     CornerPoint(from, train.StepDir(i - 1), dir, t + 0.5f, ref x, ref z, ref dx, ref dz);
                 }
 
-                var fromPiece = _rails.PieceAt(from);
-                var deck = _rails.IsLongLink(from, dir) && fromPiece.IsBridgeEnd ? _state.Map.Heights[from] + 1f : (float?)null;
+                var deck = _rails.IsLongLink(from, dir) && (_rails.FlagsAt(from) & RailFeatures.BridgeEnd) != 0
+                    ? _state.Map.Heights[from] + 1f : (float?)null;
                 y = TrackHeight(x, z, deck);
                 return true;
             }
@@ -629,19 +629,23 @@ public sealed partial class TrainSystem : IStateHashable, IRailOccupancy, ILevel
     /// edge, half way up at the centre. Interpolating between tile centres instead put trains half a level inside ramps
     /// (playtest 2026-12-01).
     /// </summary>
+    /// <summary>Flags of a tile that may carry a bridge surface (a ramp or the deck); see <see cref="BridgeRules"/>.</summary>
+    private const RailFeatures BridgeSurface = RailFeatures.BridgeEnd | RailFeatures.OverBridgeX | RailFeatures.OverBridgeZ;
+
     private float TrackHeight(float x, float z, float? deckHeight = null)
     {
         var map = _state.Map;
-        if (BridgeRules.TryRailSurfaceHeight(_rails, map, x, z, deckHeight, out var bridge))
+        var tx = Math.Clamp((int)MathF.Floor(x), 0, map.Width - 1);
+        var tz = Math.Clamp((int)MathF.Floor(z), 0, map.Depth - 1);
+        var tile = map.Index(tx, tz);
+        var piece = _rails.PieceAt(tile);
+        // Early-out (benchmarked): only a tile with bridge flags can have a bridge surface.
+        if ((piece.Flags & BridgeSurface) != 0 && BridgeRules.TryRailSurfaceHeight(_rails, map, x, z, deckHeight, out var bridge))
         {
             return bridge;
         }
 
-        var tx = Math.Clamp((int)MathF.Floor(x), 0, map.Width - 1);
-        var tz = Math.Clamp((int)MathF.Floor(z), 0, map.Depth - 1);
-        var tile = map.Index(tx, tz);
         var h = map.Heights[tile];
-        var piece = _rails.PieceAt(tile);
         for (var d = 0; d < 8; d += 2)
         {
             if (!piece.HasLink(d) || piece.LongLinkDirection == d)
