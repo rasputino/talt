@@ -425,6 +425,9 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
             case "finance":
                 OpenFinance();
                 return true;
+            case "flow":
+                OpenFlow();
+                return true;
             default:
                 return false;
         }
@@ -1531,6 +1534,13 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
             }) { Style = ButtonStyle.Menu, TextSize = TextSize.Title });
         }
 
+        column.Add(new Button(TextRef.Of("pause.flow"), OpenFlow)
+        {
+            Style = ButtonStyle.Menu,
+            TextSize = TextSize.Title,
+            Tooltip = TextRef.Of("pause.flow.tooltip"),
+            ShortcutAction = "flow",
+        });
         column.Add(new Button(TextRef.Of("pause.settings"), _host.OpenSettings) { Style = ButtonStyle.Menu, TextSize = TextSize.Title });
         column.Add(new Button(TextRef.Of("pause.mainMenu"), _host.ShowMainMenu) { Style = ButtonStyle.Menu, TextSize = TextSize.Title, Tooltip = TextRef.Of("pause.mainMenu.tooltip") });
         column.Add(new Button(TextRef.Of("pause.quit"), _host.Quit) { Style = ButtonStyle.Menu, TextSize = TextSize.Title });
@@ -1884,6 +1894,17 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
 
     private void ShowTrainRenewalNotice(Talt.Core.Rails.TrainSystem trains, int id) =>
         ShowMessage(TextRef.Dynamic(() => 0, s => s.Format("vehicle.notice.renewaldue", ("vehicle", TrainTexts.Name(s, trains, id)))));
+
+    /// <summary>Opens (or focuses) the raw material → factory → destination diagram.</summary>
+    public void OpenFlow()
+    {
+        if (IsPauseMenuOpen)
+        {
+            ClosePauseMenu();
+        }
+
+        _host.Ui.Windows.Open(FlowWindow.Create(_session.Simulation.Content));
+    }
 
     /// <summary>Opens (or focuses) the finance window (feature 011, US4).</summary>
     public void OpenFinance()
