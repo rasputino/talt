@@ -34,6 +34,7 @@ public partial class LocalizationCoverageTests
             ui.Overlay!,
             SettingsWindow.Create(host),
             KeyBindingsWindow.Create(host),
+            BugReportWindow.Create(new FakeBugReportHost(ui)),
             RailStationWindow.Create(
                 ui,
                 session.Simulation.Stations?.Rules ?? Talt.Core.Stations.StationRules.Default,

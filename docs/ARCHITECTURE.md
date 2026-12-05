@@ -1635,6 +1635,16 @@ The client draws its own interface on top of the world (research in `specs/005-u
 - **Settings**: `PlayerSettings` reads each property on its own (invalid values fall back alone and are
   reported once), saves after every change through a temporary file, and keeps the feature 001 file.
   Version 7 adds the visual options (trees, buildings and decoration: normal, see-through or hidden).
+- **Bug reports**: the main menu and the pause menu open `BugReportWindow`
+  (`Screens/BugReportWindow.cs`). `BugReportText` builds a localized Markdown body from the summary
+  and from the technical details `GameWindow.BugReportDetails` collects (build version, OS and
+  runtime, GPU adapter, window and interface scale, language, graphics preset, map code and in-game
+  date and tick; never player names, save paths or save files). The game sends nothing: **Open GitHub
+  issue** launches `https://github.com/rasputino/talt/issues/new` with the title, body and `bug` label
+  prefilled, and **Copy report** is the fallback when the browser or the clipboard is unavailable.
+  There is no token, HTTP client or telemetry in the client; the player reviews the report in the
+  window and submits it on GitHub. `.github/ISSUE_TEMPLATE/bug_report.yml` is the same form for
+  reports filed outside the game.
 
 **New-game screen and map generation (T069, after feature 004):** `DefaultNewGameOptionsSource` is bound
 to 004's `MapSettings`: width and depth (256–4096), roughness, maximum height, water and sea level as
