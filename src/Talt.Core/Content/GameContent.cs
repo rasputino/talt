@@ -70,6 +70,28 @@ public sealed class GameContent
     /// <summary>Index of a cargo id, or -1 when it does not exist.</summary>
     public int CargoIndex(string id) => _cargoIndex.TryGetValue(id, out var index) ? index : -1;
 
+    /// <summary>
+    /// Index of the cargo town buildings accept through <paramref name="column"/>, or -1 when no cargo
+    /// uses it (or <paramref name="column"/> is <see cref="TownAcceptance.None"/>).
+    /// </summary>
+    public int TownCargoIndex(TownAcceptance column)
+    {
+        if (column == TownAcceptance.None)
+        {
+            return -1;
+        }
+
+        for (var i = 0; i < _cargo.Length; i++)
+        {
+            if (_cargo[i].TownAcceptance == column)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
     /// <summary>Index of an industry kind id, or -1 when it does not exist.</summary>
     public int IndustryKindIndex(string id) => _kindIndex.TryGetValue(id, out var index) ? index : -1;
 
@@ -125,6 +147,7 @@ public sealed class GameContent
 
         var result = new CargoDefinition[entries.Count];
         var ids = new HashSet<string>(StringComparer.Ordinal);
+        var townColumns = new Dictionary<TownAcceptance, string>();
         for (var i = 0; i < entries.Count; i++)
         {
             var entry = entries[i];
@@ -157,6 +180,20 @@ public sealed class GameContent
             }
 
             var vehicleKinds = ParseVehicleKinds(entry.VehicleKinds, fileName, id);
+            var townAcceptance = ParseTownAcceptance(entry.TownAcceptance, fileName, id);
+            if (townAcceptance != TownAcceptance.None)
+            {
+                if (category is CargoCategory.Passenger or CargoCategory.Mail)
+                {
+                    throw Fail(fileName, $"cargo '{id}' is a {entry.Category} cargo and cannot have 'townAcceptance'; towns accept passengers and mail through their buildings' production.");
+                }
+
+                if (!townColumns.TryAdd(townAcceptance, id))
+                {
+                    throw Fail(fileName, $"cargo '{id}' has 'townAcceptance': \"{entry.TownAcceptance}\", already used by cargo '{townColumns[townAcceptance]}'; each value may be used by one cargo only.");
+                }
+            }
+
             result[i] = new CargoDefinition(
                 id,
                 RequireKey(entry.NameKey, fileName, $"cargo '{id}' nameKey"),
@@ -166,7 +203,8 @@ public sealed class GameContent
                 decay,
                 floor,
                 ParseColor(entry.Color, fileName, $"cargo '{id}' color"),
-                vehicleKinds);
+                vehicleKinds,
+                townAcceptance);
         }
 
         return result;
@@ -594,6 +632,14 @@ public sealed class GameContent
         _ => throw Fail(fileName, $"cargo '{id}' has unknown category '{value}'."),
     };
 
+    private static TownAcceptance ParseTownAcceptance(string? value, string fileName, string id) => value switch
+    {
+        null => TownAcceptance.None,
+        "goods" => TownAcceptance.Goods,
+        "food" => TownAcceptance.Food,
+        _ => throw Fail(fileName, $"cargo '{id}' has unknown townAcceptance '{value}'; it must be \"goods\" or \"food\"."),
+    };
+
     private static VehicleKind ParseVehicleKinds(List<string>? entries, string fileName, string id)
     {
         if (entries is null || entries.Count == 0)
@@ -704,6 +750,7 @@ public sealed class GameContent
             hasher.Append(cargo.MinimumValuePercent);
             hasher.Append(cargo.Color);
             hasher.Append((int)cargo.VehicleKinds);
+            hasher.Append((int)cargo.TownAcceptance);
         }
 
         hasher.Append(_kinds.Length);
