@@ -204,6 +204,7 @@ internal static class VehicleWindow
             }
         })
         {
+            IconSelector = () => Slot() >= 0 && vehicles.StateAt(Slot()).Has(RoadVehicleBits.Stopped) ? "start" : "stop",
             // A stopped vehicle without destinations cannot start (spec FR-008).
             EnabledWhen = () => Slot() >= 0 && (!vehicles.StateAt(Slot()).Has(RoadVehicleBits.Stopped) || DestinationsSection.HasDestinations(session, self)),
             Tooltip = TextRef.Dynamic(() => DestinationsSection.HasDestinations(session, self) ? 1 : 0,
@@ -211,12 +212,14 @@ internal static class VehicleWindow
         });
         buttons.Add(new Button(TextRef.Of("vehicle.sendToDepot"), () => session.Submit(new SendToDepotCommand(company, vehicleId)))
         {
+            Icon = "depot",
             IsSelected = () => Slot() >= 0 && (vehicles.OrdersAt(Slot()) & VehicleOrders.SendToDepot) != 0,
             Tooltip = TextRef.Of("vehicle.sendToDepot.tooltip"),
         });
-        buttons.Add(new Button(TextRef.Of("vehicle.clone"), () => session.Submit(new CloneVehicleCommand(company, vehicleId))) { Tooltip = TextRef.Of("vehicle.clone.tooltip") });
+        buttons.Add(new Button(TextRef.Of("vehicle.clone"), () => session.Submit(new CloneVehicleCommand(company, vehicleId))) { Icon = "copy", Tooltip = TextRef.Of("vehicle.clone.tooltip") });
         buttons.Add(new Button(TextRef.Of("vehicle.sell"), () => session.Submit(new SellVehicleCommand(company, vehicleId)))
         {
+            Icon = "coin",
             VisibleWhen = () => Slot() >= 0 && vehicles.DepotAt(Slot()) >= 0,
             Tooltip = TextRef.Of("vehicle.sell.tooltip"),
         });
@@ -226,8 +229,8 @@ internal static class VehicleWindow
         service.Add(new Label(TextRef.Dynamic(Tick, s => Slot() < 0 ? string.Empty
             : vehicles.ServiceIntervalAt(Slot()) == 0 ? s.Get("vehicle.service.never")
             : s.Format("vehicle.service", ("days", vehicles.ServiceIntervalAt(Slot()).ToString(CultureInfo.InvariantCulture))))) { MinWidth = 200, Margin = new Thickness(0, 4, 0, 0) });
-        service.Add(new Button(TextRef.Of("vehicle.service.less"), () => ChangeService(session, company, vehicleId, -30)));
-        service.Add(new Button(TextRef.Of("vehicle.service.more"), () => ChangeService(session, company, vehicleId, 30)));
+        service.Add(new Button(TextRef.Of("vehicle.service.less"), () => ChangeService(session, company, vehicleId, -30)) { Icon = "calendar" });
+        service.Add(new Button(TextRef.Of("vehicle.service.more"), () => ChangeService(session, company, vehicleId, 30)) { Icon = "calendar" });
         window.Content = content;
         return window;
     }
@@ -286,8 +289,8 @@ internal static class DepotWindow
                 }
 
                 row.Add(new Button(TextRef.Dynamic(() => vehicles.Version, s => VehicleTexts.VehicleName(s, vehicles, id)), () => ui.OpenVehicle(id)) { MinWidth = 200 });
-                row.Add(new Button(TextRef.Of("vehicle.start"), () => session.Submit(new StartVehicleCommand(company, id, true))));
-                row.Add(new Button(TextRef.Of("vehicle.sell"), () => session.Submit(new SellVehicleCommand(company, id))));
+                row.Add(new Button(TextRef.Of("vehicle.start"), () => session.Submit(new StartVehicleCommand(company, id, true))) { Icon = "start" });
+                row.Add(new Button(TextRef.Of("vehicle.sell"), () => session.Submit(new SellVehicleCommand(company, id))) { Icon = "coin" });
             }
         }));
 
@@ -316,7 +319,7 @@ internal static class DepotWindow
             }
 
             buy.Add(new Button(TextRef.Of("depot.buyButton"), () =>
-                session.Submit(new BuyVehicleCommand(company, depotId, model.Id, (string)cargos[Math.Min(chosen, cargos.Count - 1)].Value))));
+                session.Submit(new BuyVehicleCommand(company, depotId, model.Id, (string)cargos[Math.Min(chosen, cargos.Count - 1)].Value))) { Icon = "banknote" });
         });
         window.Content = new ScrollArea(content) { MaxHeight = 560 };
         return window;

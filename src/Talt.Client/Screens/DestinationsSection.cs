@@ -88,9 +88,9 @@ internal static class DestinationsSection
                 });
                 row.Add(new Dropdown(rules, () => index < Count() ? (int)lists.StopAt(List(), index).Rule : 0,
                     choice => Edit(DestinationEdit.Rule, index, rule: (StopRule)rules[choice].Value)) { MinWidth = 130 });
-                row.Add(new Button(TextRef.Of("destinations.up"), () => Edit(DestinationEdit.Move, index, Math.Max(0, index - 1))) { Enabled = index > 0 });
-                row.Add(new Button(TextRef.Of("destinations.down"), () => Edit(DestinationEdit.Move, index, index + 1)) { Enabled = index < count - 1 });
-                row.Add(new Button(TextRef.Of("destinations.remove"), () => Edit(DestinationEdit.Remove, index)));
+                row.Add(new Button(TextRef.Of("destinations.up"), () => Edit(DestinationEdit.Move, index, Math.Max(0, index - 1))) { Icon = "moveUp", Enabled = index > 0 });
+                row.Add(new Button(TextRef.Of("destinations.down"), () => Edit(DestinationEdit.Move, index, index + 1)) { Icon = "moveDown", Enabled = index < count - 1 });
+                row.Add(new Button(TextRef.Of("destinations.remove"), () => Edit(DestinationEdit.Remove, index)) { Icon = "minus" });
             }
         }));
 
@@ -105,11 +105,12 @@ internal static class DestinationsSection
         var buttons = section.Add(new StackPanel(Orientation.Horizontal) { Spacing = 6 });
         buttons.Add(new Button(TextRef.Of("destinations.add"), () => ui.ToggleDestinationPick(vehicle, selected >= 0 ? selected + 1 : -1))
         {
+            Icon = "addStop",
             IsSelected = () => ui.IsPickingDestinations(vehicle),
             Tooltip = TextRef.Of("destinations.add.tooltip"),
             EnabledWhen = () => Count() < DestinationListRegistry.MaxDestinations,
         });
-        buttons.Add(new Button(TextRef.Of("destinations.copy"), () => ui.OpenCopyPicker(vehicle)) { Tooltip = TextRef.Of("destinations.copy.tooltip") });
+        buttons.Add(new Button(TextRef.Of("destinations.copy"), () => ui.OpenCopyPicker(vehicle)) { Icon = "copy", Tooltip = TextRef.Of("destinations.copy.tooltip") });
         buttons.Add(new Button(TextRef.Dynamic(() => clearArmed ? 1 : 0, s => s.Get(clearArmed ? "destinations.clear.confirm" : "destinations.clear")), () =>
         {
             if (Count() > 1 && !clearArmed)

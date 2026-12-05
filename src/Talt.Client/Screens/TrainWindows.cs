@@ -141,6 +141,7 @@ internal static class TrainWindow
             }
         })
         {
+            IconSelector = () => Find() is { } t && (t.Flags & TrainBits.Started) != 0 ? "stop" : "start",
             // A stopped train without destinations cannot start (spec FR-008).
             EnabledWhen = () => Find() is { } t && ((t.Flags & TrainBits.Started) != 0 || t.ListId >= 0),
             Tooltip = TextRef.Dynamic(() => Find()?.ListId >= 0 ? 1 : 0,
@@ -148,10 +149,11 @@ internal static class TrainWindow
         });
         buttons.Add(new Button(TextRef.Of("vehicle.sendToDepot"), () => session.Submit(new SendTrainToDepotCommand(company, trainId)))
         {
+            Icon = "railDepot",
             IsSelected = () => Find() is { } t && (t.Orders & VehicleOrders.SendToDepot) != 0,
             Tooltip = TextRef.Of("vehicle.sendToDepot.tooltip"),
         });
-        buttons.Add(new Button(TextRef.Of("vehicle.clone"), () => session.Submit(new CloneTrainCommand(company, trainId))) { Tooltip = TextRef.Of("vehicle.clone.tooltip") });
+        buttons.Add(new Button(TextRef.Of("vehicle.clone"), () => session.Submit(new CloneTrainCommand(company, trainId))) { Icon = "copy", Tooltip = TextRef.Of("vehicle.clone.tooltip") });
         buttons.Add(new Button(TextRef.Of("train.openDepot"), () =>
         {
             if (Find() is { } t)
@@ -159,14 +161,14 @@ internal static class TrainWindow
                 ui.OpenRailDepot(t.Depot >= 0 ? t.Depot : t.HomeDepot);
             }
         })
-        { VisibleWhen = () => Find() is { Mode: TrainMode.InDepot } });
+        { Icon = "railDepot", VisibleWhen = () => Find() is { Mode: TrainMode.InDepot } });
 
         var service = content.Add(new StackPanel(Orientation.Horizontal) { Spacing = 6 });
         service.Add(new Label(TextRef.Dynamic(Tick, s => Find() is not { } t ? string.Empty
             : t.ServiceInterval == 0 ? s.Get("vehicle.service.never")
             : s.Format("vehicle.service", ("days", t.ServiceInterval.ToString(CultureInfo.InvariantCulture))))) { MinWidth = 200, Margin = new Thickness(0, 4, 0, 0) });
-        service.Add(new Button(TextRef.Of("vehicle.service.less"), () => ChangeService(session, company, trainId, -30)));
-        service.Add(new Button(TextRef.Of("vehicle.service.more"), () => ChangeService(session, company, trainId, 30)));
+        service.Add(new Button(TextRef.Of("vehicle.service.less"), () => ChangeService(session, company, trainId, -30)) { Icon = "calendar" });
+        service.Add(new Button(TextRef.Of("vehicle.service.more"), () => ChangeService(session, company, trainId, 30)) { Icon = "calendar" });
         window.Content = content;
         return window;
     }
@@ -241,10 +243,11 @@ internal static class RailDepotWindow
                     IsSelected = () => selected == id,
                     Tooltip = TextRef.Dynamic(() => trains.Version, s => TrainTexts.Consist(s, trains, id)),
                 });
-                header.Add(new Button(TextRef.Of("vehicle.open"), () => ui.OpenTrain(id)));
-                header.Add(new Button(TextRef.Of("vehicle.start"), () => session.Submit(new StartTrainCommand(company, id, true))));
+                header.Add(new Button(TextRef.Of("vehicle.open"), () => ui.OpenTrain(id)) { Icon = "info" });
+                header.Add(new Button(TextRef.Of("vehicle.start"), () => session.Submit(new StartTrainCommand(company, id, true))) { Icon = "start" });
                 header.Add(new Button(TextRef.Of("vehicle.sell"), () => session.Submit(new SellRailVehicleCommand(company, id)))
                 {
+                    Icon = "coin",
                     Tooltip = TextRef.Of("railDepot.sellTrain.tooltip"),
                 });
                 header.Add(new Button(TextRef.Of("railDepot.removePart"), () =>
@@ -256,6 +259,7 @@ internal static class RailDepotWindow
                     }
                 })
                 {
+                    Icon = "minus",
                     Tooltip = TextRef.Of("railDepot.removePart.tooltip"),
                     VisibleWhen = () => PartSelected(id),
                 });
@@ -314,7 +318,7 @@ internal static class RailDepotWindow
             string Cargo() => cargos.Count == 0 ? string.Empty : (string)cargos[Math.Min(chosen, cargos.Count - 1)].Value;
             if (model.Kind == RollingStockKind.Locomotive)
             {
-                buy.Add(new Button(TextRef.Of("railDepot.newTrain"), () => session.Submit(new BuyRailVehicleCommand(company, depotId, model.Id, Cargo()))));
+                buy.Add(new Button(TextRef.Of("railDepot.newTrain"), () => session.Submit(new BuyRailVehicleCommand(company, depotId, model.Id, Cargo()))) { Icon = "trains" });
             }
 
             buy.Add(new Button(TextRef.Of("railDepot.addToTrain"), () =>
@@ -325,6 +329,7 @@ internal static class RailDepotWindow
                 }
             })
             {
+                Icon = "plus",
                 VisibleWhen = () => selected >= 0,
                 Tooltip = TextRef.Dynamic(() => trains.Version ^ ((long)selected << 32),
                     s => s.Format("railDepot.addToTrain.tooltip", ("train", TrainTexts.Name(s, trains, selected)))),
@@ -338,7 +343,7 @@ internal static class RailDepotWindow
                         session.Submit(new BuyRailVehicleCommand(company, depotId, model.Id, Cargo(), selected));
                     }
                 })
-                { VisibleWhen = () => selected >= 0 });
+                { Icon = "plus", VisibleWhen = () => selected >= 0 });
             }
         });
         window.Content = new ScrollArea(content) { MaxHeight = 560 };

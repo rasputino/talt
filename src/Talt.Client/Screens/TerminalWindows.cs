@@ -109,7 +109,7 @@ internal static class TerminalWindows
             else
             {
                 detail.Add(new Button(TextRef.Of("depot.buyButton"), () => session.Submit(new BuyIntermodalVehicleCommand(
-                    session.Construction.Player.Id, facility.StationId, model.Id, (string)cargos[chosen].Value))));
+                    session.Construction.Player.Id, facility.StationId, model.Id, (string)cargos[chosen].Value))) { Icon = "banknote" });
             }
         });
 
@@ -185,6 +185,7 @@ internal static class TerminalWindows
         panel.Add(new StackPanel { VisibleWhen = () => fleet.Find(id) is not null }).Add(DestinationsSection.Create(ui, new VehicleRef(FleetKind.Intermodal, id)));
         panel.Add(new Button(TextRef.Of("vehicle.sell"), () => session.Submit(new SellIntermodalVehicleCommand(owner, id)))
         {
+            Icon = "coin",
             HorizontalAlignment = Alignment.Start,
             VisibleWhen = () => fleet.Find(id) is not null,
         });

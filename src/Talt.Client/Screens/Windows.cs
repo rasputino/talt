@@ -475,7 +475,7 @@ internal static class SettingsWindow
         {
             Tooltip = TextRef.Of("settings.fastForward.tooltip"),
         });
-        form.Add(new Button(TextRef.Of("settings.keyBindings"), host.OpenKeyBindings) { HorizontalAlignment = Alignment.Start, Margin = new Thickness(0, 6, 0, 0) });
+        form.Add(new Button(TextRef.Of("settings.keyBindings"), host.OpenKeyBindings) { Icon = "keyboard", HorizontalAlignment = Alignment.Start, Margin = new Thickness(0, 6, 0, 0) });
 
         // The graphics section (feature 018) made the window taller than small screens: it scrolls.
         window.Content = new ScrollArea(form) { MaxHeight = 620 };
@@ -662,12 +662,12 @@ internal static class KeyBindingsWindow
 
             pending = null;
             prompt.Visible = false;
-        }));
+        }) { Icon = "check" });
         prompt.Add(new Button(TextRef.Of("bindings.cancel"), () =>
         {
             pending = null;
             prompt.Visible = false;
-        }));
+        }) { Icon = "close" });
 
         var rows = new StackPanel(Orientation.Vertical) { Spacing = 2 };
         string? category = null;
@@ -711,6 +711,7 @@ internal static class KeyBindingsWindow
             host.ApplySettings();
         })
         {
+            Icon = "undo",
             HorizontalAlignment = Alignment.Start,
             Tooltip = TextRef.Of("bindings.restore.tooltip"),
         });
