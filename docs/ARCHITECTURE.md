@@ -593,7 +593,10 @@ the consumers around them. Spec and design: `specs/010-stations-cargo/` (researc
   preview adds the catchment tiles (`PreviewBoxes.AppendArea`) and "Receives … / Accepts …" to the cursor label;
   placeholder boxes (`StationPlaceholders`) are appended to the industry placeholder instances (no new renderer;
   feature 018 replaces them); `StationPickLayer` (priority 80) and `StationWindow` (cargo table, catchment toggle
-  through `GameSession.ToggleCatchment`, rename field).
+  through `GameSession.ToggleCatchment`, rename field). `StationLabels` projects the player's stations and draws up
+  to 64 name plates, yielding to town plates and to one another; the Map layers panel toggles the names and an
+  optional waiting-cargo line ("24 Passengers · 3 Mail", one group figure at the group's key station). Both texts
+  are cached per day and language, and clicking a plate opens the station window.
 
 ### Station numbers
 
@@ -1635,6 +1638,16 @@ The client draws its own interface on top of the world (research in `specs/005-u
 - **Settings**: `PlayerSettings` reads each property on its own (invalid values fall back alone and are
   reported once), saves after every change through a temporary file, and keeps the feature 001 file.
   Version 7 adds the visual options (trees, buildings and decoration: normal, see-through or hidden).
+- **Bug reports**: the main menu and the pause menu open `BugReportWindow`
+  (`Screens/BugReportWindow.cs`). `BugReportText` builds a localized Markdown body from the summary
+  and from the technical details `GameWindow.BugReportDetails` collects (build version, OS and
+  runtime, GPU adapter, window and interface scale, language, graphics preset, map code and in-game
+  date and tick; never player names, save paths or save files). The game sends nothing: **Open GitHub
+  issue** launches `https://github.com/rasputino/talt/issues/new` with the title, body and `bug` label
+  prefilled, and **Copy report** is the fallback when the browser or the clipboard is unavailable.
+  There is no token, HTTP client or telemetry in the client; the player reviews the report in the
+  window and submits it on GitHub. `.github/ISSUE_TEMPLATE/bug_report.yml` is the same form for
+  reports filed outside the game.
 
 **New-game screen and map generation (T069, after feature 004):** `DefaultNewGameOptionsSource` is bound
 to 004's `MapSettings`: width and depth (256–4096), roughness, maximum height, water and sea level as

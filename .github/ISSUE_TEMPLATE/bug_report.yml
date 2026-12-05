@@ -1,0 +1,47 @@
+name: Bug report
+description: Something in the game is broken or behaves unexpectedly.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve the game. If you can, use **Report a bug** in the main menu or the
+        pause menu: it fills in the technical details below for you and opens this form.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what the game did instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Start a new game with map code ...
+        2. Build ...
+        3. ...
+    validations:
+      required: false
+  - type: textarea
+    id: details
+    attributes:
+      label: Technical details
+      description: Paste the "Report that will be submitted" block from the in-game window, or fill these in.
+      value: |
+        - Game version:
+        - OS:
+        - GPU:
+        - Map code:
+        - In-game date and tick:
+    validations:
+      required: false
+  - type: textarea
+    id: attachments
+    attributes:
+      label: Screenshots or saves
+      description: Drag in screenshots, or attach a save file if the problem can be reproduced from it.
+    validations:
+      required: false

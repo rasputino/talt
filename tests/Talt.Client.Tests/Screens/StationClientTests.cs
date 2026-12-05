@@ -4,6 +4,7 @@ using Talt.Client.Localization;
 using Talt.Client.Picking;
 using Talt.Client.Rendering;
 using Talt.Client.Screens;
+using Talt.Client.Ui;
 using Talt.Client.Ui.Widgets;
 using Talt.Core.Construction;
 using Talt.Core.Stations;
@@ -187,6 +188,91 @@ public class StationClientTests
         Assert.Equal(id, session.CatchmentStationId);
         session.ToggleCatchment(id);
         Assert.Equal(-1, session.CatchmentStationId);
+    }
+
+    [Fact]
+    public void StationLabels_DrawTheNamesOfTheStationsInView()
+    {
+        var (session, id) = Game.Value;
+        var stations = session.Simulation.Stations!;
+        stations.TryGetCentre(id, out var cx, out var cz);
+        var labels = new StationLabels(stations, session.Simulation.Towns, session.Heightmap, -1);
+        var ui = Talt.Client.Tests.Ui.UiTestKit.CreateContext();
+        var viewport = ui.ViewportSize;
+        var camera = new OrbitCamera
+        {
+            Target = new Vector3(cx + 0.5f, session.Heightmap.Get(cx, cz), cz + 0.5f),
+            Distance = 80,
+        };
+        labels.Update(camera.ViewProjection(viewport.X / viewport.Y), viewport, camera.Position, camera.Distance * 2.5f);
+        labels.Measure(ui, viewport);
+        labels.Arrange(ui, new RectF(0, 0, viewport.X, viewport.Y));
+        var draw = new UiDrawList();
+        draw.Begin(viewport.X, viewport.Y);
+        labels.Draw(ui, draw);
+        draw.End();
+
+        Assert.True(labels.PlacedCount > 0);
+        Assert.True(draw.QuadCount > 0);
+
+        labels.ShowNames = false;
+        labels.ShowCargo = false;
+        labels.Measure(ui, viewport);
+        labels.Arrange(ui, new RectF(0, 0, viewport.X, viewport.Y));
+        draw.Begin(viewport.X, viewport.Y);
+        labels.Draw(ui, draw);
+        draw.End();
+        Assert.Equal(0, labels.PlacedCount);
+    }
+
+    [Fact]
+    public void StationLabels_SummariseTheCargoWaitingInBothLanguages()
+    {
+        // The debug service marks the seeded stations served, so town and industry cargo reaches them.
+        var session = new GameSession(
+            GameSetup.Create(new NewGameOptions(ChunksPerSide: 8, VehicleCount: 0, Seed: 7, SeedStations: 8,
+                Stations: new StationSettings(1))),
+            new SessionOptions(), fastForwardUnlocked: true);
+        session.Simulation.ProcessPendingCommands();
+        for (var tick = 0; tick < 15 * Talt.Core.Simulation.GameClock.TicksPerDay; tick++)
+        {
+            session.Simulation.Tick(false);
+        }
+
+        var stations = session.Simulation.Stations!;
+        var labels = new StationLabels(stations, session.Simulation.Towns, session.Heightmap, -1);
+        foreach (var language in Strings.SupportedLanguages)
+        {
+            var s = Strings.Load(language);
+            var id = -1;
+            var cargo = -1;
+            for (var slot = 0; slot < stations.Count && id < 0; slot++)
+            {
+                var candidate = stations.IdAt(slot);
+                var group = stations.GroupOf(candidate);
+                if (group < 0 || stations.GroupKeyAt(group) != candidate)
+                {
+                    continue;
+                }
+
+                for (var c = 0; c < stations.Content.CargoCount; c++)
+                {
+                    if (stations.WaitingAt(candidate, c) > 0)
+                    {
+                        id = candidate;
+                        cargo = c;
+                        break;
+                    }
+                }
+            }
+
+            Assert.True(id >= 0, "the seeded stations should have waiting cargo");
+            var line = labels.CargoLine(s, id);
+            Assert.NotNull(line);
+            Assert.DoesNotContain("[", line, StringComparison.Ordinal);
+            Assert.Contains(s.Get(stations.Content.Cargo(cargo).NameKey), line, StringComparison.Ordinal);
+            Assert.Matches("\\d", line);
+        }
     }
 
     private static (int X, int Z) FindBayTile(ConstructionState state)
