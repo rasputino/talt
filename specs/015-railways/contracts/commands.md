@@ -24,4 +24,5 @@ All commands are recorded in sessions and registered in `CommandSerializer`. Con
 
 Removal of a rail station tile goes through the existing `removeStation`, which also removes its track.
 Reasons added to `ConstructionReasons`: `train-in-the-way`, `no-rail`, `signal-here`, `not-straight`, `turn-too-sharp`,
-`no-depot`, `train-too-long`, `wrong-track`.
+`no-depot`, `train-too-long`, `wrong-track`. A road or track under a rail bridge (and a rail under a road bridge) must
+cross it at a right angle: `bridge-crossing`, shared with feature 007.

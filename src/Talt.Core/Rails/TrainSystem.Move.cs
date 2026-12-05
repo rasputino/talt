@@ -242,7 +242,7 @@ public sealed partial class TrainSystem
         var climb = to >= 0 ? Math.Sign(_state.Map.Heights[to] - _state.Map.Heights[from]) : 0;
         if (_rails.IsLongLink(from, train.StepDir(step)))
         {
-            climb = 0; // Bridges and tunnels are level.
+            climb = 0; // A long link keeps both ends at the same height; a bridge's approach ramp is a drawn profile.
         }
 
         force -= mass * Rules.GravityMilli * ((climb * Rules.RampGradePermille) + Rules.RollingResistancePermille) / 1000;

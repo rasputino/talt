@@ -60,6 +60,23 @@ public sealed partial class RailPlanner
                 Refuse(tile, ConstructionReasons.BridgeBlocked);
                 return;
             }
+
+            // Feature 015: a road or track under the span must cross it at a right angle.
+            var underRoad = _roads.PieceAt(tile);
+            if (underRoad.HasRoad && !underRoad.IsTunnelPortal
+                && (underRoad.IsBridgeEnd || !BridgeRules.CrossesUnderBridge(underRoad.Links, direction)))
+            {
+                Refuse(tile, ConstructionReasons.BridgeCrossing);
+                return;
+            }
+
+            var underRail = Piece(tile);
+            if (underRail.HasRail && !underRail.IsTunnelPortal
+                && (underRail.IsBridgeEnd || !BridgeRules.CrossesUnderBridge(underRail.Links, direction)))
+            {
+                Refuse(tile, ConstructionReasons.BridgeCrossing);
+                return;
+            }
         }
 
         NewTrack(Track(start), type);

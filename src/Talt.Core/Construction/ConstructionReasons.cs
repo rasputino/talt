@@ -74,6 +74,7 @@ public static class ConstructionReasons
     public const string BridgeTooLong = "bridge-too-long";
     public const string BridgeEnds = "bridge-ends";
     public const string BridgeBlocked = "bridge-blocked";
+    public const string BridgeCrossing = "bridge-crossing";
     public const string TunnelNoExit = "tunnel-no-exit";
     public const string TunnelTooLong = "tunnel-too-long";
     public const string TunnelBlocked = "tunnel-blocked";
@@ -135,6 +136,7 @@ public static class ConstructionReasons
         BridgeTooLong => "The bridge is longer than this era allows.",
         BridgeEnds => "A bridge needs two land ends at the same height, at least two tiles apart, in a straight line.",
         BridgeBlocked => "Something under the bridge is too high, or another bridge is in the way.",
+        BridgeCrossing => "A road or track under a bridge must cross it at a right angle.",
         TunnelNoExit => "The tunnel finds no exit at the same height on the other side.",
         TunnelTooLong => "The tunnel is longer than allowed.",
         TunnelBlocked => "Another tunnel is in the way.",
@@ -201,7 +203,7 @@ public static class ConstructionReasons
         NoMap, CompanyNotFound, NothingToDo, Water, WouldFlood, HeightLimit, TooSteep, ObjectInTheWay,
         OwnedByOther, TooLarge, NotEnoughMoney, NothingToUndo, UndoExpired, ChangedSince,
         NoPath, RoadTypeUnavailable, UnknownRoadType, Downgrade, Industry, BridgeTooLong, BridgeEnds, BridgeBlocked,
-        TunnelNoExit, TunnelTooLong, TunnelBlocked, NotStraight, MotorwayJunction, NotARoad, TownNeedsRoad,
+        BridgeCrossing, TunnelNoExit, TunnelTooLong, TunnelBlocked, NotStraight, MotorwayJunction, NotARoad, TownNeedsRoad,
         UseRoadRemoval, NotACarriageway, TownRefuses,
         NoRoad, NotStraightRoad, NotFlat, AdjacentTwoStations, StationTooSpread, NoStation, StationRoad, UseStationTool,
         NameTooLong, UnknownStationType, IntermodalNeedsStops, RunwayTooShort, LockOneLevel, DockAccess, StopIncompatible,

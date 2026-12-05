@@ -13,8 +13,8 @@ internal readonly record struct RoadVertex(Vector3 Position, Vector3 Normal, uin
 /// Turns road pieces into triangles on top of the terrain (research R10, FR-050). GPU-free so it is
 /// unit-tested. <see cref="BuildDetail"/> draws every piece of a tile rectangle: an octagonal hub with one
 /// arm per link (straight to the edge, diagonal to the corner), ramps rising one step on the lower tile with
-/// side wedges, centre or edge markings, one-way arrows, bridge decks with railings and pillars, tunnel
-/// portals and the acceleration lanes of motorway connectors. <see cref="BuildSimplified"/> is the far
+/// side wedges, centre or edge markings, one-way arrows, bridge decks with approach ramps, railings and pillars,
+/// tunnel portals and the acceleration lanes of motorway connectors. <see cref="BuildSimplified"/> is the far
 /// version: straight runs at one height merged into single strips, no markings or details. Buffers are
 /// reused; the triangle list is non-indexed.
 /// </summary>

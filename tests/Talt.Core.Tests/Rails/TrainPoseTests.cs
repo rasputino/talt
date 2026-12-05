@@ -101,4 +101,43 @@ public sealed class TrainPoseTests
         Assert.True(tilted, "a part climbing the ramp has a slope");
         Assert.True(level);
     }
+
+    [Fact]
+    public void PartsRideOverARailBridgeAtDeckHeight()
+    {
+        var map = new TestMap();
+        for (var z = 0; z < 64; z++)
+        {
+            for (var x = 20; x <= 22; x++)
+            {
+                map.Water(x, z, 7, 9);
+            }
+        }
+
+        var kit = new RailKit(map);
+        kit.Path((5, 20), (19, 20));
+        kit.Ok(new BuildRailBridgeCommand(Company.PlayerId, "normal", 19, 20, 23, 20));
+        kit.Path((23, 20), (40, 20));
+        var a = kit.Station(6, 20, 0, 1, 3);
+        var b = kit.Station(36, 20, 0, 1, 3);
+        var id = kit.Train(kit.Depot(4, 20, Dir8.E), wagons: 2);
+        kit.Line([a, b], id);
+        var poses = new TrainPartPose[8];
+        var over = false;
+        kit.Ticks(2500, each: () =>
+        {
+            var n = kit.Trains.CopyPoses(poses);
+            for (var i = 0; i < n; i++)
+            {
+                var p = poses[i].Position;
+                if (p.X > 20.1f && p.X < 22.9f)
+                {
+                    Assert.True(p.Y >= 10.95f, $"part at x {p.X} y {p.Y}");
+                    over = true;
+                }
+            }
+        });
+
+        Assert.True(over, "the train should cross the bridge");
+    }
 }

@@ -280,6 +280,11 @@ public sealed partial class RailPlanner
     /// </summary>
     private bool ShapeAllows(int tile, byte links, int longDirection)
     {
+        if (!BridgeRules.AllowsUnderBridge(links, _roads.FlagsAt(tile), Piece(tile).Flags))
+        {
+            return false;
+        }
+
         if (!RailGeometry.IsValidShape(links))
         {
             return false;
