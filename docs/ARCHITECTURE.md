@@ -585,7 +585,10 @@ the consumers around them. Spec and design: `specs/010-stations-cargo/` (researc
   preview adds the catchment tiles (`PreviewBoxes.AppendArea`) and "Receives … / Accepts …" to the cursor label;
   placeholder boxes (`StationPlaceholders`) are appended to the industry placeholder instances (no new renderer;
   feature 018 replaces them); `StationPickLayer` (priority 80) and `StationWindow` (cargo table, catchment toggle
-  through `GameSession.ToggleCatchment`, rename field).
+  through `GameSession.ToggleCatchment`, rename field). `StationLabels` projects the player's stations and draws up
+  to 64 name plates, yielding to town plates and to one another; the Map layers panel toggles the names and an
+  optional waiting-cargo line ("24 Passengers · 3 Mail", one group figure at the group's key station). Both texts
+  are cached per day and language, and clicking a plate opens the station window.
 
 ### Station numbers
 

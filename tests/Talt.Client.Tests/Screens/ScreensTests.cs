@@ -239,6 +239,27 @@ public class InGameScreenTests
     }
 
     [Fact]
+    public void MapLayers_ToggleStationNamesAndWaitingCargo()
+    {
+        var (screen, _, host) = Create();
+        host.Ui.Layout();
+        screen.HudButtons.First(b => b.Tooltip?.Key == "map.layers.tooltip").Click();
+        host.Ui.Layout();
+        var labels = UiTestKit.Walk(screen.Root).OfType<StationLabels>().Single();
+        var names = UiTestKit.Walk(screen.Root).OfType<Button>().Single(b => b.Text?.Key == "map.stations");
+        var cargo = UiTestKit.Walk(screen.Root).OfType<Button>().Single(b => b.Text?.Key == "map.stationCargo");
+        Assert.True(names.Visible);
+        Assert.True(cargo.Visible);
+        Assert.True(labels.ShowNames);
+        Assert.False(labels.ShowCargo);
+
+        names.Click();
+        cargo.Click();
+        Assert.False(labels.ShowNames);
+        Assert.True(labels.ShowCargo);
+    }
+
+    [Fact]
     public void VisualOptions_ButtonCyclesTheTreeModeAndSavesIt()
     {        var (screen, _, host) = Create();
         var eye = screen.HudButtons.First(b => b.Tooltip?.Key == "visual.options.tooltip");
