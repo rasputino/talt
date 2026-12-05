@@ -8,7 +8,8 @@ namespace Talt.Client.Rendering;
 /// <summary>
 /// Turns rail pieces into triangles on top of the terrain (feature 015, research R14) for <see cref="RoadRenderer"/>: per
 /// link from the tile centre to its edge (or corner) a ballast bed, sleepers and two rails, or a quarter circle on a sharp
-/// 90° corner; ramps rise across the lower tile; bridge decks join their ends at the end height, tunnel mouths are dark;
+/// 90° corner; ramps rise across the lower tile; bridge decks rise one step above their ends with a ramp on each end
+/// tile; tunnel mouths are dark;
 /// electrified track has wire posts and an overhead wire; signals are small posts with a head coloured by kind. GPU-free;
 /// buffers reused.
 /// </summary>
@@ -271,7 +272,8 @@ internal sealed class RailMesher : ITileLayerSource
         Quad(P(x, z, h, ramp, a - w, 0.85f), P(x, z, h, ramp, b - w, 0.85f), P(x, z, h, ramp, b + w, 0.85f), P(x, z, h, ramp, a + w, 0.85f), Up, _wire);
     }
 
-    /// <summary>A bridge deck from this end to the far end at the end height, with pillars to the ground.</summary>
+    /// <summary>A bridge deck between the inner edges of the two end tiles, one step above them, with rails on top and
+    /// pillars to the ground; the end tiles themselves ramp up to the deck.</summary>
     private void LongLink(int tile, int x, int z, int h, RailPiece piece, int d)
     {
         if (!piece.IsBridgeEnd)
@@ -280,10 +282,11 @@ internal sealed class RailMesher : ITileLayerSource
         }
 
         var dir = Direction(d);
-        var start = new Vector2(x + 0.5f, z + 0.5f);
-        var end = start + (dir * piece.Span);
+        var centre = new Vector2(x + 0.5f, z + 0.5f);
+        var start = centre + (dir * 0.5f);
+        var end = centre + (dir * (piece.Span - 0.5f));
         var side = new Vector2(-dir.Y, dir.X) * 0.3f;
-        var y = h + 0.2f;
+        var y = h + Lift + 1f;
         Quad(new Vector3(start.X - side.X, y, start.Y - side.Y), new Vector3(end.X - side.X, y, end.Y - side.Y),
             new Vector3(end.X + side.X, y, end.Y + side.Y), new Vector3(start.X + side.X, y, start.Y + side.Y), Up, _deck);
         foreach (var offset in (ReadOnlySpan<float>)[-RailOffset, RailOffset])
@@ -295,9 +298,10 @@ internal sealed class RailMesher : ITileLayerSource
                 new Vector3(end.X + o.X + w.X, ry, end.Y + o.Y + w.Y), new Vector3(start.X + o.X + w.X, ry, start.Y + o.Y + w.Y), Up, _rail);
         }
 
+        // Pillars at the centres of the interior tiles, down to the ground or the water.
         for (var k = 1; k < piece.Span; k++)
         {
-            var at = start + (dir * k);
+            var at = centre + (dir * k);
             var ground = _map.Heights[_map.Index((int)at.X, (int)at.Y)];
             Box(new Vector3(at.X, ground, at.Y), 0.09f, y - ground, _pillar);
         }
@@ -340,9 +344,15 @@ internal sealed class RailMesher : ITileLayerSource
 
     // ----- Geometry helpers -----
 
-    /// <summary>The straight direction towards a neighbour one step higher (a ramp), or −1.</summary>
+    /// <summary>The straight direction towards a neighbour one step higher (a ramp), or −1. A bridge end is a ramp
+    /// towards its span: the track climbs from the ground at the outer edge to the deck at the inner edge.</summary>
     private int Ramp(int tile, RailPiece piece)
     {
+        if (piece.IsBridgeEnd)
+        {
+            return piece.LongLinkDirection;
+        }
+
         var h = _map.Heights[tile];
         for (var d = 0; d < 8; d += 2)
         {

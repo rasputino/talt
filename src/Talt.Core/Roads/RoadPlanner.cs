@@ -288,6 +288,11 @@ public sealed partial class RoadPlanner
     /// </summary>
     private bool ShapeAllows(int tile, byte links, int longDirection)
     {
+        if (!BridgeRules.AllowsUnderBridge(links, Piece(tile).Flags, _state.Rails.FlagsAt(tile)))
+        {
+            return false;
+        }
+
         var h = Height(tile);
         var ramp = -1;
         for (var d = 0; d < 8; d += 2)

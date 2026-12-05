@@ -439,18 +439,25 @@ public sealed partial class RoadVehicleSystem : IStateHashable, IVehicleOccupanc
             f |= PoseElectric;
         }
 
-        var features = _roads.FlagsAt(tile);
-        var span = _roads.PieceAt(tile).Span;
-        if ((features & RoadFeatures.LongLinkEnd) != 0 && _roads.PieceAt(tile).LongDir == dir + 1)
+        var piece = _roads.PieceAt(tile);
+        var features = piece.Flags;
+        var span = piece.Span;
+        var longLink = (features & RoadFeatures.LongLinkEnd) != 0 && piece.LongDir == dir + 1;
+        if (longLink && (features & RoadFeatures.TunnelPortal) != 0)
         {
-            if ((features & RoadFeatures.TunnelPortal) != 0 && along > 0.5f && along < span - 0.5f)
+            if (along > 0.5f && along < span - 0.5f)
             {
                 f &= unchecked((byte)~PoseVisible); // Inside the tunnel.
             }
-            else if ((features & RoadFeatures.BridgeEnd) != 0)
+        }
+        else
+        {
+            // The surface follows the bridge end ramps and the deck, so the vehicle climbs with the bridge.
+            var deck = longLink && (features & RoadFeatures.BridgeEnd) != 0 ? _state.Map.Heights[tile] + 1f : (float?)null;
+            if (BridgeRules.TryRoadSurfaceHeight(_roads, _state.Map, position.X, position.Y, deck, out var surface))
             {
                 f |= PoseHeight;
-                heights[v] = _state.Map.Heights[tile] + (along is > 0.5f && along < span - 0.5f ? 1f : Math.Clamp(along < 1 ? along : span - along, 0f, 1f));
+                heights[v] = surface;
             }
         }
 

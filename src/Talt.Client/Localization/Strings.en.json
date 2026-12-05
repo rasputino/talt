@@ -643,6 +643,7 @@
   "construction.reason.bridge-too-long": "Bridge too long for this era",
   "construction.reason.bridge-ends": "Bridge ends must be land at the same height, in a straight line",
   "construction.reason.bridge-blocked": "Something under the bridge is too high",
+  "construction.reason.bridge-crossing": "A road or track under a bridge must cross it at a right angle",
   "construction.reason.tunnel-no-exit": "No tunnel exit at the same height",
   "construction.reason.tunnel-too-long": "Tunnel too long",
   "construction.reason.tunnel-blocked": "Another tunnel is in the way",

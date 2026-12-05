@@ -284,9 +284,12 @@ Design: `specs/007-roads/` (clarifications, research R1–R12, data model, contr
   the two ends plus 48 tiles; costs prefer straight lines, reuse of roads, few turns and ramps; short bridges
   over water are found automatically; when no path exists the first obstacle on the straight line is named
   (too steep, water, a river, industry, motorway...). Buffers are reused: a preview allocates nothing.
-- **Structures.** Bridges: straight, ends on land at the same height, deck one step above, anything not
-  higher than the ends below (roads keep working underneath), span limited by era (8 / 16 / 32 tiles).
-  Tunnels: straight from a hillside to the first tile at the same height, up to 64 tiles. Motorways: two
+- **Structures.** Bridges: straight, ends on land at the same height, a one-tile approach ramp at each end
+  up to a deck one step above, anything not higher than the ends below (roads keep working underneath),
+  span limited by era (8 / 16 / 32 tiles). A road or track under the span must cross the bridge at a right
+  angle, and the same rule applies when building that way under an existing bridge (roads
+  under road or rail bridges, and rail under either). Tunnels: straight from a hillside to the first tile
+  at the same height, up to 64 tiles. Motorways: two
   one-way carriageways (the line, and its left neighbour for the way back), elevated where the ground cannot
   carry them, continued from existing carriageway ends, joined to other roads only at ends or through exit
   and entry connectors on the outer side. Removal: own pieces; whole bridges and tunnels; town pieces only
@@ -306,8 +309,8 @@ Design: `specs/007-roads/` (clarifications, research R1–R12, data model, contr
 - **Starting roads.** `RoadSeeder` lays a 9 × 9 street grid (three streets each way) on every town site,
   owned by that town, after industries are placed; industry openings skip tiles with objects or bridges.
 - **Drawing** (research R10). `RoadMesher` (GPU-free) builds triangles: an octagonal hub plus one arm per
-  link, ramps with side wedges, centre or edge markings by type, one-way arrows, bridge decks with railings
-  and pillars, tunnel portals, connector acceleration lanes. `RoadRenderer` draws 128 × 128-tile areas: near
+  link, ramps with side wedges, centre or edge markings by type, one-way arrows, bridge decks with approach
+  ramps, railings and pillars, tunnel portals, connector acceleration lanes. `RoadRenderer` draws 128 × 128-tile areas: near
   the camera (220 tiles) from detailed 32 × 32-tile block meshes, farther from one simplified mesh (straight
   runs merged); meshes are built within 2 ms per frame, rebuilt only for changed blocks, released after 5 s
   unused, culled by fog and frustum (`roads.wgsl`, lit like the boxes). Voxels are no longer recoloured.
@@ -1012,7 +1015,8 @@ Specs in `specs/015-railways/` (spec with five clarifications, plan, research R1
   track. A station goal is the far end of a platform entered along it, so the search runs along the platform and counts
   trains standing there. A halted train may also plan from its tail, reversed (termini, dead ends).
 - **Client**: `RoadRenderer` takes an `ITileLayerSource`; `RailMesher` draws ballast, sleepers, rails, ramps, bridge decks
-  and pillars, tunnel mouths, wire posts and signals (heads coloured by kind) on the road renderer's blocks and areas.
+  one step above the ends with an approach ramp on each end tile, and pillars, tunnel mouths, wire posts and signals
+  (heads coloured by kind) on the road renderer's blocks and areas.
   A ramp tile also gets an earth fill: one vertical wedge on each side of the bed from the ground at the low edge up to
   the bed at the high edge, so the raised rail does not float over the flat tile it starts on (playtest review, group D;
   `RoadMesher` already closed its ramps the same way). Trains are model instances (`train:<model id>` from

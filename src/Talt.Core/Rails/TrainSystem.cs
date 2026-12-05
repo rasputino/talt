@@ -611,7 +611,9 @@ public sealed partial class TrainSystem : IStateHashable, IRailOccupancy, ILevel
                     CornerPoint(from, train.StepDir(i - 1), dir, t + 0.5f, ref x, ref z, ref dx, ref dz);
                 }
 
-                y = TrackHeight(x, z);
+                var fromPiece = _rails.PieceAt(from);
+                var deck = _rails.IsLongLink(from, dir) && fromPiece.IsBridgeEnd ? _state.Map.Heights[from] + 1f : (float?)null;
+                y = TrackHeight(x, z, deck);
                 return true;
             }
 
@@ -622,13 +624,19 @@ public sealed partial class TrainSystem : IStateHashable, IRailOccupancy, ILevel
     }
 
     /// <summary>
-    /// The height of the track at (x, z) in tile units, as the rail mesher draws it: the tile's height, or on a ramp tile
-    /// (a straight link towards a neighbour one higher) a slope from the low edge to the high edge, half way up at the
-    /// centre. Interpolating between tile centres instead put trains half a level inside ramps (playtest 2026-12-01).
+    /// The height of the track at (x, z) in tile units, as the rail mesher draws it: a bridge ramp or deck, the tile's
+    /// height, or on a ramp tile (a straight link towards a neighbour one higher) a slope from the low edge to the high
+    /// edge, half way up at the centre. Interpolating between tile centres instead put trains half a level inside ramps
+    /// (playtest 2026-12-01).
     /// </summary>
-    private float TrackHeight(float x, float z)
+    private float TrackHeight(float x, float z, float? deckHeight = null)
     {
         var map = _state.Map;
+        if (BridgeRules.TryRailSurfaceHeight(_rails, map, x, z, deckHeight, out var bridge))
+        {
+            return bridge;
+        }
+
         var tx = Math.Clamp((int)MathF.Floor(x), 0, map.Width - 1);
         var tz = Math.Clamp((int)MathF.Floor(z), 0, map.Depth - 1);
         var tile = map.Index(tx, tz);
