@@ -1318,6 +1318,28 @@ default statistical job):
 - `voxel.wgsl`: unpacks `PackedVertex`, adds the region origin (per-instance attribute), applies
   palette colour × per-voxel variation × interpolated AO, the shared lighting of `lighting.wgsl`, and
   the animated water of feature 018.
+- **GPU failures.** WebGPU's uncaptured-error callback, the device-lost callback and failed surface
+  acquisitions feed `GpuFaultMonitor` (thread-safe: the callbacks may run on driver threads; the native
+  user data is a never-freed `GCHandle` to it). Out-of-memory and device-lost acquisitions report at
+  once; other acquisition failures only after `SurfaceFailureLimit` frames in a row, since a few are
+  normal while resizing. After each frame `GameWindow` opens one warning window per failure kind and
+  run (texts `gpu.failed.*`, with the native message shortened as details) and logs it to stderr. A
+  device lost on exit (`Destroyed`) is ignored. Failures the driver does not report (a frame that
+  comes out blank without an error) cannot be detected this way.
+- **Blank world after a resize** (diagnosed 2026-12-05 on a T1000). On wgpu-native 2.23 + NVIDIA
+  528.24 (Vulkan), resizing the window could leave the 3D world invisible: only the interface and the
+  clear colour (the tone-mapped sky) were drawn, the statistics still reported every draw and triangle,
+  and nothing reached the error callback. Reading the main pass depth target back proved the cause:
+  the depth buffer held 0 everywhere (a good frame: 0.9766–1.0), so `DepthCompare.Less` rejected every
+  world fragment and only the clear survived; switching the pipelines to `Always` made the world
+  reappear. Not the cause: attachment size mismatch (surface, depth and MSAA all matched), frames in
+  flight or an idle GPU (draining the queue first did not help), the default view descriptor, or
+  `wgpuTextureDestroy` of the old targets. The depth/colour pair created **right after
+  `wgpuSurfaceConfigure`** can be unusable; creating it a second time is reliable. `Resize` now only
+  records the size and `Draw` applies it once per frame (`ApplyPendingResize`, so a window drag does
+  not reconfigure per event), and `RecreateTargets` performs the deliberate double creation when the
+  size or anti-aliasing changes at runtime. Remove that workaround once wgpu-native is updated; the
+  renderer still cannot detect a silent blank frame (`GpuFaultMonitor` has nothing to report).
 
 ### Visual quality (feature 018)
 

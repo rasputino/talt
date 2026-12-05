@@ -469,6 +469,24 @@ internal sealed class GameWindow : IDisposable, IScreenHost, ISaveHost
         Ui.Windows.Open(window);
     }
 
+    /// <summary>
+    /// Opens a warning for each GPU failure not shown yet (one per kind per run), so a blank, incomplete or
+    /// frozen map does not go unexplained. The native message goes to the log and, shortened, to the window.
+    /// </summary>
+    private void ShowGpuFaults(GpuFaultMonitor faults)
+    {
+        while (faults.TryTake(out var fault))
+        {
+            Console.Error.WriteLine($"GPU failure ({fault.Kind}): {fault.Message}");
+            var details = fault.Message.Length > MaxGpuFaultDetails ? fault.Message[..MaxGpuFaultDetails] + "…" : fault.Message;
+            var window = new UiWindow("gpu-failed-" + fault.Kind, TextRef.Of("gpu.failed.title")) { SingleInstance = true };
+            window.Content = new Label(TextRef.Of(GpuFaultMonitor.TextKey(fault.Kind), ("details", details))) { Wrap = true, Width = 420 };
+            Ui.Windows.Open(window);
+        }
+    }
+
+    private const int MaxGpuFaultDetails = 300;
+
     private void Notify(TextRef message)
     {
         if (_session is not null)
@@ -912,6 +930,7 @@ internal sealed class GameWindow : IDisposable, IScreenHost, ISaveHost
         _renderer.SetLight(graphics.DayNight || _options.DayNightOverride ? _timeOfDay.Light : LightState.Day);
         _renderer.SetTime(_realTime.Elapsed.TotalSeconds);
         _renderer.Draw(_camera, _drawList, SrgbToLinear(theme));
+        ShowGpuFaults(_renderer.Faults);
         _renderAllocatedBytes += GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
         _renderAllocationFrames++;
         _uiMsSum += _uiCpuMs + _renderer.LastUiMilliseconds;

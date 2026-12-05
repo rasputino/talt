@@ -40,6 +40,14 @@ internal sealed unsafe class WebGpuRenderer : IDisposable
     // Native code keeps pointers to these callbacks, so the delegates must stay alive.
     private static readonly ErrorCallback OnError = HandleError;
     private static readonly PfnErrorCallback OnErrorPfn = new(OnError);
+    private static readonly DeviceLostCallback OnDeviceLost = HandleDeviceLost;
+    private static readonly PfnDeviceLostCallback OnDeviceLostPfn = new(OnDeviceLost);
+
+    /// <summary>
+    /// Handle to <see cref="Faults"/> passed to the native callbacks as user data. Never freed: wgpu-native may
+    /// call back from its own threads until the process ends, and there is one renderer per process.
+    /// </summary>
+    private readonly GCHandle _faultsHandle;
 
     private readonly WebGPU _wgpu;
     private readonly ShadowCascade[] _cascades = new ShadowCascade[ShadowCascades.MaxCascades];
@@ -97,10 +105,14 @@ internal sealed unsafe class WebGpuRenderer : IDisposable
     private Vector2D<int> _size;
     private readonly ulong[] _submissions = new ulong[MaxFramesInFlight];
     private long _frameNumber;
+    private bool _hasPendingSize;
     private bool _disposed;
     private bool _townsPrepared;
 
-    private GraphicsParameters _graphics = GraphicsPresets.Default.Resolve(GraphicsSettings.For(GraphicsPreset.Medium));
+    /// <summary>GPU failures reported by WebGPU or by the frame loop, for the client to warn the player about.</summary>
+    public GpuFaultMonitor Faults { get; } = new();
+
+    private GraphicsParameters _graphics =GraphicsPresets.Default.Resolve(GraphicsSettings.For(GraphicsPreset.Medium));
     private LightState _light = LightState.Day;
     private float _seconds;
     private MapData? _map;
@@ -113,6 +125,7 @@ internal sealed unsafe class WebGpuRenderer : IDisposable
         ArgumentNullException.ThrowIfNull(window);
 
         _wgpu = WebGPU.GetApi();
+        _faultsHandle = GCHandle.Alloc(Faults);
 
         var instanceDescriptor = new InstanceDescriptor();
         _instance = _wgpu.CreateInstance(&instanceDescriptor);
@@ -121,7 +134,7 @@ internal sealed unsafe class WebGpuRenderer : IDisposable
         RequestAdapter();
         RequestDevice();
         _queue = _wgpu.DeviceGetQueue(_device);
-        _wgpu.DeviceSetUncapturedErrorCallback(_device, OnErrorPfn, null);
+        _wgpu.DeviceSetUncapturedErrorCallback(_device, OnErrorPfn, (void*)GCHandle.ToIntPtr(_faultsHandle));
 
         _surfaceFormat = ChooseSurfaceFormat();
         _presentMode = verticalSync ? PresentMode.Fifo : _uncappedMode;
@@ -433,9 +446,26 @@ internal sealed unsafe class WebGpuRenderer : IDisposable
     public void Resize(Vector2D<int> size)
     {
         _size = size;
-        if (size.X <= 0 || size.Y <= 0)
+        _hasPendingSize = true;
+        if (_frameNumber == 0)
         {
-            return; // Minimized.
+            ApplyPendingResize(); // Before the first frame there is nothing to coalesce.
+        }
+    }
+
+    /// <summary>Reconfigures the surface and recreates the targets once, for the latest window size.</summary>
+    private void ApplyPendingResize()
+    {
+        if (!_hasPendingSize || _disposed)
+        {
+            return;
+        }
+
+        _hasPendingSize = false;
+        if (_size.X <= 0 || _size.Y <= 0)
+        {
+            ReleaseTargets();
+            return; // Minimized: nothing to draw into.
         }
 
         var configuration = new SurfaceConfiguration
@@ -444,12 +474,35 @@ internal sealed unsafe class WebGpuRenderer : IDisposable
             Format = _surfaceFormat,
             Usage = TextureUsage.RenderAttachment,
             AlphaMode = CompositeAlphaMode.Auto,
-            Width = (uint)size.X,
-            Height = (uint)size.Y,
+            Width = (uint)_size.X,
+            Height = (uint)_size.Y,
             PresentMode = _presentMode,
         };
         _wgpu.SurfaceConfigure(_surface, &configuration);
-        CreateTargets(_context.SampleCount);
+        RecreateTargets(_context.SampleCount);
+    }
+
+    /// <summary>
+    /// Recreates the depth target (and the multisampled colour target) for the current size or sample
+    /// count, leaving it usable on Vulkan drivers that break the first replacement.
+    /// </summary>
+    /// <remarks>
+    /// Workaround for a wgpu-native 2.23 + NVIDIA 528.24 Vulkan defect: when a window is resized, the
+    /// depth/colour pair created right after <c>wgpuSurfaceConfigure</c> can end up unusable. Its
+    /// <c>LoadOp.Clear</c> and the depth writes are silently dropped, so the depth buffer stays at 0,
+    /// every world fragment fails the <c>Less</c> test and only the clear colour and the interface are
+    /// drawn (no WebGPU error, statistics still report the draws; see docs/ARCHITECTURE.md). Creating
+    /// the pair a second time allocates fresh memory for it and is reliable. This is cheap (only when
+    /// the size or anti-aliasing changes) but it is a driver workaround, not a fix: it should be
+    /// removed once wgpu-native is updated.
+    /// </remarks>
+    private void RecreateTargets(int sampleCount)
+    {
+        CreateTargets(sampleCount);
+        if (_frameNumber > 0)
+        {
+            CreateTargets(sampleCount);
+        }
     }
 
     /// <summary>
@@ -460,6 +513,7 @@ internal sealed unsafe class WebGpuRenderer : IDisposable
     {
         ArgumentNullException.ThrowIfNull(camera);
 
+        ApplyPendingResize();
         if (_disposed || _size.X <= 0 || _size.Y <= 0)
         {
             return;
@@ -468,7 +522,7 @@ internal sealed unsafe class WebGpuRenderer : IDisposable
         if (_graphics.SampleCount != _context.SampleCount)
         {
             _context.SampleCount = _graphics.SampleCount; // Pipelines for the new count are created on first use.
-            CreateTargets(_context.SampleCount);
+            RecreateTargets(_context.SampleCount);
         }
 
         var start = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -482,9 +536,28 @@ internal sealed unsafe class WebGpuRenderer : IDisposable
                 _wgpu.TextureRelease(surfaceTexture.Texture);
             }
 
-            Resize(_size); // Outdated or lost: reconfigure and try again next frame.
+            switch (surfaceTexture.Status)
+            {
+                case SurfaceGetCurrentTextureStatus.OutOfMemory:
+                    Faults.Report(GpuFaultKind.OutOfMemory, "The window surface could not get a texture (out of memory).");
+                    break;
+                case SurfaceGetCurrentTextureStatus.DeviceLost:
+                    Faults.Report(GpuFaultKind.DeviceLost, "The window surface reports a lost device.");
+                    break;
+                default:
+                    Faults.SurfaceFailed(surfaceTexture.Status.ToString());
+                    break;
+            }
+
+            if (!Faults.DeviceLost)
+            {
+                Resize(_size); // Outdated or lost: reconfigure and try again next frame.
+            }
+
             return;
         }
+
+        Faults.SurfaceAcquired();
 
         var world = _worldRenderer;
         var aspect = _size.X / (float)_size.Y;
@@ -828,7 +901,11 @@ internal sealed unsafe class WebGpuRenderer : IDisposable
 
     private void RequestDevice()
     {
-        var descriptor = new DeviceDescriptor();
+        var descriptor = new DeviceDescriptor
+        {
+            DeviceLostCallback = OnDeviceLostPfn,
+            DeviceLostUserdata = (void*)GCHandle.ToIntPtr(_faultsHandle),
+        };
         string? error = null;
         var callback = new PfnRequestDeviceCallback((status, device, message, _) =>
         {
@@ -1077,7 +1154,35 @@ internal sealed unsafe class WebGpuRenderer : IDisposable
 
     private static void HandleError(ErrorType type, byte* message, void* userData)
     {
-        Console.Error.WriteLine($"[WebGPU {type}] {SilkMarshal.PtrToString((nint)message)}");
+        var text = SilkMarshal.PtrToString((nint)message);
+        Console.Error.WriteLine($"[WebGPU {type}] {text}");
+        var kind = type switch
+        {
+            ErrorType.NoError => (GpuFaultKind?)null,
+            ErrorType.Validation => GpuFaultKind.Validation,
+            ErrorType.OutOfMemory => GpuFaultKind.OutOfMemory,
+            ErrorType.DeviceLost => GpuFaultKind.DeviceLost,
+            _ => GpuFaultKind.Internal,
+        };
+        if (kind is { } k && userData != null && GCHandle.FromIntPtr((nint)userData).Target is GpuFaultMonitor faults)
+        {
+            faults.Report(k, text);
+        }
+    }
+
+    private static void HandleDeviceLost(DeviceLostReason reason, byte* message, void* userData)
+    {
+        if (reason == DeviceLostReason.Destroyed)
+        {
+            return; // Released on exit: not a failure.
+        }
+
+        var text = SilkMarshal.PtrToString((nint)message);
+        Console.Error.WriteLine($"[WebGPU device lost: {reason}] {text}");
+        if (userData != null && GCHandle.FromIntPtr((nint)userData).Target is GpuFaultMonitor faults)
+        {
+            faults.Report(GpuFaultKind.DeviceLost, text);
+        }
     }
 
     /// <summary>Uniform buffer layout. Must match <c>Uniforms</c> in lighting.wgsl.</summary>
