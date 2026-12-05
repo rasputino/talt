@@ -112,7 +112,7 @@ internal sealed unsafe class WebGpuRenderer : IDisposable
     /// <summary>GPU failures reported by WebGPU or by the frame loop, for the client to warn the player about.</summary>
     public GpuFaultMonitor Faults { get; } = new();
 
-    private GraphicsParameters _graphics =GraphicsPresets.Default.Resolve(GraphicsSettings.For(GraphicsPreset.Medium));
+    private GraphicsParameters _graphics = GraphicsPresets.Default.Resolve(GraphicsSettings.For(GraphicsPreset.Medium));
     private LightState _light = LightState.Day;
     private float _seconds;
     private MapData? _map;
