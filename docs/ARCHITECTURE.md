@@ -410,6 +410,14 @@ player only transports it. Everything is data-driven (constitution VII).
   `IndustryPickLayer` (priority 75) picks industries, and the information window shows production,
   acceptance, recipes, waiting/pending cargo, cargo properties and last month's delivered/shipped
   amounts. Final models are feature 018.
+- **Production flow diagram**: `MaterialFlow.FromContent` derives a presentation-only graph from
+  `cargo.json` and `industries.json`: raw materials from production entries, factories from recipes
+  (staged by how many factory layers feed them), and final destinations from towns (goods and food)
+  and industries that accept cargo without a recipe. Edges carry the cargo id, so the client can
+  colour them and mark factory outputs nothing accepts. `Screens/FlowWindow.cs` draws the three
+  columns with a cached layout and cached localized text (no allocation per frame); the pause menu and
+  the F6 action open it. It has no simulation state, so recorded sessions and fingerprints are
+  unaffected.
 
 Measured on the development machine (AMD Ryzen 7 160, 8 cores / 16 threads, 4096 × 4096 map, about
 1 000 industries, `IndustryBenchmarks`, short job, 2026-11-23):
