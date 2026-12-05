@@ -10,11 +10,16 @@ public class GameContentTests
     {
         var content = GameContent.Default;
 
-        Assert.Equal(13, content.CargoCount);
-        Assert.Equal(11, content.IndustryKindCount);
+        Assert.Equal(14, content.CargoCount);
+        Assert.Equal(12, content.IndustryKindCount);
         Assert.Equal(CargoCategory.Passenger, content.Cargo(content.CargoIndex("passengers")).Category);
         Assert.True(content.Cargo(content.CargoIndex("passengers")).DestinationRequired);
         Assert.False(content.Cargo(content.CargoIndex("coal")).DestinationRequired);
+
+        var fish = content.Cargo(content.CargoIndex("fish"));
+        Assert.Equal(CargoCategory.RawMaterial, fish.Category);
+        Assert.False(fish.DestinationRequired);
+        Assert.True(fish.VehicleKinds.HasFlag(VehicleKind.Ship));
 
         var coalMine = content.IndustryKind(content.IndustryKindIndex("coal-mine"));
         Assert.Equal(180, coalMine.Production.Single(p => p.CargoId == "coal").PerMonth);
@@ -26,6 +31,15 @@ public class GameContentTests
         Assert.True(steelMill.AcceptsCargo("iron-ore"));
         Assert.Equal(new RecipeDefinition("iron-ore", 3, "steel", 2), steelMill.RecipeFor("iron-ore"));
         Assert.Null(steelMill.RecipeFor("coal"));
+
+        var fishingBank = content.IndustryKind(content.IndustryKindIndex("fishing-bank"));
+        Assert.Equal(120, fishingBank.Production.Single(p => p.CargoId == "fish").PerMonth);
+        Assert.Equal(600, fishingBank.CapacityFor("fish"));
+        Assert.Contains(SiteKind.IndustryCoast, fishingBank.SiteKinds);
+
+        var foodPlant = content.IndustryKind(content.IndustryKindIndex("food-plant"));
+        Assert.True(foodPlant.AcceptsCargo("fish"));
+        Assert.Equal(new RecipeDefinition("fish", 4, "food", 3), foodPlant.RecipeFor("fish"));
 
         var powerStation = content.IndustryKind(content.IndustryKindIndex("power-station"));
         Assert.Empty(powerStation.Production);

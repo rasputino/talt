@@ -21,7 +21,7 @@ namespace Talt.Core.Tests.Determinism;
 public class RoadReplayTests
 {
     // Feature 017 hashes delivery totals and company value alongside road construction bookings in the open ledger.
-    private const string ExpectedAtTick400 = "CBB1A75F6A4837F9";
+    private const string ExpectedAtTick400 = "8D203E06A9BF3782";
 
     private static readonly ScenarioSettings Settings = new(
         Seed: 21,

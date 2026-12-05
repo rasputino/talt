@@ -376,10 +376,16 @@ Industries are the world's freight economy: they produce, accept and process car
 player only transports it. Everything is data-driven (constitution VII).
 
 - **Content** lives in `src/Talt.Core/Content/Data/cargo.json` and `industries.json`, embedded in
-  `Talt.Core` and loaded by `GameContent`. Version 1 has 13 cargo types (passengers, mail, coal, wood,
-  iron ore, grain, livestock, oil, steel, lumber, fuel, food, goods) and 11 industry kinds (coal and
-  iron mines, forest, farm, oil well, power station, sawmill, steel mill, refinery, factory, food
-  plant). Validation names the file and the offending id/field and stops the game at startup.
+  `Talt.Core` and loaded by `GameContent`. Version 1 has 14 cargo types (passengers, mail, coal, wood,
+  iron ore, grain, livestock, oil, fish, steel, lumber, fuel, food, goods) and 12 industry kinds (coal
+  and iron mines, forest, farm, oil well, fishing bank, power station, sawmill, steel mill, refinery,
+  factory, food plant). Validation names the file and the offending id/field and stops the game at
+  startup.
+- **Fishing**: the coastal fishing bank produces the raw `fish` cargo, and the food plant accepts it
+  alongside grain and livestock (`4 fish -> 3 food`). The food plant, the fishing bank and the
+  fishing boat enter service in 1900, the boat's only cargo is fish, and fresh fish decays faster
+  than any other raw material. The client draws both the industry and the boat from the same data
+  pipeline as the other content, so the production flow diagram shows the new arrow without code.
 - **Placement**: `IndustryFleet.Create` walks the industry sites reserved by feature 004 and places a
   kind compatible with the site kind and era on about 75 % of them, weighted by the data. A quarter of
   the sites stay free for later openings. Positions and kinds are a pure function of map settings and
@@ -2248,7 +2254,7 @@ Water and air services share the station registry, warehouse groups, ordered lin
 
 `IntermodalSystem` stores integer motion in fleet slot order. Runway requests are collected before grants. Each runway alternates eligible landings and departures, ordering requests within each queue by tick and vehicle ID. A landing reserves a gate and a runway together. A take-off releases its gate when granted. Ships request exclusive lock use by arrival tick and ID. The client reads poses, station footprints and catalog data for presentation. Purchases, line assignments and construction enter the simulation command queue.
 
-The client keeps its water overlay search workspace separate from vehicle routing. Ships and aircraft share interpolated poses between model batching and ray picking. Airport presentation places aircraft on their assigned runway and gate. The airport window reads live runway usage and both queue lengths. The line and fleet directories distinguish road, rail, ship and aircraft IDs. Model meshes and purchase previews use the same four original voxel assets from `Talt.ModelGen`.
+The client keeps its water overlay search workspace separate from vehicle routing. Ships and aircraft share interpolated poses between model batching and ray picking. Airport presentation places aircraft on their assigned runway and gate. The airport window reads live runway usage and both queue lengths. The line and fleet directories distinguish road, rail, ship and aircraft IDs. Model meshes and purchase previews use the same five original voxel assets (ferry, freighter, fishing boat, courier and airliner) from `Talt.ModelGen`.
 
 **Persistence.** `TERM` holds facilities, waterways and active locks. `IMFL` holds fleet motion, cargo, runway and gate ownership, request times and dispatch clocks. The sections load after stations and lines and before destination routing. A 014 save starts with empty intermodal facilities and fleet. The catalog identity section now includes the intermodal model table. Existing scenario fingerprints omit unused water/air state.
 

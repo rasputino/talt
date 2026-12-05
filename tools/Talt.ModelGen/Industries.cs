@@ -201,6 +201,26 @@ internal static class Industries
                 }
 
                 break;
+            case "fishing-bank":
+                {
+                    var hull = c.Color(0x2F6F86);
+                    var trim = c.Color(0xE3D6B4);
+                    var wood = c.Color(0x6B4A2F);
+                    var nets = c.Color(0x5E6E4A);
+                    // A beached boat with its mast, net racks and stacked creels.
+                    c.Box(2, 1, sz - 7, sx - 2, 3, sz - 5, hull);
+                    c.Box(2, 3, sz - 7, sx - 2, 4, sz - 6, trim);
+                    c.Box(sx / 2, 4, sz - 6, (sx / 2) + 1, 10, sz - 5, wood);
+                    for (var x = 2; x + 2 <= sx - 2; x += 6)
+                    {
+                        c.Box(x, 2, 2, x + 1, 6, 3, wood);
+                        c.Box(x, 3, 3, x + 4, 5, 4, nets);
+                    }
+
+                    c.Box(2, 2, 5, 5, 4, 7, nets);
+                    break;
+                }
+
             case "oil-well":
                 {
                     var steel = c.Color(0x2A2A2A);

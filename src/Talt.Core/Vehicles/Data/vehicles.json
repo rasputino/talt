@@ -53,7 +53,7 @@
   // Which cargo every truck category can carry (one at a time, chosen when bought).
   "cargoCategories": {
     "passengers": ["passengers"],
-    "bulk": ["coal", "iron-ore", "grain", "wood"],
+    "bulk": ["coal", "iron-ore", "grain", "wood", "fish"],
     "tanker": ["oil", "fuel"],
     "box": ["mail", "goods", "food", "steel", "lumber", "livestock"]
   },

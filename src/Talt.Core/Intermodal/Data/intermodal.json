@@ -82,6 +82,22 @@
       "retired": 9999
     },
     {
+      "id": "fishing-boat",
+      "nameKey": "intermodal.model.fishing-boat",
+      "isAircraft": false,
+      "requiresLongRunway": false,
+      "cargoIds": [
+        "fish"
+      ],
+      "capacity": 60,
+      "speedKmh": 18,
+      "price": 9000,
+      "annualCost": 800,
+      "lifeYears": 30,
+      "introduced": 1900,
+      "retired": 9999
+    },
+    {
       "id": "swift-courier",
       "nameKey": "intermodal.model.swift-courier",
       "isAircraft": true,

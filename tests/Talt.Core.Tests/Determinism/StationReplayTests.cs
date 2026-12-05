@@ -20,7 +20,7 @@ namespace Talt.Core.Tests.Determinism;
 public class StationReplayTests
 {
     // Feature 017 hashes the expanded company ledger and the station and town observations from the January close.
-    private const string ExpectedAtTick2000 = "3BD0BC7A635C2E62";
+    private const string ExpectedAtTick2000 = "24A1558361B8B0D4";
 
     private static readonly ScenarioSettings Settings = new(
         Seed: 31,

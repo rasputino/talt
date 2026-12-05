@@ -20,6 +20,7 @@
     "grain": { "rate": 2800, "freeDays": 12 },
     "livestock": { "rate": 3600, "freeDays": 8 },
     "oil": { "rate": 2700, "freeDays": 20 },
+    "fish": { "rate": 3100, "freeDays": 4 },
     "steel": { "rate": 3800, "freeDays": 14 },
     "lumber": { "rate": 3200, "freeDays": 14 },
     "fuel": { "rate": 3500, "freeDays": 12 },

@@ -16,7 +16,16 @@ public class IntermodalRulesTests
         {
             case "missingFacilities": root.Remove("facilities"); break;
             case "invalidDuration": root["lockTicks"] = 0; break;
-            case "incompatibleCargo": root["models"]![2]!["cargoIds"]![0] = "coal"; break;
+            case "incompatibleCargo":
+                foreach (var model in root["models"]!.AsArray())
+                {
+                    if (model!["id"]!.GetValue<string>() == "swift-courier")
+                    {
+                        model["cargoIds"]![0] = "coal";
+                    }
+                }
+
+                break;
         }
 
         using var data = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(root.ToJsonString()));
@@ -31,6 +40,10 @@ public class IntermodalRulesTests
         Assert.False(ferry.IsAircraft);
         Assert.Contains("passengers", ferry.CargoIds);
         Assert.Contains("mail", ferry.CargoIds);
+        var fishingBoat = rules.Models[rules.FindModel("fishing-boat")];
+        Assert.False(fishingBoat.IsAircraft);
+        Assert.Equal(["fish"], fishingBoat.CargoIds);
+        Assert.True(fishingBoat.Available(1950));
         Assert.Contains(rules.Models, model => model.IsAircraft && !model.RequiresLongRunway && model.Available(1950));
         Assert.Contains(rules.Models, model => model.IsAircraft && model.RequiresLongRunway);
         Assert.Equal(-1, rules.FindModel("unknown"));

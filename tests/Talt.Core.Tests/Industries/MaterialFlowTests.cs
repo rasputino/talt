@@ -22,13 +22,14 @@ public class MaterialFlowTests
     {
         var raw = Flow.Nodes.Where(n => n.Kind == MaterialFlowNodeKind.RawMaterial).Select(n => n.Id).ToList();
 
-        Assert.Equal(new[] { "coal", "wood", "iron-ore", "grain", "livestock", "oil" }, raw);
+        Assert.Equal(new[] { "coal", "wood", "iron-ore", "grain", "livestock", "oil", "fish" }, raw);
         Assert.Contains("coal-mine", Node("coal").Producers);
         Assert.Contains("forest", Node("wood").Producers);
         Assert.Contains("iron-mine", Node("iron-ore").Producers);
         Assert.Contains("farm", Node("grain").Producers);
         Assert.Contains("farm", Node("livestock").Producers);
         Assert.Contains("oil-well", Node("oil").Producers);
+        Assert.Contains("fishing-bank", Node("fish").Producers);
     }
 
     [Fact]
@@ -51,6 +52,7 @@ public class MaterialFlowTests
         Assert.True(HasEdge("oil", "refinery", "oil"));
         Assert.True(HasEdge("grain", "food-plant", "grain"));
         Assert.True(HasEdge("livestock", "food-plant", "livestock"));
+        Assert.True(HasEdge("fish", "food-plant", "fish"));
     }
 
     [Fact]
