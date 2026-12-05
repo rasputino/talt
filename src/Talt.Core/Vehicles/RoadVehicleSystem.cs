@@ -375,6 +375,11 @@ public sealed partial class RoadVehicleSystem : IStateHashable, IVehicleOccupanc
         ArgumentNullException.ThrowIfNull(poses);
         ArgumentNullException.ThrowIfNull(heights);
         ArgumentNullException.ThrowIfNull(flags);
+        if (_poseRamps.Length < Count)
+        {
+            Array.Resize(ref _poseRamps, Math.Max(Count, _poseRamps.Length * 2));
+        }
+
         if (!parallel || Count <= BatchSize)
         {
             for (var v = 0; v < Count; v++)
@@ -471,9 +476,103 @@ public sealed partial class RoadVehicleSystem : IStateHashable, IVehicleOccupanc
                 f |= PoseHeight;
                 heights[v] = surface;
             }
+            else if ((dir & 1) == 0 && !longLink)
+            {
+                var profile = RampProfile(v, h.Lane);
+                if (profile != 0)
+                {
+                    f |= PoseHeight;
+                    heights[v] = RampPoseHeight(profile, along);
+                }
+            }
         }
 
         flags[v] = f;
+    }
+
+    /// <summary>
+    /// Render-only cache of a slot's ramp profile (<see cref="RampProfile"/>): the lane key + 1 and road network version it
+    /// was computed for (0 = none), so the pose copy reads the heights only when a vehicle enters a lane.
+    /// </summary>
+    private struct PoseRamp
+    {
+        public int Key;
+        public int Version;
+        public int Profile;
+    }
+
+    private PoseRamp[] _poseRamps = new PoseRamp[64]; // Derived: render-only, recomputed from the lane and the map.
+
+    /// <summary>
+    /// The ordinary road ramps a straight short lane runs over, as the road mesh draws them (a tile whose straight link
+    /// leads to a tile one step higher rises across its whole length): 0 when both halves are flat, otherwise the kind
+    /// of the lane tile's half (bits 0–1) and of the next tile's half (bits 2–3) — 0 flat, 1 rising along the lane,
+    /// 2 rising against it — and the two tiles' heights (bits 4–11 and 12–19). Ramp pieces are straight (research R3),
+    /// so a ramp under the lane always runs along its axis.
+    /// </summary>
+    private int RampProfile(int v, int lane)
+    {
+        ref var cached = ref _poseRamps[v];
+        var version = _network.Version;
+        if (cached.Key == lane + 1 && cached.Version == version)
+        {
+            return cached.Profile;
+        }
+
+        var tile = lane >> 3;
+        var dir = lane & 7;
+        var next = _roads.Neighbour(tile, dir);
+        var profile = 0;
+        if (next >= 0)
+        {
+            var heights = _state.Map.Heights;
+            var here = RampKind(tile, dir);
+            var there = RampKind(next, dir);
+            if (here != 0 || there != 0)
+            {
+                profile = here | (there << 2) | (heights[tile] << 4) | (heights[next] << 12);
+            }
+        }
+
+        cached = new PoseRamp { Key = lane + 1, Version = version, Profile = profile };
+        return profile;
+    }
+
+    /// <summary>How <paramref name="tile"/>'s road rises along the axis of <paramref name="dir"/>: 0 flat, 1 towards it, 2 away from it.</summary>
+    private int RampKind(int tile, int dir)
+    {
+        var heights = _state.Map.Heights;
+        var up = heights[tile] + 1;
+        var piece = _roads.PieceAt(tile);
+        if ((piece.Flags & RoadFeatures.BridgeEnd) != 0)
+        {
+            return 0; // The bridge surface covers it.
+        }
+
+        var ahead = _roads.Neighbour(tile, dir);
+        if (ahead >= 0 && heights[ahead] == up && piece.HasLink(dir))
+        {
+            return 1;
+        }
+
+        var back = Dir8.Opposite(dir);
+        var behind = _roads.Neighbour(tile, back);
+        return behind >= 0 && heights[behind] == up && piece.HasLink(back) ? 2 : 0;
+    }
+
+    /// <summary>The road surface height of a <see cref="RampProfile"/> at <paramref name="along"/> (0 = lane tile centre, 1 = next tile centre).</summary>
+    private static float RampPoseHeight(int profile, float along)
+    {
+        var first = along < 0.5f;
+        var kind = first ? profile & 3 : (profile >> 2) & 3;
+        var height = first ? (profile >> 4) & 0xFF : (profile >> 12) & 0xFF;
+        var local = Math.Clamp(first ? along + 0.5f : along - 0.5f, 0f, 1f); // Distance into the tile along the lane.
+        return height + kind switch
+        {
+            1 => local,
+            2 => 1f - local,
+            _ => 0f,
+        };
     }
 
     // ----- Low-level changes used by the commands -----
