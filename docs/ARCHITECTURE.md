@@ -1326,6 +1326,20 @@ default statistical job):
   run (texts `gpu.failed.*`, with the native message shortened as details) and logs it to stderr. A
   device lost on exit (`Destroyed`) is ignored. Failures the driver does not report (a frame that
   comes out blank without an error) cannot be detected this way.
+- **Blank world after a resize** (diagnosed 2026-12-05 on a T1000). On wgpu-native 2.23 + NVIDIA
+  528.24 (Vulkan), resizing the window could leave the 3D world invisible: only the interface and the
+  clear colour (the tone-mapped sky) were drawn, the statistics still reported every draw and triangle,
+  and nothing reached the error callback. Reading the main pass depth target back proved the cause:
+  the depth buffer held 0 everywhere (a good frame: 0.9766–1.0), so `DepthCompare.Less` rejected every
+  world fragment and only the clear survived; switching the pipelines to `Always` made the world
+  reappear. Not the cause: attachment size mismatch (surface, depth and MSAA all matched), frames in
+  flight or an idle GPU (draining the queue first did not help), the default view descriptor, or
+  `wgpuTextureDestroy` of the old targets. The depth/colour pair created **right after
+  `wgpuSurfaceConfigure`** can be unusable; creating it a second time is reliable. `Resize` now only
+  records the size and `Draw` applies it once per frame (`ApplyPendingResize`, so a window drag does
+  not reconfigure per event), and `RecreateTargets` performs the deliberate double creation when the
+  size or anti-aliasing changes at runtime. Remove that workaround once wgpu-native is updated; the
+  renderer still cannot detect a silent blank frame (`GpuFaultMonitor` has nothing to report).
 
 ### Visual quality (feature 018)
 

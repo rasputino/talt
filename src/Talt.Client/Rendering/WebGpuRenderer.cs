@@ -105,6 +105,7 @@ internal sealed unsafe class WebGpuRenderer : IDisposable
     private Vector2D<int> _size;
     private readonly ulong[] _submissions = new ulong[MaxFramesInFlight];
     private long _frameNumber;
+    private bool _hasPendingSize;
     private bool _disposed;
     private bool _townsPrepared;
 
@@ -445,9 +446,26 @@ internal sealed unsafe class WebGpuRenderer : IDisposable
     public void Resize(Vector2D<int> size)
     {
         _size = size;
-        if (size.X <= 0 || size.Y <= 0)
+        _hasPendingSize = true;
+        if (_frameNumber == 0)
         {
-            return; // Minimized.
+            ApplyPendingResize(); // Before the first frame there is nothing to coalesce.
+        }
+    }
+
+    /// <summary>Reconfigures the surface and recreates the targets once, for the latest window size.</summary>
+    private void ApplyPendingResize()
+    {
+        if (!_hasPendingSize || _disposed)
+        {
+            return;
+        }
+
+        _hasPendingSize = false;
+        if (_size.X <= 0 || _size.Y <= 0)
+        {
+            ReleaseTargets();
+            return; // Minimized: nothing to draw into.
         }
 
         var configuration = new SurfaceConfiguration
@@ -456,12 +474,35 @@ internal sealed unsafe class WebGpuRenderer : IDisposable
             Format = _surfaceFormat,
             Usage = TextureUsage.RenderAttachment,
             AlphaMode = CompositeAlphaMode.Auto,
-            Width = (uint)size.X,
-            Height = (uint)size.Y,
+            Width = (uint)_size.X,
+            Height = (uint)_size.Y,
             PresentMode = _presentMode,
         };
         _wgpu.SurfaceConfigure(_surface, &configuration);
-        CreateTargets(_context.SampleCount);
+        RecreateTargets(_context.SampleCount);
+    }
+
+    /// <summary>
+    /// Recreates the depth target (and the multisampled colour target) for the current size or sample
+    /// count, leaving it usable on Vulkan drivers that break the first replacement.
+    /// </summary>
+    /// <remarks>
+    /// Workaround for a wgpu-native 2.23 + NVIDIA 528.24 Vulkan defect: when a window is resized, the
+    /// depth/colour pair created right after <c>wgpuSurfaceConfigure</c> can end up unusable. Its
+    /// <c>LoadOp.Clear</c> and the depth writes are silently dropped, so the depth buffer stays at 0,
+    /// every world fragment fails the <c>Less</c> test and only the clear colour and the interface are
+    /// drawn (no WebGPU error, statistics still report the draws; see docs/ARCHITECTURE.md). Creating
+    /// the pair a second time allocates fresh memory for it and is reliable. This is cheap (only when
+    /// the size or anti-aliasing changes) but it is a driver workaround, not a fix: it should be
+    /// removed once wgpu-native is updated.
+    /// </remarks>
+    private void RecreateTargets(int sampleCount)
+    {
+        CreateTargets(sampleCount);
+        if (_frameNumber > 0)
+        {
+            CreateTargets(sampleCount);
+        }
     }
 
     /// <summary>
@@ -472,6 +513,7 @@ internal sealed unsafe class WebGpuRenderer : IDisposable
     {
         ArgumentNullException.ThrowIfNull(camera);
 
+        ApplyPendingResize();
         if (_disposed || _size.X <= 0 || _size.Y <= 0)
         {
             return;
@@ -480,7 +522,7 @@ internal sealed unsafe class WebGpuRenderer : IDisposable
         if (_graphics.SampleCount != _context.SampleCount)
         {
             _context.SampleCount = _graphics.SampleCount; // Pipelines for the new count are created on first use.
-            CreateTargets(_context.SampleCount);
+            RecreateTargets(_context.SampleCount);
         }
 
         var start = System.Diagnostics.Stopwatch.GetTimestamp();
