@@ -43,7 +43,8 @@ internal static class ConfirmDialog
 {
     public const string Kind = "confirm";
 
-    public static UiWindow Create(UiContext ui, TextRef title, TextRef body, TextRef yes, Action onYes)
+    /// <param name="yesIcon">Icon of the confirming button, telling what it does (delete, overwrite...).</param>
+    public static UiWindow Create(UiContext ui, TextRef title, TextRef body, TextRef yes, Action onYes, string yesIcon = "check")
     {
         ArgumentNullException.ThrowIfNull(ui);
         ArgumentNullException.ThrowIfNull(onYes);
@@ -51,13 +52,14 @@ internal static class ConfirmDialog
         var column = new StackPanel(Orientation.Vertical) { Spacing = 10, Width = 360 };
         column.Add(new Label(body) { Wrap = true });
         var buttons = column.Add(new StackPanel(Orientation.Horizontal) { Spacing = 8, HorizontalAlignment = Alignment.End });
-        buttons.Add(new Button(TextRef.Of("confirm.cancel"), () => ui.Windows.Close(window)) { ShortcutAction = "back" });
+        buttons.Add(new Button(TextRef.Of("confirm.cancel"), () => ui.Windows.Close(window)) { Icon = "close", ShortcutAction = "back" });
         buttons.Add(new Button(yes, () =>
         {
             ui.Windows.Close(window);
             onYes();
         })
         {
+            Icon = yesIcon,
             Style = ButtonStyle.Menu,
         });
         window.Content = column;
@@ -87,7 +89,7 @@ internal static class SaveWindow
 
         list.OnSelected = index => name.Text = entries[index].DisplayName;
         var buttons = column.Add(new StackPanel(Orientation.Horizontal) { Spacing = 8, HorizontalAlignment = Alignment.End });
-        buttons.Add(new Button(TextRef.Of("confirm.cancel"), () => ui.Windows.Close(window)) { ShortcutAction = "back" });
+        buttons.Add(new Button(TextRef.Of("confirm.cancel"), () => ui.Windows.Close(window)) { Icon = "close", ShortcutAction = "back" });
         buttons.Add(new Button(TextRef.Of("save.confirm"), () =>
         {
             var text = name.Text.Trim();
@@ -115,7 +117,7 @@ internal static class SaveWindow
 
             if (exists)
             {
-                ui.Windows.Open(ConfirmDialog.Create(ui, TextRef.Of("save.overwrite.title"), TextRef.Of("save.overwrite.body", ("name", text)), TextRef.Of("save.overwrite.yes"), Save));
+                ui.Windows.Open(ConfirmDialog.Create(ui, TextRef.Of("save.overwrite.title"), TextRef.Of("save.overwrite.body", ("name", text)), TextRef.Of("save.overwrite.yes"), Save, "save"));
             }
             else
             {
@@ -123,6 +125,7 @@ internal static class SaveWindow
             }
         })
         {
+            Icon = "save",
             Style = ButtonStyle.Menu,
         });
         window.Content = column;
@@ -191,12 +194,13 @@ internal static class LoadWindow
                 {
                     host.ShowFileError("load.delete.failed");
                 }
-            }));
+            }, "trash"));
         })
         {
+            Icon = "trash",
             Enabled = true,
         });
-        buttons.Add(new Button(TextRef.Of("confirm.cancel"), () => ui.Windows.Close(window)) { ShortcutAction = "back" });
+        buttons.Add(new Button(TextRef.Of("confirm.cancel"), () => ui.Windows.Close(window)) { Icon = "close", ShortcutAction = "back" });
         buttons.Add(new Button(TextRef.Of("load.confirm"), () =>
         {
             if (selected < 0)
@@ -212,6 +216,7 @@ internal static class LoadWindow
             });
         })
         {
+            Icon = "load",
             Style = ButtonStyle.Menu,
         });
         Refresh();

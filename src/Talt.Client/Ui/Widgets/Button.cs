@@ -29,7 +29,16 @@ internal class Button : Widget
 
     public TextRef? Text { get; set; }
 
+    /// <summary>Icon drawn before the label; buttons with a label get one that tells their action at a glance.</summary>
     public string? Icon { get; set; }
+
+    /// <summary>
+    /// Picks the icon each frame for buttons whose action changes (start/stop); overrides <see cref="Icon"/>.
+    /// It must always return an icon or always none, because the measured width does not follow it.
+    /// </summary>
+    public Func<string>? IconSelector { get; set; }
+
+    private string? CurrentIcon => IconSelector?.Invoke() ?? Icon;
 
     public Action? OnClick { get; set; }
 
@@ -73,7 +82,8 @@ internal class Button : Widget
         var padding = (Style == ButtonStyle.Menu ? 16f : 8f) * scale;
         var height = (Style == ButtonStyle.Menu ? ui.Theme.ButtonHeight * 1.5f : ui.Theme.ButtonHeight) * scale;
         var width = 0f;
-        if (Icon is not null)
+        var icon = CurrentIcon;
+        if (icon is not null)
         {
             width += IconSize(ui);
         }
@@ -81,7 +91,7 @@ internal class Button : Widget
         if (Text is not null)
         {
             var text = Text.Resolve(ui);
-            width += TextLayout.Measure(ui.Font, text, ui.FontSize(TextSize)) + (Icon is not null ? 6 * scale : 0);
+            width += TextLayout.Measure(ui.Font, text, ui.FontSize(TextSize)) + (icon is not null ? 6 * scale : 0);
             width += 2 * padding;
         }
         else
@@ -114,13 +124,14 @@ internal class Button : Widget
         var iconSize = IconSize(ui);
         var textSize = ui.FontSize(TextSize);
         var text = Text?.Resolve(ui);
-        var contentWidth = (Icon is not null ? iconSize : 0)
-            + (text is not null ? TextLayout.Measure(ui.Font, text, textSize) + (Icon is not null ? 6 * ui.Scale : 0) : 0);
+        var icon = CurrentIcon;
+        var contentWidth = (icon is not null ? iconSize : 0)
+            + (text is not null ? TextLayout.Measure(ui.Font, text, textSize) + (icon is not null ? 6 * ui.Scale : 0) : 0);
         var x = Bounds.X + MathF.Round(MathF.Max(0, (Bounds.Width - contentWidth) / 2f));
-        if (Icon is not null)
+        if (icon is not null)
         {
             var y = Bounds.Y + MathF.Round((Bounds.Height - iconSize) / 2f);
-            list.AddIcon(ui.Icons.Get(Icon), new RectF(x, y, iconSize, iconSize), enabled ? UiColor.White : UiColor.White.WithAlpha(0.45f));
+            list.AddIcon(ui.Icons.Get(icon), new RectF(x, y, iconSize, iconSize), enabled ? UiColor.White : UiColor.White.WithAlpha(0.45f));
             x += iconSize + 6 * ui.Scale;
         }
 
@@ -132,6 +143,14 @@ internal class Button : Widget
         }
     }
 
-    /// <summary>Icons are drawn at whole multiples of their pixel size so pixel art stays crisp.</summary>
-    private static float IconSize(UiContext ui) => MathF.Max(1, MathF.Round(ui.Scale)) * ui.Theme.IconSize;
+    /// <summary>
+    /// Icons are drawn at whole multiples of their pixel size so pixel art stays crisp. Next to a label the
+    /// multiple closest to the text size is used, so the icon matches the type; alone it follows the scale.
+    /// </summary>
+    internal float IconSize(UiContext ui)
+    {
+        var size = ui.Theme.IconSize;
+        var multiple = Text is null ? MathF.Round(ui.Scale) : MathF.Round(ui.FontSize(TextSize) / size);
+        return MathF.Max(1, multiple) * size;
+    }
 }

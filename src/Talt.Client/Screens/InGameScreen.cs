@@ -942,6 +942,7 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
         {
             HudButtons.Add(bar.Add(new Button(TextRef.Of("map.layers"), () => ToggleOverlayPanel(layers: true))
             {
+                Icon = "layers",
                 IsSelected = () => _showLayerControls,
                 Tooltip = TextRef.Of("map.layers.tooltip"),
             }));
@@ -1127,18 +1128,20 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
         }
 
         var buttons = panel.Add(new StackPanel { Spacing = 3, VisibleWhen = () => _showLayerControls });
-        buttons.Add(new Button(TextRef.Of("map.routes"), () => overlay.Routes = !overlay.Routes) { IsSelected = () => overlay.Routes });
-        buttons.Add(new Button(TextRef.Of("map.areas"), () => overlay.Areas = !overlay.Areas) { IsSelected = () => overlay.Areas });
-        buttons.Add(new Button(TextRef.Of("map.traffic"), () => overlay.Traffic = !overlay.Traffic) { IsSelected = () => overlay.Traffic });
+        buttons.Add(new Button(TextRef.Of("map.routes"), () => overlay.Routes = !overlay.Routes) { Icon = "lines", IsSelected = () => overlay.Routes });
+        buttons.Add(new Button(TextRef.Of("map.areas"), () => overlay.Areas = !overlay.Areas) { Icon = "catchment", IsSelected = () => overlay.Areas });
+        buttons.Add(new Button(TextRef.Of("map.traffic"), () => overlay.Traffic = !overlay.Traffic) { Icon = "heatmap", IsSelected = () => overlay.Traffic });
         if (_stationLabels is { } stationLabels)
         {
             buttons.Add(new Button(TextRef.Of("map.stations"), () => stationLabels.ShowNames = !stationLabels.ShowNames)
             {
+                Icon = "label",
                 IsSelected = () => stationLabels.ShowNames,
                 Tooltip = TextRef.Of("map.stations.tooltip"),
             });
             buttons.Add(new Button(TextRef.Of("map.stationCargo"), () => stationLabels.ShowCargo = !stationLabels.ShowCargo)
             {
+                Icon = "cargo.goods",
                 IsSelected = () => stationLabels.ShowCargo,
                 Tooltip = TextRef.Of("map.stationCargo.tooltip"),
             });
@@ -1162,6 +1165,7 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
         });
         panel.Add(new Button(TextRef.Of("map.routes.locate"), () => CentreOnSegment(overlay.RouteCentre))
         {
+            Icon = "locate",
             VisibleWhen = () => overlay.Routes && !overlay.Routing && overlay.RouteCentre.HasValue,
         });
         var history = _session.Simulation.Traffic!;
@@ -1181,6 +1185,7 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
         });
         panel.Add(new Button(TextRef.Of("map.traffic.locate"), () => CentreOnSegment(overlay.TrafficCentre))
         {
+            Icon = "locate",
             VisibleWhen = () => overlay.Traffic && overlay.TrafficCentre.HasValue,
         });
         var bands = panel.Add(new StackPanel(Orientation.Horizontal)
@@ -1222,7 +1227,7 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
                 _ => SceneryMode.Normal,
             });
             _host.ApplySettings();
-        }, null)
+        }, "eye")
         {
             Tooltip = TextRef.Dynamic(() => (long)get(), s => s.Format(tooltipKey, ("mode", s.Get(ModeKey(get()))))),
         };
@@ -1569,29 +1574,30 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
         var panel = overlay.Add(new Panel { Style = PanelStyle.Panel, HorizontalAlignment = Alignment.Center, VerticalAlignment = Alignment.Center, Width = 320, Padding = new Thickness(18) });
         var column = panel.Add(new StackPanel(Orientation.Vertical) { Spacing = 10 });
         column.Add(new Label(TextRef.Of("pause.title"), TextSize.Heading) { TextAlignment = Alignment.Center });
-        column.Add(new Button(TextRef.Of("pause.resume"), ClosePauseMenu) { Style = ButtonStyle.Menu, TextSize = TextSize.Title, ShortcutAction = "back", Tooltip = TextRef.Of("pause.resume.tooltip") });
-        column.Add(new Button(TextRef.Of("pause.save"), _host.OpenSaveWindow) { Style = ButtonStyle.Menu, TextSize = TextSize.Title });
-        column.Add(new Button(TextRef.Of("pause.load"), _host.OpenLoadWindow) { Style = ButtonStyle.Menu, TextSize = TextSize.Title });
+        column.Add(new Button(TextRef.Of("pause.resume"), ClosePauseMenu) { Icon = "start", Style = ButtonStyle.Menu, TextSize = TextSize.Title, ShortcutAction = "back", Tooltip = TextRef.Of("pause.resume.tooltip") });
+        column.Add(new Button(TextRef.Of("pause.save"), _host.OpenSaveWindow) { Icon = "save", Style = ButtonStyle.Menu, TextSize = TextSize.Title });
+        column.Add(new Button(TextRef.Of("pause.load"), _host.OpenLoadWindow) { Icon = "load", Style = ButtonStyle.Menu, TextSize = TextSize.Title });
         if (_session.Simulation.News is { } news)
         {
             column.Add(new Button(TextRef.Of("news.title"), () =>
             {
                 ClosePauseMenu();
                 _host.Ui.Windows.Open(NewsWindow.Create(news, _host));
-            }) { Style = ButtonStyle.Menu, TextSize = TextSize.Title });
+            }) { Icon = "news", Style = ButtonStyle.Menu, TextSize = TextSize.Title });
         }
 
         column.Add(new Button(TextRef.Of("pause.flow"), OpenFlow)
         {
+            Icon = "factory",
             Style = ButtonStyle.Menu,
             TextSize = TextSize.Title,
             Tooltip = TextRef.Of("pause.flow.tooltip"),
             ShortcutAction = "flow",
         });
-        column.Add(new Button(TextRef.Of("pause.settings"), _host.OpenSettings) { Style = ButtonStyle.Menu, TextSize = TextSize.Title });
-        column.Add(new Button(TextRef.Of("pause.reportBug"), _host.OpenBugReport) { Style = ButtonStyle.Menu, TextSize = TextSize.Title, Tooltip = TextRef.Of("menu.reportBug.tooltip") });
-        column.Add(new Button(TextRef.Of("pause.mainMenu"), _host.ShowMainMenu) { Style = ButtonStyle.Menu, TextSize = TextSize.Title, Tooltip = TextRef.Of("pause.mainMenu.tooltip") });
-        column.Add(new Button(TextRef.Of("pause.quit"), _host.Quit) { Style = ButtonStyle.Menu, TextSize = TextSize.Title });
+        column.Add(new Button(TextRef.Of("pause.settings"), _host.OpenSettings) { Icon = "settings", Style = ButtonStyle.Menu, TextSize = TextSize.Title });
+        column.Add(new Button(TextRef.Of("pause.reportBug"), _host.OpenBugReport) { Icon = "bug", Style = ButtonStyle.Menu, TextSize = TextSize.Title, Tooltip = TextRef.Of("menu.reportBug.tooltip") });
+        column.Add(new Button(TextRef.Of("pause.mainMenu"), _host.ShowMainMenu) { Icon = "home", Style = ButtonStyle.Menu, TextSize = TextSize.Title, Tooltip = TextRef.Of("pause.mainMenu.tooltip") });
+        column.Add(new Button(TextRef.Of("pause.quit"), _host.Quit) { Icon = "exit", Style = ButtonStyle.Menu, TextSize = TextSize.Title });
         return overlay;
     }
 
@@ -2002,8 +2008,8 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
         column.Add(new Label(TextRef.Of("finance.infinite.confirm.title"), TextSize.Title) { TextAlignment = Alignment.Center });
         column.Add(new Label(TextRef.Of("finance.infinite.confirm.text")) { Wrap = true, Width = 380 });
         var buttons = column.Add(new StackPanel(Orientation.Horizontal) { Spacing = 8, HorizontalAlignment = Alignment.Center });
-        buttons.Add(new Button(TextRef.Of("finance.infinite.confirm.yes"), ConfirmInfiniteMoney));
-        buttons.Add(new Button(TextRef.Of("finance.infinite.confirm.no"), CancelInfiniteMoney) { ShortcutAction = "back" });
+        buttons.Add(new Button(TextRef.Of("finance.infinite.confirm.yes"), ConfirmInfiniteMoney) { Icon = "check" });
+        buttons.Add(new Button(TextRef.Of("finance.infinite.confirm.no"), CancelInfiniteMoney) { Icon = "close", ShortcutAction = "back" });
         return overlay;
     }
 
@@ -2112,8 +2118,8 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
             { Wrap = true, Width = 380 });
         }
 
-        column.Add(new Button(TextRef.Of("pause.mainMenu"), _host.ShowMainMenu) { Style = ButtonStyle.Menu, TextSize = TextSize.Title });
-        column.Add(new Button(TextRef.Of("pause.quit"), _host.Quit) { Style = ButtonStyle.Menu, TextSize = TextSize.Title });
+        column.Add(new Button(TextRef.Of("pause.mainMenu"), _host.ShowMainMenu) { Icon = "home", Style = ButtonStyle.Menu, TextSize = TextSize.Title });
+        column.Add(new Button(TextRef.Of("pause.quit"), _host.Quit) { Icon = "exit", Style = ButtonStyle.Menu, TextSize = TextSize.Title });
         return overlay;
     }
 }

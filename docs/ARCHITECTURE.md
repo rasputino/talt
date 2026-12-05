@@ -1663,7 +1663,10 @@ The client draws its own interface on top of the world (research in `specs/005-u
   rounded rectangles are exact signed-distance shapes in the shader, text is an SDF font atlas generated
   at startup from the bundled Noto Sans (OFL) with StbTrueTypeSharp (395 glyphs in ~140 ms: Latin-1,
   Latin Extended-A, typography and currency symbols), icons are original 16 × 16 pixel art from
-  `Ui/Data/icons.json`. Theme colours and sizes are in `Ui/Data/theme.json`.
+  `Ui/Data/icons.json`. Theme colours and sizes are in `Ui/Data/theme.json`. Every action button with
+  a label shows an icon before it (`Button.Icon`, or `Button.IconSelector` when the action changes, such
+  as start/stop), drawn at the whole multiple of 16 closest to the label's font size so pixel art stays
+  crisp; `ButtonIconTests` checks the icons exist and that no labelled button in the screens it builds lacks one.
 - **Input (`Input/`)**: `InputRouter` gives each event to the owner of the current drag, then the
   interface (front to back), then the focused text input, then the key bindings, then the world (camera
   and picking). A press and release within 4 logical pixels on the map is a click; a drag that started

@@ -46,6 +46,7 @@ internal static class RoutesWindow
             ui.StartCopyPick(target);
         })
         {
+            Icon = "pointer",
             HorizontalAlignment = Alignment.Start,
             Tooltip = TextRef.Of("destinations.copy.pickOnMap.tooltip"),
         });
@@ -549,7 +550,10 @@ internal static class RoutesWindow
                 {
                     _ascending = !_ascending;
                     Invalidate();
-                }));
+                })
+            {
+                IconSelector = () => _ascending ? "moveUp" : "moveDown",
+            });
             AddTable(panel, _headers, [62, 70, 220, 60, 100, 100, 76, 66, 60]);
             return panel;
         }

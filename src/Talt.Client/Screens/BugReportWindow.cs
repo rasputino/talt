@@ -125,12 +125,12 @@ internal static class BugReportWindow
         var status = column.Add(new Label(TextRef.Of("bugReport.copied")) { Visible = false, Wrap = true, Color = TextColor.Accent });
 
         var buttons = column.Add(new StackPanel(Orientation.Horizontal) { Spacing = 8, HorizontalAlignment = Alignment.End });
-        buttons.Add(new Button(TextRef.Of("bugReport.close"), () => ui.Windows.Close(window)) { ShortcutAction = "back" });
+        buttons.Add(new Button(TextRef.Of("bugReport.close"), () => ui.Windows.Close(window)) { Icon = "close", ShortcutAction = "back" });
         buttons.Add(new Button(TextRef.Of("bugReport.copy"), () =>
         {
             var copied = host.CopyToClipboard(BugReportText.ClipboardText(ui.Strings, summary.Text, details));
             ShowStatus(copied ? "bugReport.copied" : "bugReport.copyFailed");
-        }));
+        }) { Icon = "copy" });
         buttons.Add(new Button(TextRef.Of("bugReport.openGitHub"), () =>
         {
             var url = BugReportText.IssueUrl(ui.Strings, summary.Text, details);
@@ -144,6 +144,7 @@ internal static class BugReportWindow
             }
         })
         {
+            Icon = "external",
             Style = ButtonStyle.Menu,
         });
 
