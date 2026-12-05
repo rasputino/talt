@@ -58,21 +58,22 @@ public static class BridgeRules
     /// <summary>
     /// Bridge surface height at a world point, in tile heights: the ramp of a bridge end tile, or the deck
     /// when <paramref name="deckHeight"/> is given and the point is over the bridge's span. False when the
-    /// point is not on a bridge surface.
+    /// point is not on a bridge surface. Only the tile's flag byte is read unless the tile carries a bridge, so the
+    /// pose copy of tens of thousands of vehicles stays cheap (see the pose copy benchmark in ARCHITECTURE.md).
     /// </summary>
     public static bool TryRoadSurfaceHeight(RoadLayer roads, MapData map, float x, float z, float? deckHeight, out float height)
     {
         var tx = Math.Clamp((int)MathF.Floor(x), 0, map.Width - 1);
         var tz = Math.Clamp((int)MathF.Floor(z), 0, map.Depth - 1);
         var tile = map.Index(tx, tz);
-        var piece = roads.PieceAt(tile);
-        if (piece.IsBridgeEnd)
+        var flags = roads.FlagsAt(tile);
+        if ((flags & RoadFeatures.BridgeEnd) != 0)
         {
-            height = RampHeight(map, tile, tx, tz, x, z, piece.LongLinkDirection);
+            height = RampHeight(map, tile, tx, tz, x, z, roads.PieceAt(tile).LongLinkDirection);
             return true;
         }
 
-        if (deckHeight is { } deck && (piece.Flags & RoadBridges) != 0)
+        if (deckHeight is { } deck && (flags & RoadBridges) != 0)
         {
             height = deck;
             return true;
@@ -88,14 +89,14 @@ public static class BridgeRules
         var tx = Math.Clamp((int)MathF.Floor(x), 0, map.Width - 1);
         var tz = Math.Clamp((int)MathF.Floor(z), 0, map.Depth - 1);
         var tile = map.Index(tx, tz);
-        var piece = rails.PieceAt(tile);
-        if (piece.IsBridgeEnd)
+        var flags = rails.FlagsAt(tile);
+        if ((flags & RailFeatures.BridgeEnd) != 0)
         {
-            height = RampHeight(map, tile, tx, tz, x, z, piece.LongLinkDirection);
+            height = RampHeight(map, tile, tx, tz, x, z, rails.PieceAt(tile).LongLinkDirection);
             return true;
         }
 
-        if (deckHeight is { } deck && (piece.Flags & RailBridges) != 0)
+        if (deckHeight is { } deck && (flags & RailBridges) != 0)
         {
             height = deck;
             return true;

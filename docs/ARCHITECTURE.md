@@ -844,6 +844,32 @@ lane caches for the vehicle's lane and the next one, and per-batch lists of acti
 Parallel and sequential runs give the same fingerprints throughout. Earlier goldens: all unchanged; new
 `RoadVehicleReplayTests` golden `91E0F1189491671C`.
 
+### Pose copy numbers (bridge surface lookup)
+
+The bridge ramps (c9dc54c) made every road vehicle and train part look up the bridge surface under its interpolated
+position each frame (`BridgeRules.TryRoadSurfaceHeight` / `TryRailSurfaceHeight`). `PoseCopyBenchmarks` measures the
+render-only pose copy: `RoadVehicleSystem.CopyPoses` for 20 000 and 50 000 buses of the reference game above (sequential,
+and on all cores as `GameSession` calls it) and `TrainSystem.CopyPoses` for the 1 000 racetrack trains of
+`TrainBenchmarks` (3 000 parts). BenchmarkDotNet, 2026-12-05, AMD Ryzen 5 3600 (6 cores / 12 threads), Windows 11,
+.NET 10.0.15; "without lookup" is HEAD with the pose code of a6e69cb, run back to back with "now" (other work on the
+machine made some runs noisy, hence the ranges).
+
+| Benchmark | Vehicles | Without lookup | c9dc54c (ramps) | Now |
+|---|---|---|---|---|
+| `RoadSequential` | 20 000 | 249 µs | 438–599 µs | 325 µs |
+| `RoadParallel` | 20 000 | 70 µs | 115–125 µs | 67 µs |
+| `RoadSequential` | 50 000 | 735 µs | 1 628–2 267 µs | 901–1 058 µs |
+| `RoadParallel` | 50 000 | 169 µs | 385–659 µs | 214 µs |
+| `Trains` | 3 000 parts | 427 µs | 459–471 µs | 436–458 µs |
+
+The sequential copies allocate nothing; the parallel one allocates about 4 KB per call (`Parallel.For` bookkeeping, as
+before). The cost was not the bridge query itself but memory: vehicles are in slot order, not map order, so each tile
+read is likely a cache miss, and c9dc54c read the whole `RoadPiece` (six 16 MB arrays) for every vehicle where only the
+flag byte was needed. Now an ordinary vehicle reads its lane tile's flag byte, plus the next tile's byte once past the
+tile's edge; the full piece and the bridge query run only on tiles with long-link or bridge flags (the train pose
+checks the flags of the piece it already reads for ramps). The rest of the sequential gap is that neighbour byte, needed
+to start the ramp at the right place. Poses and the fingerprint are unchanged.
+
 ## Destination demand and cargo routing (feature 013)
 
 Passengers, mail and goods want a specific destination **town** and travel there over the player's lines, changing
