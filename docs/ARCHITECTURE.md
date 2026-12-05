@@ -918,7 +918,9 @@ Specs in `specs/015-railways/` (spec with five clarifications, plan, research R1
   tiles) and depots. Commands: `buildRail`, `buildRailBridge`, `buildRailTunnel`, `removeRail`, `convertRail`,
   `setSignal`, `buildRailStation`, `buildRailDepot`, `removeRailDepot`, plus the train commands `buyRailVehicle`,
   `sellRailVehicle`, `startTrain`, `sendTrainToDepot`, `assignTrainLine`, `setTrainCargo`, `setTrainServiceInterval`,
-  `cloneTrain`, all in `CommandSerializer`.
+  `cloneTrain`, all in `CommandSerializer`. A drag that only overlaps existing track of the requested type is accepted as
+  a free no-op (playtest 2026-12-05: it joins the previous track and changes no tile); track of another type is not
+  accepted this way, and the no-op does not replace the undo record of the previous action.
 - **Automatic depot access** (playtest review, group D): a depot has one link and the switch rule forbids 90° kinks, so a
   depot beside a through line could not join the tile its entrance points at and stayed unusable. `RailDepotAccess`
   (public, shared by the command and the tool) looks for the depot's access in this order:

@@ -58,6 +58,13 @@ public sealed partial class RailPlanner
         if (start == goal)
         {
             var blocker = EnterBlocker(start, -1, true);
+            var piece = Piece(start);
+            if (blocker is null && piece.HasRail && piece.TypeIndex == type && OwnerAt(start).IsCompany(_companyId)
+                && KindAt(start) == TileObjectKind.Rail)
+            {
+                return; // A click on the company's own track of the same type changes nothing and is accepted.
+            }
+
             if (blocker is not null || KindAt(start) != TileObjectKind.None)
             {
                 Refuse(start, blocker ?? ConstructionReasons.NothingToDo);
@@ -102,6 +109,31 @@ public sealed partial class RailPlanner
         ApplyPath(type);
         VerifyView();
         Emit();
+        AcceptReusedTrack(type);
+    }
+
+    /// <summary>
+    /// A drag that only reuses the company's existing track of the requested type changes nothing and costs nothing,
+    /// but it is a valid way to join the previous track (playtest 2026-12-05): clear the "nothing to do" refusal.
+    /// Only the same type qualifies; laying another type over the track is not silently accepted.
+    /// </summary>
+    private void AcceptReusedTrack(int type)
+    {
+        if (_plan.Reason != ConstructionReasons.NothingToDo || _view.Count == 0)
+        {
+            return;
+        }
+
+        for (var slot = 0; slot < _view.Count; slot++)
+        {
+            var piece = _rails.PieceAt(_view[slot]);
+            if (!piece.HasRail || piece.TypeIndex != type)
+            {
+                return;
+            }
+        }
+
+        _plan.Reason = null;
     }
 
     /// <summary>

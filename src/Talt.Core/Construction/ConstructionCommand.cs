@@ -29,6 +29,13 @@ public abstract record ConstructionCommand(int CompanyId) : ISimulationCommand
         ArgumentNullException.ThrowIfNull(simulation);
         var state = simulation.Construction!;
         // Apply runs right after a successful Validate in the same tick, so state.Plan is this command's plan.
+        if (state.Plan.ChangeCount == 0)
+        {
+            // An accepted no-op (a track drag that only overlaps the company's track of the same type) must not
+            // replace the undo record of the previous action.
+            return;
+        }
+
         state.Commit(state.Plan, state.FindCompany(CompanyId)!, simulation.CurrentTick);
         Committed(simulation);
     }
