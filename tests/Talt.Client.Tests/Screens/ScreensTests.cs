@@ -144,19 +144,64 @@ public class NewGameOptionsTests
 public class MainMenuTests
 {
     [Fact]
-    public void Menu_OffersTheFiveEntries_LoadOpensTheCatalog()
+    public void Menu_OffersTheSixEntries_LoadOpensTheCatalog()
     {
         var ui = UiTestKit.CreateContext();
         var host = new FakeHost(ui);
         var menu = new MainMenuScreen(host);
-        Assert.Equal(5, menu.Buttons.Count);
+        Assert.Equal(6, menu.Buttons.Count);
         Assert.True(menu.Buttons[1].Enabled);
         Assert.NotNull(menu.Buttons[1].Tooltip);
         menu.Buttons[0].Click();
         menu.Buttons[1].Click();
         menu.Buttons[3].Click();
         menu.Buttons[4].Click();
-        Assert.Equal(["newGame", "load", "reportBug", "quit"], host.Calls);
+        menu.Buttons[5].Click();
+        Assert.Equal(["newGame", "load", "reportBug", "credits", "quit"], host.Calls);
+    }
+}
+
+public class CreditsScreenTests
+{
+    [Fact]
+    public void Credits_ListEveryTrackAndComponent_AndOpenTheirPages()
+    {
+        var ui = UiTestKit.CreateContext();
+        var host = new FakeHost(ui);
+        var music = Talt.Client.Audio.MusicCredits.LoadShipped().Tracks;
+        var software = SoftwareCredits.Load().Entries;
+
+        var screen = new CreditsScreen(host, music, software);
+
+        Assert.Equal(music.Length + software.Length, screen.PageButtons.Count);
+        var texts = UiTestKit.Walk(screen.Root).OfType<Talt.Client.Ui.Widgets.Label>().Select(l => l.Text.Resolve(ui)).ToList();
+        Assert.All(music, m => Assert.Contains(m.Title, texts));
+        Assert.All(software, s => Assert.Contains(s.Title, texts));
+        Assert.Contains($"{music[0].Author} · {music[0].Licence}", texts);
+
+        screen.PageButtons[0].Click();
+        screen.PageButtons[^1].Click();
+        Assert.True(screen.HandleAction("back", false));
+        Assert.Equal(["browser " + music[0].Source, "browser " + software[^1].Source, "mainMenu"], host.Calls);
+    }
+
+    [Theory]
+    [InlineData("en", 1f)]
+    [InlineData("es", 2f)]
+    public void CreditsTexts_AreNeverCut(string language, float scale)
+    {
+        var ui = UiTestKit.CreateContext(language, scale, 1600, 900);
+        var screen = new CreditsScreen(new FakeHost(ui), Talt.Client.Audio.MusicCredits.LoadShipped().Tracks, SoftwareCredits.Load().Entries);
+        ui.Screen = screen.Root;
+        ui.Layout();
+        var back = UiTestKit.Walk(ui.Screen).OfType<Talt.Client.Ui.Widgets.Button>().Single(b => b.ShortcutAction == "back");
+        Assert.True(back.Bounds.Bottom <= ui.Screen.Bounds.Bottom, $"Back is off screen: {back.Bounds}");
+        foreach (var label in UiTestKit.Walk(ui.Screen).OfType<Talt.Client.Ui.Widgets.Label>().Where(l => !l.Wrap))
+        {
+            var text = label.Text.Resolve(ui);
+            var width = Talt.Client.Ui.Font.TextLayout.Measure(ui.Font, text, ui.FontSize(label.Size));
+            Assert.True(label.Bounds.Width + 0.5f >= width, $"'{text}' needs {width:F0} px, has {label.Bounds.Width}");
+        }
     }
 }
 
@@ -170,8 +215,12 @@ public class MenuLayoutTests
     {
         // Found in the hand test: the title and the Spanish subtitle were cut with an ellipsis.
         var ui = UiTestKit.CreateContext(language, scale, 1600, 900);
-        ui.Screen = new MainMenuScreen(new FakeHost(ui)).Root;
+        var menu = new MainMenuScreen(new FakeHost(ui));
+        ui.Screen = menu.Root;
         ui.Layout();
+        Assert.All(menu.Buttons, b => Assert.True(b.Bounds.Bottom <= ui.Screen.Bounds.Bottom && b.Bounds.Y >= ui.Screen.Bounds.Y, $"a menu button is off screen: {b.Bounds}"));
+        var footer = UiTestKit.Walk(ui.Screen).OfType<Talt.Client.Ui.Widgets.Label>().Single(l => l.Text.Key == "menu.footer");
+        Assert.True(menu.Buttons[^1].Bounds.Bottom <= footer.Bounds.Y, $"the last button {menu.Buttons[^1].Bounds} overlaps the footer {footer.Bounds}");
         foreach (var label in UiTestKit.Walk(ui.Screen).OfType<Talt.Client.Ui.Widgets.Label>())
         {
             var text = label.Text.Resolve(ui);

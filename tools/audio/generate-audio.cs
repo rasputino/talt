@@ -1,24 +1,17 @@
-#:package EggEncoder@4.114.5
-#:property ManagePackageVersionsCentrally=false
-
-// Generates the synthesized interface cues and music shipped with TALT (feature 019). Engine loops and
-// ambient beds are field recordings instead: see tools/audio/import_recordings.py and recordings.json.
+// Generates the synthesized interface and construction cues shipped with TALT (feature 019). Engine
+// loops and ambient beds are CC0 field recordings (tools/audio/import_recordings.py, recordings.json)
+// and the music is third-party CC0 music (src/Talt.Client/Audio/Data/music-credits.json).
 // Run from the repository root: dotnet run tools/audio/generate-audio.cs
-// The output is deterministic; the WAV/FLAC files are committed so the game does not need this tool.
-
-using EggEncoder.Codecs.Flac;
+// The output is deterministic; the WAV files are committed so the game does not need this tool.
 
 const int SampleRate = 44100;
 var root = Path.Combine(Directory.GetCurrentDirectory(), "src", "Talt.Client", "Assets", "Audio");
 Directory.CreateDirectory(Path.Combine(root, "effects"));
-Directory.CreateDirectory(Path.Combine(root, "music"));
 
 WriteWav(Path.Combine(root, "effects", "interface-click.wav"), Click());
 WriteWav(Path.Combine(root, "effects", "command-applied.wav"), Applied());
 WriteWav(Path.Combine(root, "effects", "command-rejected.wav"), Rejected());
 WriteWav(Path.Combine(root, "effects", "construction.wav"), Construction());
-WriteFlac(Path.Combine(root, "music", "open-road.flac"), OpenRoad());
-WriteFlac(Path.Combine(root, "music", "daybreak.flac"), Daybreak());
 Console.WriteLine($"Audio assets written to {root}");
 
 static float[][] Stereo(int samples)
@@ -43,36 +36,6 @@ static void Add(float[][] buffer, int index, float value, float pan)
     buffer[1][index] += value * right;
 }
 
-static void Note(float[][] buffer, double start, double duration, int midi, float amplitude, Wave wave, float pan,
-    double attack = 0.01, double release = 0.15)
-{
-    var first = Samples(start);
-    var length = Math.Max(1, Samples(duration));
-    var attackSamples = Math.Max(1, Samples(attack));
-    var releaseSamples = Math.Max(1, Samples(Math.Min(release, duration)));
-    var phase = 0f;
-    var frequency = Frequency(midi);
-    for (var i = 0; i < length; i++)
-    {
-        var envelope = i < attackSamples ? i / (float)attackSamples : 1f;
-        var left = length - i;
-        if (left < releaseSamples)
-        {
-            envelope *= left / (float)releaseSamples;
-        }
-
-        var t = i / (float)SampleRate;
-        var sample = wave(t, phase) * envelope * amplitude;
-        phase += frequency / SampleRate;
-        if (phase > 1f)
-        {
-            phase -= 1f;
-        }
-
-        Add(buffer, first + i, sample, pan);
-    }
-}
-
 static void NoiseNote(float[][] buffer, double start, double duration, float amplitude, float pan, int seed,
     float lowpass = 0.15f)
 {
@@ -87,34 +50,6 @@ static void NoiseNote(float[][] buffer, double start, double duration, float amp
         filtered += (white - filtered) * lowpass;
         var envelope = MathF.Min(1f, i / (SampleRate * 0.005f)) * MathF.Min(1f, (length - i) / (SampleRate * 0.02f));
         Add(buffer, first + i, filtered * amplitude * envelope, pan);
-    }
-}
-
-static void Kick(float[][] buffer, double start, float amplitude)
-{
-    var first = Samples(start);
-    var length = Samples(0.18);
-    var phase = 0f;
-    for (var i = 0; i < length; i++)
-    {
-        var t = i / (float)length;
-        var frequency = 90f - (45f * t);
-        phase += frequency / SampleRate;
-        var value = MathF.Sin(phase * MathF.Tau) * (1f - t) * (1f - t) * amplitude;
-        Add(buffer, first + i, value, 0f);
-    }
-}
-
-static void Hat(float[][] buffer, double start, float amplitude)
-{
-    var first = Samples(start);
-    var length = Samples(0.035);
-    var state = (uint)(start * 1000) * 747796405u + 2891336453u;
-    for (var i = 0; i < length; i++)
-    {
-        state = (state * 1664525u) + 1013904223u;
-        var noise = ((state >> 8) & 0xFFFF) / 32768f - 1f;
-        Add(buffer, first + i, noise * amplitude * (1f - (i / (float)length)), 0.15f);
     }
 }
 
@@ -419,105 +354,6 @@ static void Report(string name, float[][] buffer, bool loop)
     Console.WriteLine($"{name,-24} {buffer[0].Length / (double)SampleRate,5:0.00} s, peak {peak:0.000}, RMS {rmsDb,6:0.0} dBFS{seamText}");
 }
 
-static float[][] OpenRoad()
-{
-    var buffer = Stereo(Samples(63.0));
-    var barSeconds = 60.0 / 92.0 * 4.0;
-    int[][] chords =
-    [
-        [60, 64, 67, 72],
-        [55, 59, 62, 67],
-        [57, 60, 64, 69],
-        [53, 57, 60, 65],
-    ];
-    var arpeggio = new[] { 0, 1, 2, 3, 2, 1, 2, 3 };
-    for (var bar = 0; bar < 24; bar++)
-    {
-        var start = bar * barSeconds;
-        var chord = chords[bar % chords.Length];
-        Note(buffer, start, barSeconds * 0.98, chord[0] - 24, 0.15f, Triangle, 0f, attack: 0.02, release: 0.3);
-        for (var voice = 0; voice < chord.Length; voice++)
-        {
-            var pan = (voice - 1.5f) * 0.18f;
-            Note(buffer, start, barSeconds * 0.98, chord[voice], 0.055f, Sine, pan, attack: 0.25, release: 0.5);
-        }
-
-        for (var step = 0; step < 8; step++)
-        {
-            var note = chord[arpeggio[step]] + 12;
-            var pan = step % 2 == 0 ? -0.25f : 0.25f;
-            Note(buffer, start + (step * barSeconds / 8.0), barSeconds / 8.0 * 0.8, note, 0.045f, Triangle, pan, attack: 0.005, release: 0.08);
-        }
-
-        if (bar >= 2)
-        {
-            Kick(buffer, start, 0.16f);
-            Kick(buffer, start + (barSeconds / 2.0), 0.12f);
-        }
-
-        for (var hat = 0; hat < 8; hat++)
-        {
-            Hat(buffer, start + (hat * barSeconds / 8.0), hat % 2 == 0 ? 0.035f : 0.018f);
-        }
-    }
-
-    Fade(buffer, 2.0, 3.0);
-    Normalize(buffer, 0.75f);
-    return buffer;
-}
-
-static float[][] Daybreak()
-{
-    var buffer = Stereo(Samples(63.0));
-    var barSeconds = 60.0 / 76.0 * 4.0;
-    int[][] chords =
-    [
-        [57, 60, 64, 69],
-        [53, 57, 60, 65],
-        [48, 52, 55, 60],
-        [55, 59, 62, 67],
-    ];
-    for (var bar = 0; bar < 20; bar++)
-    {
-        var start = bar * barSeconds;
-        var chord = chords[bar % chords.Length];
-        Note(buffer, start, barSeconds * 0.99, chord[0] - 12, 0.10f, Sine, 0f, attack: 0.02, release: 0.4);
-        for (var voice = 0; voice < chord.Length; voice++)
-        {
-            Note(buffer, start, barSeconds * 0.99, chord[voice] + 12, 0.035f, Sine, (voice - 1.5f) * 0.2f, attack: 0.35, release: 0.6);
-        }
-
-        for (var step = 0; step < 4; step++)
-        {
-            var note = chord[step % chord.Length] + 12;
-            Note(buffer, start + (step * barSeconds / 4.0), 0.8, note, 0.05f, Triangle, step % 2 == 0 ? -0.2f : 0.2f, attack: 0.01, release: 0.6);
-        }
-    }
-
-    Fade(buffer, 3.0, 4.0);
-    Normalize(buffer, 0.7f);
-    return buffer;
-}
-
-static void Fade(float[][] buffer, double fadeIn, double fadeOut)
-{
-    var inSamples = Samples(fadeIn);
-    var outSamples = Samples(fadeOut);
-    var length = buffer[0].Length;
-    for (var channel = 0; channel < buffer.Length; channel++)
-    {
-        for (var i = 0; i < inSamples && i < length; i++)
-        {
-            buffer[channel][i] *= i / (float)inSamples;
-        }
-
-        for (var i = 0; i < outSamples && i < length; i++)
-        {
-            buffer[channel][length - 1 - i] *= i / (float)outSamples;
-        }
-    }
-}
-
 static void Normalize(float[][] buffer, float peak)
 {
     var maximum = 0f;
@@ -544,13 +380,6 @@ static void Normalize(float[][] buffer, float peak)
     }
 }
 
-static float Sine(float t, float phase) => MathF.Sin(phase * MathF.Tau);
-static float Triangle(float t, float phase)
-{
-    var p = phase % 1f;
-    return 1f - (4f * MathF.Abs(p - 0.5f));
-}
-
 static void WriteWav(string path, float[][] channels)
 {
     var samples = channels[0].Length;
@@ -575,20 +404,6 @@ static void WriteWav(string path, float[][] channels)
         {
             writer.Write((short)(Math.Clamp(channels[channel][i], -1f, 1f) * short.MaxValue));
         }
-    }
-}
-
-static void WriteFlac(string path, float[][] channels)
-{
-    var temporary = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".wav");
-    try
-    {
-        WriteWav(temporary, channels);
-        FlacEncoder.Encode(temporary, path);
-    }
-    finally
-    {
-        File.Delete(temporary);
     }
 }
 
@@ -733,5 +548,3 @@ sealed class Reverb
         return output * 3f;
     }
 }
-
-delegate float Wave(float t, float phase);

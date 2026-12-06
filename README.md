@@ -45,7 +45,8 @@ Example: `dotnet run --project src/Talt.Client -c Release -- 16 20000` shows a 5
 
 ### Starting the client
 
-- Without game arguments the client opens on the main menu (new game, settings, quit).
+- Without game arguments the client opens on the main menu (new game, load game, settings, report a bug,
+  credits, quit).
 - Any game argument (map size, vehicles, seed, `--record`, `--print-fingerprint-at`, `--play`)
   starts a game straight away.
 - New map from the command line (seed, size, roughness, height, water, sea level; the settings
@@ -223,7 +224,7 @@ All keys can be changed in Settings → Key bindings.
 
 Settings (language, currency, interface size, display, audio volumes and mute) are saved in your
 user profile. Audio starts in the main menu, follows the camera with countryside, water and town
-ambience plus nearby vehicle engines, and plays original music from a playlist; settings has
+ambience plus nearby vehicle engines, and plays a playlist of CC0 music; settings has
 separate master, music, effects and ambient volumes.
 
 ### Headless runner
@@ -246,7 +247,8 @@ It also takes `--name`, `--start-year` (1985 by default) and the map options of 
 ## Inspiration
 
 The gameplay is inspired by classic transport tycoon games. This project contains no code,
-graphics, sounds, music or text from any of those games. Everything is written and created from scratch.
+graphics, sounds, music or text from any of those games. Everything is written and created from scratch,
+except the third-party components and public-domain music listed below.
 
 ## License
 
@@ -267,25 +269,43 @@ Copyright © 2026 Pablo León Manzano. All rights reserved.
   The font is bundled with the game and is not covered by the PolyForm licence above.
 - [StbTrueTypeSharp](https://github.com/StbSharp/StbTrueTypeSharp) (font rasterizer), MIT or
   Unlicense.
+- [.NET](https://github.com/dotnet/runtime) (runtime and libraries), [Silk.NET](https://github.com/dotnet/Silk.NET)
+  (windowing, input and WebGPU bindings), MIT; [wgpu-native](https://github.com/gfx-rs/wgpu-native)
+  (WebGPU implementation), MIT or Apache 2.0; [GLFW](https://www.glfw.org) (window and input), zlib.
 - [JAJ.Packages.MiniAudioEx](https://github.com/japajoe/MiniAudioExNET) / [miniaudio](https://miniaud.io)
   (audio engine and cross-platform native output), MIT No Attribution / Unlicense. Native binaries
   are bundled for Windows, Linux and macOS, x64 and arm64; no external installation is required.
   The game falls back to silence when no output device is available.
-- [EggEncoder](https://github.com/eggspot/EggEncoder) (FLAC encoding for the asset generator only,
-  not shipped with the game), MIT.
 - [NumPy](https://numpy.org) and [SciPy](https://scipy.org) (BSD-3-Clause),
   [python-soundfile](https://github.com/bastibe/python-soundfile) (BSD-3-Clause, bundling
   libsndfile, LGPL-2.1) and [python-soxr](https://github.com/dofuuz/python-soxr) (LGPL-2.1): the
   recording import script only, not shipped with the game.
-- **Original audio assets**: the interface and construction sounds (`effects/*.wav`) and the music
-  were composed and synthesized for TALT by `tools/audio/generate-audio.cs`; no samples, loops or
-  melodies come from another game or library. They are covered by the project licence and can be
+- **Original audio assets**: the interface and construction sounds (`effects/*.wav`) were
+  synthesized for TALT by `tools/audio/generate-audio.cs`; no samples come from another game or
+  library. They are covered by the project licence and can be
   regenerated deterministically with `dotnet run tools/audio/generate-audio.cs`.
 - **Recorded engine and ambient sounds** (`effects/engine-*.flac`, `ambient/*.flac`): excerpts of
   field recordings published on [Freesound](https://freesound.org) under
   [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (public domain; no attribution
   required, recordists credited in the game anyway). Each source, its author and its Freesound page
-  are listed in `tools/audio/recordings.json` and shown in the credits screen
-  (`Audio/Data/sound-credits.json`). `tools/audio/import_recordings.py` turns the downloaded
+  are listed in `tools/audio/recordings.json` and shown in the game (main menu → Credits; the data
+  is in `src/Talt.Client/Audio/Data/sound-credits.json`). `tools/audio/import_recordings.py` turns the downloaded
   recordings into seamless loops (see its header for the steps and `tools/audio/requirements.txt`
   for its dev-only Python packages).
+- **Music**: the tracks in `src/Talt.Client/Assets/Audio/music` were downloaded from
+  [OpenGameArt](https://opengameart.org) and are dedicated to the public domain under
+  [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). CC0 needs no attribution, but the
+  authors are credited in the game (main menu → Credits); the data is in
+  `src/Talt.Client/Audio/Data/music-credits.json`.
+  The files are shipped unchanged.
+
+  | Track | Author | Length |
+  |---|---|---|
+  | [Detour](https://opengameart.org/content/detour) | Zane Little Music | 4:11 |
+  | [Another August](https://opengameart.org/content/another-august) | cynicmusic | 3:27 |
+  | [Freeway Fumes](https://opengameart.org/content/freeway-fumes) | Zane Little Music | 3:20 |
+  | [Wednesday Night [Funk Fusion]](https://opengameart.org/content/wednesday-night-funk-fusion) | Zane Little Music | 2:57 |
+  | [Midnight Cruiser](https://opengameart.org/content/midnight-cruiser) | Zane Little Music | 2:24 |
+  | [Slow Stride](https://opengameart.org/content/slow-stride) | isaiah658 | 2:11 |
+  | [Barriers](https://opengameart.org/content/barriers) | Zane Little Music | 2:57 |
+  | [Empty Stretch](https://opengameart.org/content/empty-stretch) | Zane Little Music | 2:21 |

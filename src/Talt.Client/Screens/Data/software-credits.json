@@ -1,0 +1,55 @@
+{
+  // Third-party software and fonts shipped with the game, shown in the credits screen. Names are proper
+  // nouns and licences are their official names, so they are not localized. Keep in step with the
+  // "Third-party components" list in README.md.
+  "entries": [
+    {
+      "title": "Noto Sans",
+      "author": "The Noto Project Authors",
+      "licence": "SIL Open Font License 1.1",
+      "source": "https://github.com/notofonts/noto-fonts"
+    },
+    {
+      "title": ".NET",
+      "author": ".NET Foundation and Contributors",
+      "licence": "MIT",
+      "source": "https://github.com/dotnet/runtime"
+    },
+    {
+      "title": "Silk.NET",
+      "author": ".NET Foundation and Contributors",
+      "licence": "MIT",
+      "source": "https://github.com/dotnet/Silk.NET"
+    },
+    {
+      "title": "wgpu-native",
+      "author": "The gfx-rs developers",
+      "licence": "MIT / Apache 2.0",
+      "source": "https://github.com/gfx-rs/wgpu-native"
+    },
+    {
+      "title": "GLFW",
+      "author": "Marcus Geelnard, Camilla Löwy",
+      "licence": "zlib",
+      "source": "https://www.glfw.org"
+    },
+    {
+      "title": "miniaudio",
+      "author": "David Reid",
+      "licence": "MIT No Attribution / Unlicense",
+      "source": "https://miniaud.io"
+    },
+    {
+      "title": "MiniAudioExNET",
+      "author": "japajoe",
+      "licence": "MIT No Attribution",
+      "source": "https://github.com/japajoe/MiniAudioExNET"
+    },
+    {
+      "title": "StbTrueTypeSharp",
+      "author": "StbSharp (stb_truetype by Sean Barrett)",
+      "licence": "MIT / Unlicense",
+      "source": "https://github.com/StbSharp/StbTrueTypeSharp"
+    }
+  ]
+}

@@ -73,6 +73,11 @@ public class UiFrameBenchmarks
         public void OpenKeyBindings() { }
 
         public void OpenBugReport() { }
+
+        public void ShowCredits() { }
+
+        public bool OpenInBrowser(string url) => false;
+
         public void OpenSaveWindow() { }
 
         public void OpenLoadWindow() { }

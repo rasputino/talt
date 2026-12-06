@@ -47,7 +47,7 @@ Talt.slnx
 │       ├── PlayerSettings.cs  Persisted settings (language, currency, scale, display, bindings...)
 │       ├── DataFiles.cs    Embedded JSON data files with validation errors
 │       ├── Ui/             Retained-mode interface: UiContext, widgets, windows, SDF font, icons, theme
-│       ├── Screens/        Main menu, new game, in-game HUD and pause menu, settings, key bindings,
+│       ├── Screens/        Main menu, new game, credits, in-game HUD and pause menu, settings, key bindings,
 │       │                   object information (incl. industries, TownWindow), TownLabels and sample
 │       │                   windows; INewGameOptionsSource
 │       ├── Input/          KeyBindings (data-driven actions), InputRouter
@@ -1693,6 +1693,13 @@ The client draws its own interface on top of the world (research in `specs/005-u
 - **Settings**: `PlayerSettings` reads each property on its own (invalid values fall back alone and are
   reported once), saves after every change through a temporary file, and keeps the feature 001 file.
   Version 7 adds the visual options (trees, buildings and decoration: normal, see-through or hidden).
+- **Credits**: the main menu's Credits entry shows `CreditsScreen` (`Screens/CreditsScreen.cs`): the
+  music (`Audio/Data/music-credits.json`, `MusicCredits`) and the shipped third-party software and
+  fonts (`Screens/Data/software-credits.json`, `SoftwareCredits`), each with author, licence and a
+  button that opens its page through `IScreenHost.OpenInBrowser`. Titles, names and licences are
+  proper nouns shown as they are; headings and labels are localized. The list scrolls and shrinks
+  on short windows so Back stays visible; the main menu column is centred above the footer so six
+  buttons fit at interface scale 2 on a 900 px window (both checked by layout tests).
 - **Bug reports**: the main menu and the pause menu open `BugReportWindow`
   (`Screens/BugReportWindow.cs`). `BugReportText` builds a localized Markdown body from the summary
   and from the technical details `GameWindow.BugReportDetails` collects (build version, OS and
@@ -1849,7 +1856,7 @@ or state crosses back into the simulation.
   is a client-only `Random` (presentation, never the simulation's); tests pass a seed.
 - **Native boundary**: `MiniAudioBackend` is the only file that uses `JAJ.Packages.MiniAudioEx`
   (miniaudio 0.11.26). It creates one engine and four `MaSoundGroup` buses (master → music,
-  effects, ambient), a fixed pool of voices, and streams the FLAC music tracks. The wrapper is
+  effects, ambient), a fixed pool of voices, and streams the music tracks. The wrapper is
   MIT/Unlicense and ships native libraries for win-x64/arm64, linux-x64/arm64 and osx-x64/arm64.
   If the engine cannot initialize (no device, container, missing library) `TryCreate` returns null,
   `AudioSystem` uses `NullAudioBackend`, prints one reason and the game keeps running in silence.
@@ -1867,16 +1874,15 @@ or state crosses back into the simulation.
   update path; the scene is a `readonly ref struct` pointing at the session's existing arrays.
 - **Ambience and music**: a 128 × 128 per-game environment grid built once from `MapData` selects
   country, water or town and cross-fades two ambient voices over 1.5 s. Music starts in the main
-  menu, survives screen changes, streams one FLAC track at a time and loops a playlist; missing
+  menu, survives screen changes, streams one track at a time and loops a playlist; missing
   tracks are skipped and all-failed music disables itself with one warning.
 - **Settings**: `PlayerSettings` version 3 adds master/music/effects/ambient volumes (defaults
   0.8/0.5/0.8/0.65) and mute. The Settings window shows four focusable sliders (mouse and arrow
   keys) with percentages and a mute check box; changes apply and save immediately, and mute never
   overwrites the stored volumes.
-- **Assets**: the interface and construction cues and the music are original, generated
-  deterministically by `tools/audio/generate-audio.cs` (FLAC encoding with EggEncoder, a
-  build-time MIT tool). Engine loops (21, 8 s, two or three per engine id) and ambient beds (10,
-  24 s) are CC0 field recordings from freesound.org listed in `tools/audio/recordings.json`;
+- **Assets**: the interface and construction cues are original, generated
+  deterministically by `tools/audio/generate-audio.cs` (plain .NET, no packages). Engine loops
+  (21, 8 s, two or three per engine id) and ambient beds (10, 24 s) are CC0 field recordings from freesound.org listed in `tools/audio/recordings.json`;
   `tools/audio/import_recordings.py` (dev-only Python with numpy, scipy, soundfile and soxr, see
   `tools/audio/requirements.txt`; nothing ships) decodes each source, sums engines to mono,
   resamples to 44.1 kHz, removes rumble, picks the steadiest excerpt (or a pinned `start`),
@@ -1884,8 +1890,18 @@ or state crosses back into the simulation.
   ambience −20 dBFS RMS, soft limiter at 0.95) and writes 16-bit stereo FLAC, plus
   `Audio/Data/sound-credits.json` for the credits screen. `ShippedAudioAssetTests` checks formats,
   lengths, sizes (engines ≤ 1 MiB, ambience ≤ 4 MiB) and that no effect or ambient file is
-  orphaned. The loops add about 32 MB to the client. Assets are listed in `README.md`. The shipped miniaudio build decodes WAV and FLAC but not Vorbis, so music
-  and loops use FLAC instead of OGG; the streamed-from-disk design is unchanged.
+  orphaned. The loops add about 32 MB to the client. Assets are listed in `README.md`. The shipped
+  miniaudio build decodes WAV and FLAC but not Vorbis, so loops use FLAC instead of OGG; the
+  streamed-from-disk design is unchanged.
+- **Music (follow-up, 2026-12-06)**: the two generated one-minute tracks were replaced by eight
+  third-party CC0 tracks from OpenGameArt (about 24 minutes, 59 MB): seven 320 kbps MP3s shipped
+  as downloaded (miniaudio's built-in MP3 decoder plays them; re-encoding to FLAC would have
+  roughly doubled the size without improving them) and one FLAC. A generated catalogue of eight
+  composed tracks was tried first and rejected after a listening test. `music-credits.json`
+  (embedded data, loaded by `MusicCredits`) records title, author, licence and source page for
+  every track, for the credits screen; validation requires exactly one credit per playlist track.
+  `MusicCatalogueTests` checks the playlist, the credits (CC0 or CC BY only), and that every track
+  decodes with the bundled native miniaudio and lasts 1.5–6 minutes, 20 minutes in total.
 - **Cost**: `AudioBenchmarks` (50 000 vehicles, 8 voices, short job, Windows, AMD Ryzen 7 160,
   2026-11-23) takes **0.285 ms** per update and allocates **0 B**; the in-client F3 title shows the
   live audio milliseconds and active voice count. The allocation test runs 1 000 updates after
