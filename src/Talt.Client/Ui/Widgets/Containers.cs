@@ -1,4 +1,5 @@
 using System.Numerics;
+using Silk.NET.Input;
 
 namespace Talt.Client.Ui.Widgets;
 
@@ -62,6 +63,41 @@ internal class Panel : Widget
                 list.AddRect(Bounds, theme.Background);
                 break;
         }
+    }
+}
+
+/// <summary>
+/// A panel that runs <see cref="OnClick"/> when clicked and lights up while hovered, like a button: used for on-screen
+/// messages that lead somewhere (a vehicle notice opens the vehicle).
+/// </summary>
+internal sealed class ClickablePanel(Action onClick) : Panel
+{
+    public Action OnClick { get; } = onClick ?? throw new ArgumentNullException(nameof(onClick));
+
+    public override bool IsHitTestVisible => true;
+
+    public override bool OnMouseDown(UiContext ui, MouseButton button, Vector2 position) => button == MouseButton.Left;
+
+    public override void OnMouseUp(UiContext ui, MouseButton button, Vector2 position, bool inside)
+    {
+        if (button == MouseButton.Left && inside && IsEnabledInTree)
+        {
+            ui.Activated?.Invoke();
+            OnClick();
+        }
+    }
+
+    protected override void DrawSelf(UiContext ui, UiDrawList list)
+    {
+        if (ui.Hovered != this && !ui.IsPressed(this))
+        {
+            base.DrawSelf(ui, list);
+            return;
+        }
+
+        var theme = ui.Theme;
+        list.AddPanel(Bounds, ui.IsPressed(this) ? theme.ButtonPressed : theme.ButtonHover, theme.PanelBorder,
+            MathF.Max(1, theme.BorderWidth * ui.Scale), theme.CornerRadius * ui.Scale);
     }
 }
 

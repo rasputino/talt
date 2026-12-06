@@ -524,7 +524,11 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
     }
 
     /// <summary>Shows a short on-screen message that disappears after a few seconds (FR-007).</summary>
-    public void ShowMessage(TextRef text)
+    public void ShowMessage(TextRef text) => ShowMessage(text, null);
+
+    /// <param name="text">The message.</param>
+    /// <param name="onClick">What clicking the message does (open the vehicle it is about), or null for plain text.</param>
+    public void ShowMessage(TextRef text, Action? onClick)
     {
         if (_messages.ChildCount >= MaxMessages)
         {
@@ -533,7 +537,10 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
         }
 
         // On a panel so the text stays readable over bright terrain (hand test of feature 006).
-        var panel = new Panel { Style = PanelStyle.Panel, HorizontalAlignment = Alignment.Center, Padding = new Thickness(10, 4) };
+        var panel = onClick is null ? new Panel() : new ClickablePanel(onClick);
+        panel.Style = PanelStyle.Panel;
+        panel.HorizontalAlignment = Alignment.Center;
+        panel.Padding = new Thickness(10, 4);
         panel.Add(new Label(text) { HorizontalAlignment = Alignment.Center });
         _messages.Add(panel);
         _messageExpiry.Add(_host.Ui.Time + MessageSeconds);
@@ -1986,12 +1993,14 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
                 ("vehicle", VehicleTexts.VehicleName(s, vehicles, n.VehicleId)),
                 ("station", n.StationId >= 0 ? VehicleTexts.StationName(s, _session, n.StationId) : string.Empty),
                 ("x", n.X.ToString(System.Globalization.CultureInfo.InvariantCulture)),
-                ("z", n.Z.ToString(System.Globalization.CultureInfo.InvariantCulture)))));
+                ("z", n.Z.ToString(System.Globalization.CultureInfo.InvariantCulture)))),
+                () => LocateFleetVehicle(rail: false, n.VehicleId)); // A click opens the vehicle and centres the view on it.
         }
     }
 
     private void ShowTrainRenewalNotice(Talt.Core.Rails.TrainSystem trains, int id) =>
-        ShowMessage(TextRef.Dynamic(() => 0, s => s.Format("vehicle.notice.renewaldue", ("vehicle", TrainTexts.Name(s, trains, id)))));
+        ShowMessage(TextRef.Dynamic(() => 0, s => s.Format("vehicle.notice.renewaldue", ("vehicle", TrainTexts.Name(s, trains, id)))),
+            () => LocateFleetVehicle(rail: true, id));
 
     /// <summary>Opens (or focuses) the raw material → factory → destination diagram.</summary>
     public void OpenFlow()
