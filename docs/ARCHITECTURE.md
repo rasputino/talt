@@ -60,7 +60,8 @@ Talt.slnx
 │                           ChunkMeshScheduler, Frustum, LodSelector, RenderStatistics, OrbitCamera,
 │                           UnitCube, IndustryInstance, Shaders/*.wgsl
 ├── tools/
-│   ├── Talt.Headless/      Console runner: run and replay simulations without a window
+│   ├── Talt.Headless/      Console runner: run and replay simulations without a window; `showcase` builds a
+│   │                       large mature-network save with ordinary commands (ShowcaseBuilder)
 │   └── Talt.ModelGen/      Writes the original .vox models and models.json (feature 018)
 ├── tests/
 │   ├── Talt.Core.Tests/    xUnit tests for Talt.Core (determinism, calendar, runner, commands...)

@@ -22,6 +22,18 @@ try
         return MapCommand.Run(mapOptions!);
     }
 
+    if (args.Length > 0 && args[0] == "showcase")
+    {
+        if (!ShowcaseCommand.TryParse(args, out var showcaseOptions, out var showcaseError))
+        {
+            Console.Error.WriteLine(showcaseError);
+            Console.Error.WriteLine(ShowcaseCommand.Usage);
+            return 2;
+        }
+
+        return ShowcaseCommand.Run(showcaseOptions!);
+    }
+
     if (!HeadlessArguments.TryParse(args, out var options, out var error))
     {
         Console.Error.WriteLine(error);

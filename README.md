@@ -232,6 +232,17 @@ separate master, music, effects and ambient volumes.
 <T2-...>` generates the map and its industries; a run without it stays map-less and keeps the
 pre-009 fingerprints. See the [headless contract](specs/001-simulation-foundation/contracts/headless-cli.md).
 
+`showcase` builds a large sandbox save that looks like a long-running game, for testing and demos: a
+4096 × 4096 map (by default) with buses in every town, intercity roads with coaches and mail vans, trucks,
+passenger and freight trains (some electric), ferries, freighters, fishing boats and aircraft, all built
+with ordinary player commands. It then runs the game (`--days`, 240 by default) and saves it:
+
+```sh
+dotnet run --project tools/Talt.Headless -c Release -- showcase --save "%APPDATA%/TALT/saves/Big network.talt" --days 365
+```
+
+It also takes `--name`, `--start-year` (1985 by default) and the map options of the `map` command.
+
 ## Inspiration
 
 The gameplay is inspired by classic transport tycoon games. This project contains no code,
