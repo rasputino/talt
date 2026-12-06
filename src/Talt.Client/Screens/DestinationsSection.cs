@@ -40,7 +40,7 @@ internal static class DestinationsSection
             {
                 if (lists.Exists(List()))
                 {
-                    ui.OpenRoute(List());
+                    ui.OpenVehicleRoute(vehicle);
                 }
             })
         {
@@ -111,6 +111,12 @@ internal static class DestinationsSection
             EnabledWhen = () => Count() < DestinationListRegistry.MaxDestinations,
         });
         buttons.Add(new Button(TextRef.Of("destinations.copy"), () => ui.OpenCopyPicker(vehicle)) { Icon = "copy", Tooltip = TextRef.Of("destinations.copy.tooltip") });
+        buttons.Add(new Button(TextRef.Of("destinations.showRoute"), () => ui.OpenVehicleRoute(vehicle))
+        {
+            Icon = "lines",
+            Tooltip = TextRef.Of("destinations.showRoute.tooltip"),
+            EnabledWhen = () => lists.Exists(List()),
+        });
         buttons.Add(new Button(TextRef.Dynamic(() => clearArmed ? 1 : 0, s => s.Get(clearArmed ? "destinations.clear.confirm" : "destinations.clear")), () =>
         {
             if (Count() > 1 && !clearArmed)

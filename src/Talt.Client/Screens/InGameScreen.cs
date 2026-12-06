@@ -36,6 +36,8 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
     private readonly Func<Key, bool> _isKeyDown;
     private readonly MapPicker _picker = new();
     private readonly CameraFollow _follow = new();
+    private readonly Dictionary<UiWindow, VehicleRef> _vehicleWindows = []; // Open vehicle, train, ship and aircraft windows.
+    private readonly Dictionary<UiWindow, HashSet<UiWindow>> _companionRoutes = []; // Route windows opened from vehicle windows, and those windows.
     private readonly PickContext _pickContext;
     private readonly TownLabels? _labels;
     private readonly StationLabels? _stationLabels;
@@ -319,6 +321,7 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
 
         if (viewport.X >= 1 && viewport.Y >= 1)
         {
+            FocusFrontVehicleRoute();
             _networkOverlay?.Update(_camera.ViewProjection(viewport.X / viewport.Y), viewport);
             _moneyTexts.Update(_camera.ViewProjection(viewport.X / viewport.Y), viewport, _camera.Position, _camera.Distance * 2.5f, (float)_host.Ui.Time);
         }
@@ -1680,6 +1683,7 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
         if (opened == window)
         {
             _follow.Attach(window, () => RoadVehiclePosition(vehicleId));
+            TrackVehicleWindow(window, new VehicleRef(FleetKind.Road, vehicleId));
             window.Closed += _ =>
             {
                 if (_selected.Kind == PickKind.Vehicle && _selected.VehicleId == vehicleId)
@@ -1701,6 +1705,7 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
             if (_host.Ui.Windows.Open(window) == window)
             {
                 _follow.Attach(window, () => IntermodalPosition(vehicleId));
+                TrackVehicleWindow(window, new VehicleRef(FleetKind.Intermodal, vehicleId));
                 window.Closed += _ =>
                 {
                     if (_selected.Kind == PickKind.IntermodalVehicle && _selected.VehicleId == vehicleId)
@@ -1722,6 +1727,7 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
             if (_host.Ui.Windows.Open(window) == window)
             {
                 _follow.Attach(window, () => _session.TryGetTrainPosition(trainId, out var position) ? position : FleetVehicleTilePosition(rail: true, trainId));
+                TrackVehicleWindow(window, new VehicleRef(FleetKind.Train, trainId));
                 window.Closed += _ => EndPickModesFor(new VehicleRef(FleetKind.Train, trainId));
             }
         }
@@ -1761,6 +1767,119 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
         {
             _host.Ui.Windows.Open(RouteWindow.Create(this, listId));
         }
+    }
+
+    /// <summary>Draws on the map the route of the vehicle whose window is nearest the front (none without one).</summary>
+    private void FocusFrontVehicleRoute()
+    {
+        if (_networkOverlay is not { } overlay)
+        {
+            return;
+        }
+
+        var windows = _host.Ui.Windows;
+        for (var i = windows.Count - 1; i >= 0; i--)
+        {
+            if (_vehicleWindows.TryGetValue(windows[i], out var vehicle))
+            {
+                overlay.FocusList = VehicleDestinations.ListIdOf(_session.Simulation, vehicle);
+                overlay.FocusModes = ModesOf(vehicle);
+                return;
+            }
+        }
+
+        overlay.FocusList = -1;
+    }
+
+    /// <summary>The overlay mode bit of a vehicle (see <see cref="NetworkOverlay.FocusModes"/>).</summary>
+    private int ModesOf(VehicleRef vehicle)
+    {
+        var simulation = _session.Simulation;
+        switch (vehicle.Kind)
+        {
+            case FleetKind.Road when simulation.RoadVehicles is { } road && road.SlotOf(vehicle.Id) is var slot && slot >= 0:
+                return road.ModelAt(slot).Kind == Talt.Core.Stations.StationPieceKind.Bus ? 1 : 2;
+            case FleetKind.Train when simulation.Trains?.Find(vehicle.Id) is { } train:
+                return train.Electric ? 8 : 4;
+            case FleetKind.Intermodal when simulation.Intermodal?.Find(vehicle.Id) is { } craft:
+                return _session.Construction.Terminals.Rules.Models[craft.Model].IsAircraft ? 32 : 16;
+            default:
+                return 0;
+        }
+    }
+
+    /// <summary>Remembers an open vehicle window, for its route button and the route drawn on the map.</summary>
+    private void TrackVehicleWindow(UiWindow window, VehicleRef vehicle)
+    {
+        _vehicleWindows[window] = vehicle;
+        window.Closed += closed => _vehicleWindows.Remove(closed);
+    }
+
+    void IVehicleUi.OpenVehicleRoute(VehicleRef vehicle)
+    {
+        foreach (var (window, shown) in _vehicleWindows)
+        {
+            if (shown == vehicle)
+            {
+                OpenCompanionRoute(window, vehicle);
+                return;
+            }
+        }
+
+        OpenRoute(VehicleDestinations.ListIdOf(_session.Simulation, vehicle));
+    }
+
+    /// <summary>
+    /// Opens the route of a vehicle beside its window (its route button), and closes it with the last vehicle window that opened it (unless
+    /// it was pinned). A route window the player opened is left alone.
+    /// </summary>
+    private void OpenCompanionRoute(UiWindow vehicleWindow, VehicleRef vehicle)
+    {
+        if (_session.RoadVehicles is not { } road)
+        {
+            return;
+        }
+
+        var listId = VehicleDestinations.ListIdOf(_session.Simulation, vehicle);
+        if (!road.Lists.Exists(listId))
+        {
+            return;
+        }
+
+        var windows = _host.Ui.Windows;
+        var route = windows.FindByKey($"route:{listId}");
+        if (route is null)
+        {
+            route = RouteWindow.Create(this, listId);
+            route.PlaceBeside = vehicleWindow;
+            windows.Open(route);
+            _companionRoutes[route] = [];
+            route.Closed += closed => _companionRoutes.Remove(closed);
+        }
+
+        windows.BringToFront(route);
+        if (!_companionRoutes.TryGetValue(route, out var holders) || !holders.Add(vehicleWindow))
+        {
+            return; // Opened by the player, or already held by this vehicle window.
+        }
+
+        var companion = route;
+        vehicleWindow.Closed += closed =>
+        {
+            if (!_companionRoutes.TryGetValue(companion, out var left) || !left.Remove(closed) || left.Count > 0)
+            {
+                return;
+            }
+
+            if (companion.Pinned)
+            {
+                _companionRoutes.Remove(companion); // Pinned: the player keeps it.
+            }
+            else
+            {
+                windows.Close(companion);
+            }
+        };
     }
 
     /// <summary>Opens the window of a road vehicle, train, ship or aircraft.</summary>

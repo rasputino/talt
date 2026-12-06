@@ -51,6 +51,9 @@ internal interface IVehicleUi
     /// <summary>Opens the read-only window of a route (the vehicles sharing one destination list, feature 023).</summary>
     void OpenRoute(int listId);
 
+    /// <summary>Opens the route of a vehicle (beside the vehicle's window in the game, closed with it).</summary>
+    void OpenVehicleRoute(VehicleRef vehicle) => OpenRoute(VehicleDestinations.ListIdOf(Session.Simulation, vehicle));
+
     /// <summary>Opens the window of any vehicle: road vehicle, train, ship or aircraft.</summary>
     void OpenVehicleRef(VehicleRef vehicle);
 

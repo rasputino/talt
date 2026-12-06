@@ -184,4 +184,49 @@ public sealed class NetworkOverlayTests
         Frame();
         Assert.Equal(0, draw.QuadCount);
     }
+
+    [Fact]
+    public void TheFocusedRoute_IsDrawnOnItsOwn_WithTheLayersOff()
+    {
+        var session = new GameSession(GameSetup.Create(new NewGameOptions(ChunksPerSide: 8, VehicleCount: 0,
+            Seed: 2, SeedVehicles: 4)), new SessionOptions(), true);
+        var game = session.Simulation;
+        game.ProcessPendingCommands();
+        var vehicles = game.RoadVehicles!;
+        Assert.True(vehicles.Count > 0);
+        var list = vehicles.ListAt(0);
+        Assert.True(vehicles.Lists.StopCount(list) >= 2);
+
+        var overlay = new NetworkOverlay(game) { FocusList = list, FocusModes = 1 | 2 };
+        var ui = UiTestKit.CreateContext();
+        var viewport = new Vector2(1000, 700);
+        var camera = new OrbitCamera { Target = new(128, 20, 128), Distance = 550 };
+        var projection = camera.ViewProjection(viewport.X / viewport.Y);
+        overlay.Measure(ui, viewport);
+        overlay.Arrange(ui, new(0, 0, viewport.X, viewport.Y));
+        var draw = new UiDrawList();
+        void Frame()
+        {
+            overlay.Update(projection, viewport);
+            draw.Begin(viewport.X, viewport.Y);
+            overlay.Draw(ui, draw);
+            draw.End();
+        }
+
+        for (var i = 0; i < 100 && !overlay.FocusReady; i++)
+        {
+            Frame();
+        }
+
+        Assert.True(overlay.FocusReady);
+        Assert.True(overlay.FocusLinkCount > 0);
+        Frame();
+        Assert.True(draw.QuadCount > 0);
+        AllocationAssert.NoSteadyStateAllocations(Frame, 12, "focused route");
+
+        overlay.FocusList = -1; // The vehicle window closed.
+        Frame();
+        Assert.Equal(0, draw.QuadCount);
+        Assert.Equal(0, overlay.FocusLinkCount);
+    }
 }

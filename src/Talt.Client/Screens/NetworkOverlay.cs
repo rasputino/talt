@@ -44,6 +44,13 @@ internal sealed class NetworkOverlay : Widget
     private readonly Layer _routes = new();
     private readonly Layer _areas = new();
     private readonly Layer _traffic = new();
+    private readonly Layer _focus = new();
+    private readonly Layer _focusEdge = new();
+    private readonly List<int> _focusTiles = [];
+    private readonly HashSet<(int, int)> _focusSeen = [];
+    private (int List, int Modes, int Lists, int Road, int Rail, int Stations, int Terminals) _focusVersion = (-1, 0, -1, -1, -1, -1, -1);
+    private int _focusStop;
+    private bool _focusRouting;
     private (int Road, int Rail, int Stations, int Vehicles, int Trains, int Terminals, int Intermodal) _routeVersion = (-1, -1, -1, -1, -1, -1, -1);
     private int _areaVersion = -1;
     private int _heatMonth = -1;
@@ -59,6 +66,18 @@ internal sealed class NetworkOverlay : Widget
     }
 
     internal bool Routes { get; set; }
+
+    /// <summary>The destination list drawn on its own (the vehicle whose window is in front), or −1.</summary>
+    internal int FocusList { get; set; } = -1;
+
+    /// <summary>Modes of <see cref="FocusList"/>'s vehicle: 1 bus, 2 truck, 4 train, 8 electric train, 16 ship, 32 aircraft.</summary>
+    internal int FocusModes { get; set; }
+
+    /// <summary>Whether the focused route is fully routed (for tests).</summary>
+    internal bool FocusReady => FocusList >= 0 && !_focusRouting && _focusVersion.List == FocusList;
+
+    /// <summary>Road or track links drawn for the focused route (for tests).</summary>
+    internal int FocusLinkCount => _focus.Groups.Values.Sum(g => g.Marks.Count);
     internal bool Areas { get; set; }
     internal bool Traffic { get; set; }
     internal bool HasGaps { get; private set; }
@@ -90,6 +109,7 @@ internal sealed class NetworkOverlay : Widget
             }
         }
 
+        UpdateFocus();
         if (Areas && _areaVersion != _stations.Version)
         {
             _areaVersion = _stations.Version;
@@ -134,6 +154,80 @@ internal sealed class NetworkOverlay : Widget
                 }
             }
         }
+    }
+
+    private void UpdateFocus()
+    {
+        if (FocusList < 0 || _simulation.RoadVehicles?.Lists is not { } lists || !lists.Exists(FocusList))
+        {
+            if (_focusVersion.List >= 0)
+            {
+                _focus.Clear();
+                _focusEdge.Clear();
+                _focusVersion = (-1, 0, -1, -1, -1, -1, -1);
+            }
+
+            return;
+        }
+
+        var version = (FocusList, FocusModes, lists.Version, _state.Network.Version, _state.Rails.Version, _stations.Version, _state.Terminals.Version);
+        if (version != _focusVersion)
+        {
+            _focusVersion = version;
+            _focus.Clear();
+            _focusEdge.Clear();
+            _focusSeen.Clear();
+            _focusStop = 0;
+            _focusRouting = true;
+        }
+
+        if (!_focusRouting)
+        {
+            return;
+        }
+
+        // One route only, but on a large map a leg can be long: yield after 2 ms like the full layer.
+        var start = Stopwatch.GetTimestamp();
+        var count = lists.StopCount(FocusList);
+        var color = RouteColor(lists.HashOf(FocusList));
+        var edge = UiColor.FromBytes(16, 24, 32, 220);
+        while (_focusStop < count && count >= 2 && Stopwatch.GetElapsedTime(start).TotalMilliseconds < 2)
+        {
+            var from = lists.StopAt(FocusList, _focusStop).StationId;
+            var to = lists.StopAt(FocusList, (_focusStop + 1) % count).StationId;
+            _focusStop++;
+            var found = false;
+            for (var mode = 1; mode <= 32; mode <<= 1)
+            {
+                if (((FocusModes == 0 ? 55 : FocusModes) & mode) == 0)
+                {
+                    continue;
+                }
+
+                var ok = mode <= 2 ? _router.FindRoadLeg(from, to, mode == 1 ? StationPieceKind.Bus : StationPieceKind.Truck, _focusTiles)
+                    : mode <= 8 ? _router.FindRailLeg(from, to, _state.Player.Id, mode == 8, _focusTiles)
+                    : _router.FindTerminalLeg(from, to, mode == 32, _focusTiles);
+                found |= ok;
+                for (var i = 1; i < _focusTiles.Count; i++)
+                {
+                    var a = _focusTiles[i - 1];
+                    var b = _focusTiles[i];
+                    if (_focusSeen.Add((Math.Min(a, b), Math.Max(a, b))))
+                    {
+                        AddLink(_focusEdge, a, b, edge);
+                        AddLink(_focus, a, b, color);
+                    }
+                }
+            }
+
+            if (!found)
+            {
+                MarkGap(_focus, from);
+                MarkGap(_focus, to);
+            }
+        }
+
+        _focusRouting = _focusStop < count && count >= 2;
     }
 
     internal static int Band(int count) => count switch { <= 9 => 0, <= 49 => 1, <= 199 => 2, _ => 3 };
@@ -273,13 +367,15 @@ internal sealed class NetworkOverlay : Widget
         }
     }
 
-    private void MarkGap(int station)
+    private void MarkGap(int station) => MarkGap(_routes, station);
+
+    private void MarkGap(Layer layer, int station)
     {
         if (_stations.TryGetCentre(station, out var x, out var z))
         {
             var tile = _state.Map.Index(x, z);
             var p = Position(tile);
-            _routes.Add(tile, new(p, p, UiColor.FromBytes(239, 75, 64, 255), MarkKind.Gap), _state.Map.Width);
+            layer.Add(tile, new(p, p, UiColor.FromBytes(239, 75, 64, 255), MarkKind.Gap), _state.Map.Width);
         }
     }
 
@@ -307,6 +403,12 @@ internal sealed class NetworkOverlay : Widget
         // A broad heat-coloured ribbon remains visible on both sides of the narrow route stripe.
         TrafficInView = Traffic && DrawLayer(_traffic, frustum, list, ui.Scale * (Routes ? 11f : 7f));
         RoutesInView = Routes && DrawLayer(_routes, frustum, list, ui.Scale * 3.5f);
+        if (_focusVersion.List >= 0)
+        {
+            // The route of the vehicle in front: wider, with a dark edge, over every other layer.
+            DrawLayer(_focusEdge, frustum, list, ui.Scale * 8f);
+            DrawLayer(_focus, frustum, list, ui.Scale * 5f);
+        }
     }
 
     private bool DrawLayer(Layer layer, Frustum frustum, UiDrawList list, float width)

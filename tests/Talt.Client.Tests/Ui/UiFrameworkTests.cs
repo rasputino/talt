@@ -318,6 +318,19 @@ public class WindowManagerTests
     }
 
     [Fact]
+    public void ACompanionWindow_OpensBesideItsWindow()
+    {
+        var ui = UiTestKit.CreateContext();
+        var vehicle = ui.Windows.Open(Window("vehicle"));
+        var route = Window("route");
+        route.PlaceBeside = vehicle;
+        ui.Windows.Open(route);
+        ui.Layout();
+        Assert.Equal(vehicle.Position.Y, route.Position.Y);
+        Assert.True(route.Position.X >= vehicle.Position.X + vehicle.DesiredSize.X, $"{route.Position} beside {vehicle.Position}");
+    }
+
+    [Fact]
     public void SameKind_OpensCascaded_SameKey_FocusesTheOpenOne()
     {
         var ui = UiTestKit.CreateContext();

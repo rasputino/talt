@@ -1175,6 +1175,8 @@
   "destinations.addMode.hint": "Adding destinations ({count}/{max}): click one of the highlighted stations. Esc finishes",
   "destinations.addMode.notStation": "That is not a station: click one of your highlighted stations",
   "destinations.copy": "Copy from…",
+  "destinations.showRoute": "Show route",
+  "destinations.showRoute.tooltip": "Opens this vehicle's route beside its window; it closes with the vehicle window",
   "destinations.copy.tooltip": "Copy the destinations of another vehicle of your company; afterwards each vehicle can be edited on its own",
   "destinations.copy.title": "Copy destinations from",
   "destinations.copy.search": "Search:",

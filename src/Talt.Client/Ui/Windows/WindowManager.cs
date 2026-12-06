@@ -203,6 +203,16 @@ internal sealed class WindowManager
 
     private void Place(UiContext ui, UiWindow window)
     {
+        if (window.PlaceBeside is { } anchor && _windows.Contains(anchor) && !float.IsNaN(anchor.Position.X))
+        {
+            // A companion window (a vehicle's route) goes next to its window, on the right when it fits.
+            var gap = 8f * ui.Scale;
+            var right = new Vector2(anchor.Position.X + anchor.DesiredSize.X + gap, anchor.Position.Y);
+            var left = new Vector2(anchor.Position.X - window.DesiredSize.X - gap, anchor.Position.Y);
+            window.Position = right.X + window.DesiredSize.X <= ui.ViewportSize.X || left.X < 0 ? right : left;
+            return;
+        }
+
         // Every new window, of any kind, takes the first cascade place no open window sits on, so a window opened from
         // another never lands exactly on top of it and looks like part of it (found in the hand test of feature 012).
         var origin = Origin * ui.Scale;

@@ -104,6 +104,9 @@ internal sealed class UiWindow : Panel
         }
     }
 
+    /// <summary>A window to open beside (to its right, or its left when there is no room), instead of cascading.</summary>
+    public UiWindow? PlaceBeside { get; set; }
+
     /// <summary>Raised when the follow button is pressed.</summary>
     public event Action<UiWindow>? FollowToggled;
 

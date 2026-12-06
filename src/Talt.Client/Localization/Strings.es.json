@@ -1175,6 +1175,8 @@
   "destinations.addMode.hint": "Añadiendo destinos ({count}/{max}): pulsa una de las estaciones resaltadas. Esc termina",
   "destinations.addMode.notStation": "Eso no es una estación: pulsa una de tus estaciones resaltadas",
   "destinations.copy": "Copiar de…",
+  "destinations.showRoute": "Ver ruta",
+  "destinations.showRoute.tooltip": "Abre la ruta de este vehículo junto a su ventana; se cierra con la ventana del vehículo",
   "destinations.copy.tooltip": "Copia los destinos de otro vehículo de tu empresa; después cada vehículo se puede editar por separado",
   "destinations.copy.title": "Copiar destinos de",
   "destinations.copy.search": "Buscar:",
