@@ -33,6 +33,8 @@
     // Money (feature 011): income and positive figures, expenses and negative cash.
     "positive": "#6BD38AFF",
     "negative": "#F0685CFF",
+    // Dark outline around texts drawn straight on the map (floating money), so they read on grass, snow or water.
+    "mapTextOutline": "#0E151CE6",
     // Middle of the red → green gauges of the info windows (ratings, service, reliability).
     "warning": "#E8C547FF"
   },

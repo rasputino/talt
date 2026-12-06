@@ -21,6 +21,12 @@ internal sealed class MoneyTexts : Widget
     /// <summary>World height of the text's start above the ground.</summary>
     private const float AnchorHeight = 4f;
 
+    /// <summary>Offsets of the outline copies, in logical pixels: the eight neighbours one pixel away.</summary>
+    private static readonly Vector2[] OutlineOffsets =
+    [
+        new(-1, -1), new(0, -1), new(1, -1), new(-1, 0), new(1, 0), new(-1, 1), new(0, 1), new(1, 1),
+    ];
+
     /// <summary>Logical pixels a text rises during its life.</summary>
     private const float RisePixels = 36f;
 
@@ -80,9 +86,19 @@ internal sealed class MoneyTexts : Widget
             }
 
             var age = Math.Clamp((_now - _born[i]) / LifeSeconds, 0f, 1f);
-            var color = (_positive[i] ? ui.Theme.Positive : ui.Theme.Negative).WithAlpha(1f - (age * age));
+            var alpha = 1f - (age * age);
+            var color = (_positive[i] ? ui.Theme.Positive : ui.Theme.Negative).WithAlpha(alpha);
             var width = TextLayout.Measure(ui.Font, _text[i], size);
             var position = new Vector2(MathF.Round(_screen[i].X - (width / 2f)), MathF.Round(_screen[i].Y - (age * RisePixels * ui.Scale)));
+
+            // A dark outline first (the text shifted to its eight neighbours), so green income reads on grass too.
+            var outline = ui.Theme.MapTextOutline.WithAlpha(alpha);
+            var step = MathF.Max(1f, MathF.Round(ui.Scale));
+            foreach (var offset in OutlineOffsets)
+            {
+                list.AddText(ui.Font, _text[i], position + (offset * step), size, outline);
+            }
+
             list.AddText(ui.Font, _text[i], position, size, color);
         }
     }

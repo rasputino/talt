@@ -69,6 +69,9 @@ internal sealed class Theme
     /// <summary>Expenses and negative cash (feature 011).</summary>
     public required UiColor Negative { get; init; }
 
+    /// <summary>Dark outline around texts drawn straight on the map (floating money amounts).</summary>
+    public required UiColor MapTextOutline { get; init; }
+
     /// <summary>Middle of the rating colour ramp in the info windows (between negative and positive).</summary>
     public required UiColor Warning { get; init; }
 
@@ -142,6 +145,7 @@ internal sealed class Theme
             Background = C("background"),
             Positive = C("positive"),
             Negative = C("negative"),
+            MapTextOutline = C("mapTextOutline"),
             Warning = C("warning"),
             CornerRadius = data.CornerRadius,
             BorderWidth = data.BorderWidth,
