@@ -1,0 +1,63 @@
+{
+  // Origin and licence of every music track listed in audio.json (music.tracks), shown in the game's
+  // credits. CC0 needs no attribution, but the authors are credited anyway. Titles and names are proper
+  // nouns, so they are not localized.
+  "tracks": [
+    {
+      "track": "music/detour.mp3",
+      "title": "Detour",
+      "author": "Zane Little Music",
+      "licence": "CC0 1.0",
+      "source": "https://opengameart.org/content/detour"
+    },
+    {
+      "track": "music/another-august.mp3",
+      "title": "Another August",
+      "author": "cynicmusic",
+      "licence": "CC0 1.0",
+      "source": "https://opengameart.org/content/another-august"
+    },
+    {
+      "track": "music/freeway-fumes.mp3",
+      "title": "Freeway Fumes",
+      "author": "Zane Little Music",
+      "licence": "CC0 1.0",
+      "source": "https://opengameart.org/content/freeway-fumes"
+    },
+    {
+      "track": "music/wednesday-night.mp3",
+      "title": "Wednesday Night [Funk Fusion]",
+      "author": "Zane Little Music",
+      "licence": "CC0 1.0",
+      "source": "https://opengameart.org/content/wednesday-night-funk-fusion"
+    },
+    {
+      "track": "music/midnight-cruiser.mp3",
+      "title": "Midnight Cruiser",
+      "author": "Zane Little Music",
+      "licence": "CC0 1.0",
+      "source": "https://opengameart.org/content/midnight-cruiser"
+    },
+    {
+      "track": "music/slow-stride.flac",
+      "title": "Slow Stride",
+      "author": "isaiah658",
+      "licence": "CC0 1.0",
+      "source": "https://opengameart.org/content/slow-stride"
+    },
+    {
+      "track": "music/barriers.mp3",
+      "title": "Barriers",
+      "author": "Zane Little Music",
+      "licence": "CC0 1.0",
+      "source": "https://opengameart.org/content/barriers"
+    },
+    {
+      "track": "music/empty-stretch.mp3",
+      "title": "Empty Stretch",
+      "author": "Zane Little Music",
+      "licence": "CC0 1.0",
+      "source": "https://opengameart.org/content/empty-stretch"
+    }
+  ]
+}

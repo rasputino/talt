@@ -141,8 +141,14 @@
   },
   "music": {
     "tracks": [
-      "music/open-road.flac",
-      "music/daybreak.flac"
+      "music/detour.mp3",
+      "music/another-august.mp3",
+      "music/freeway-fumes.mp3",
+      "music/wednesday-night.mp3",
+      "music/midnight-cruiser.mp3",
+      "music/slow-stride.flac",
+      "music/barriers.mp3",
+      "music/empty-stretch.mp3"
     ],
     "gain": 0.8,
     "stream": true

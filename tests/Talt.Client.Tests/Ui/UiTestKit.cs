@@ -100,6 +100,14 @@ internal sealed class FakeHost : IScreenHost
 
     public void OpenBugReport() => Calls.Add("reportBug");
 
+    public void ShowCredits() => Calls.Add("credits");
+
+    public bool OpenInBrowser(string url)
+    {
+        Calls.Add("browser " + url);
+        return true;
+    }
+
     public void OpenSaveWindow() => Calls.Add("save");
 
     public void OpenLoadWindow() => Calls.Add("load");

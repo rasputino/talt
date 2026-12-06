@@ -1,8 +1,9 @@
 #:package EggEncoder@4.114.5
 #:property ManagePackageVersionsCentrally=false
 
-// Generates every original sound and music track shipped with TALT (feature 019; the per-model engine
-// loops were added after feature 016's review so vehicle models sound different).
+// Generates every original sound shipped with TALT (feature 019; the per-model engine loops were added
+// after feature 016's review so vehicle models sound different). The music is not generated: it is
+// third-party CC0 music, credited in src/Talt.Client/Audio/Data/music-credits.json.
 // Run from the repository root: dotnet run tools/audio/generate-audio.cs
 // The output is deterministic; the WAV/OGG files are committed so the game does not need this tool.
 
@@ -12,7 +13,6 @@ const int SampleRate = 44100;
 var root = Path.Combine(Directory.GetCurrentDirectory(), "src", "Talt.Client", "Assets", "Audio");
 Directory.CreateDirectory(Path.Combine(root, "effects"));
 Directory.CreateDirectory(Path.Combine(root, "ambient"));
-Directory.CreateDirectory(Path.Combine(root, "music"));
 
 WriteWav(Path.Combine(root, "effects", "interface-click.wav"), Click());
 WriteWav(Path.Combine(root, "effects", "command-applied.wav"), Applied());
@@ -30,8 +30,6 @@ WriteFlac(Path.Combine(root, "effects", "engine-railcar-diesel.flac"), RailcarDi
 WriteFlac(Path.Combine(root, "ambient", "country.flac"), Country());
 WriteFlac(Path.Combine(root, "ambient", "water.flac"), Water());
 WriteFlac(Path.Combine(root, "ambient", "town.flac"), Town());
-WriteFlac(Path.Combine(root, "music", "open-road.flac"), OpenRoad());
-WriteFlac(Path.Combine(root, "music", "daybreak.flac"), Daybreak());
 Console.WriteLine($"Audio assets written to {root}");
 
 static float[][] Stereo(int samples)
@@ -115,19 +113,6 @@ static void Kick(float[][] buffer, double start, float amplitude)
         phase += frequency / SampleRate;
         var value = MathF.Sin(phase * MathF.Tau) * (1f - t) * (1f - t) * amplitude;
         Add(buffer, first + i, value, 0f);
-    }
-}
-
-static void Hat(float[][] buffer, double start, float amplitude)
-{
-    var first = Samples(start);
-    var length = Samples(0.035);
-    var state = (uint)(start * 1000) * 747796405u + 2891336453u;
-    for (var i = 0; i < length; i++)
-    {
-        state = (state * 1664525u) + 1013904223u;
-        var noise = ((state >> 8) & 0xFFFF) / 32768f - 1f;
-        Add(buffer, first + i, noise * amplitude * (1f - (i / (float)length)), 0.15f);
     }
 }
 
@@ -463,86 +448,6 @@ static float[][] Town()
     return buffer;
 }
 
-static float[][] OpenRoad()
-{
-    var buffer = Stereo(Samples(63.0));
-    var barSeconds = 60.0 / 92.0 * 4.0;
-    int[][] chords =
-    [
-        [60, 64, 67, 72],
-        [55, 59, 62, 67],
-        [57, 60, 64, 69],
-        [53, 57, 60, 65],
-    ];
-    var arpeggio = new[] { 0, 1, 2, 3, 2, 1, 2, 3 };
-    for (var bar = 0; bar < 24; bar++)
-    {
-        var start = bar * barSeconds;
-        var chord = chords[bar % chords.Length];
-        Note(buffer, start, barSeconds * 0.98, chord[0] - 24, 0.15f, Triangle, 0f, attack: 0.02, release: 0.3);
-        for (var voice = 0; voice < chord.Length; voice++)
-        {
-            var pan = (voice - 1.5f) * 0.18f;
-            Note(buffer, start, barSeconds * 0.98, chord[voice], 0.055f, Sine, pan, attack: 0.25, release: 0.5);
-        }
-
-        for (var step = 0; step < 8; step++)
-        {
-            var note = chord[arpeggio[step]] + 12;
-            var pan = step % 2 == 0 ? -0.25f : 0.25f;
-            Note(buffer, start + (step * barSeconds / 8.0), barSeconds / 8.0 * 0.8, note, 0.045f, Triangle, pan, attack: 0.005, release: 0.08);
-        }
-
-        if (bar >= 2)
-        {
-            Kick(buffer, start, 0.16f);
-            Kick(buffer, start + (barSeconds / 2.0), 0.12f);
-        }
-
-        for (var hat = 0; hat < 8; hat++)
-        {
-            Hat(buffer, start + (hat * barSeconds / 8.0), hat % 2 == 0 ? 0.035f : 0.018f);
-        }
-    }
-
-    Fade(buffer, 2.0, 3.0);
-    Normalize(buffer, 0.75f);
-    return buffer;
-}
-
-static float[][] Daybreak()
-{
-    var buffer = Stereo(Samples(63.0));
-    var barSeconds = 60.0 / 76.0 * 4.0;
-    int[][] chords =
-    [
-        [57, 60, 64, 69],
-        [53, 57, 60, 65],
-        [48, 52, 55, 60],
-        [55, 59, 62, 67],
-    ];
-    for (var bar = 0; bar < 20; bar++)
-    {
-        var start = bar * barSeconds;
-        var chord = chords[bar % chords.Length];
-        Note(buffer, start, barSeconds * 0.99, chord[0] - 12, 0.10f, Sine, 0f, attack: 0.02, release: 0.4);
-        for (var voice = 0; voice < chord.Length; voice++)
-        {
-            Note(buffer, start, barSeconds * 0.99, chord[voice] + 12, 0.035f, Sine, (voice - 1.5f) * 0.2f, attack: 0.35, release: 0.6);
-        }
-
-        for (var step = 0; step < 4; step++)
-        {
-            var note = chord[step % chord.Length] + 12;
-            Note(buffer, start + (step * barSeconds / 4.0), 0.8, note, 0.05f, Triangle, step % 2 == 0 ? -0.2f : 0.2f, attack: 0.01, release: 0.6);
-        }
-    }
-
-    Fade(buffer, 3.0, 4.0);
-    Normalize(buffer, 0.7f);
-    return buffer;
-}
-
 static float[][] CrossfadeLoop(float[][] buffer, int sampleRate)
 {
     var length = buffer[0].Length;
@@ -564,25 +469,6 @@ static float[][] CrossfadeLoop(float[][] buffer, int sampleRate)
     }
 
     return result;
-}
-
-static void Fade(float[][] buffer, double fadeIn, double fadeOut)
-{
-    var inSamples = Samples(fadeIn);
-    var outSamples = Samples(fadeOut);
-    var length = buffer[0].Length;
-    for (var channel = 0; channel < buffer.Length; channel++)
-    {
-        for (var i = 0; i < inSamples && i < length; i++)
-        {
-            buffer[channel][i] *= i / (float)inSamples;
-        }
-
-        for (var i = 0; i < outSamples && i < length; i++)
-        {
-            buffer[channel][length - 1 - i] *= i / (float)outSamples;
-        }
-    }
 }
 
 static void Normalize(float[][] buffer, float peak)

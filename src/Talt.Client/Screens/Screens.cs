@@ -46,6 +46,12 @@ internal interface IScreenHost
     /// <summary>Opens the bug report window (the report becomes a GitHub issue).</summary>
     void OpenBugReport();
 
+    /// <summary>Shows the credits screen (music, software and fonts).</summary>
+    void ShowCredits();
+
+    /// <summary>Opens a web page in the player's browser; returns whether it could be started.</summary>
+    bool OpenInBrowser(string url);
+
     /// <summary>Saves the settings and applies them at once (language, scale, display...).</summary>
     void ApplySettings();
 
@@ -74,7 +80,7 @@ internal interface IScreen
     bool HandleAction(string actionId, bool shift);
 }
 
-/// <summary>The first screen: New game, Load game, Settings, Quit (FR-001, FR-003).</summary>
+/// <summary>The first screen: New game, Load game, Settings, Report a bug, Credits, Quit (FR-001, FR-003).</summary>
 internal sealed class MainMenuScreen : IScreen
 {
     private readonly IScreenHost _host;
@@ -110,19 +116,22 @@ internal sealed class MainMenuScreen : IScreen
     private Panel Build()
     {
         var root = new Panel { Style = PanelStyle.Background, Padding = new Thickness(0) };
-        // The column takes the width of its widest text (title, subtitle); buttons keep a fixed width.
+        // The column takes the width of its widest text (title, subtitle); buttons keep a fixed width. It is
+        // centred above the footer (bottom margin) so all six buttons fit even at interface scale 2 on 900 px.
         var column = root.Add(new StackPanel(Orientation.Vertical)
         {
-            Spacing = 12,
+            Spacing = 8,
             HorizontalAlignment = Alignment.Center,
             VerticalAlignment = Alignment.Center,
+            Margin = new Thickness(0, 0, 0, 30),
         });
         column.Add(new Label(TextRef.Of("app.title"), TextSize.Heading) { HorizontalAlignment = Alignment.Center, Color = TextColor.Accent });
-        column.Add(new Label(TextRef.Of("menu.subtitle")) { HorizontalAlignment = Alignment.Center, Color = TextColor.Muted, Margin = new Thickness(0, 0, 0, 24) });
+        column.Add(new Label(TextRef.Of("menu.subtitle")) { HorizontalAlignment = Alignment.Center, Color = TextColor.Muted, Margin = new Thickness(0, 0, 0, 12) });
         Buttons.Add(column.Add(MenuButton(new Button(TextRef.Of("menu.newGame"), _host.ShowNewGame) { Icon = "plus" })));
         Buttons.Add(column.Add(MenuButton(new Button(TextRef.Of("menu.loadGame"), _host.OpenLoadWindow) { Icon = "load", Tooltip = TextRef.Of("menu.loadGame.tooltip") })));
         Buttons.Add(column.Add(MenuButton(new Button(TextRef.Of("menu.settings"), _host.OpenSettings) { Icon = "settings", ShortcutAction = "settings", Tooltip = TextRef.Of("menu.settings.tooltip") })));
         Buttons.Add(column.Add(MenuButton(new Button(TextRef.Of("menu.reportBug"), _host.OpenBugReport) { Icon = "bug", Tooltip = TextRef.Of("menu.reportBug.tooltip") })));
+        Buttons.Add(column.Add(MenuButton(new Button(TextRef.Of("menu.credits"), _host.ShowCredits) { Icon = "info", Tooltip = TextRef.Of("menu.credits.tooltip") })));
         Buttons.Add(column.Add(MenuButton(new Button(TextRef.Of("menu.quit"), _host.Quit) { Icon = "exit" })));
         root.Add(new Label(TextRef.Of("menu.footer"), TextSize.Small)
         {
