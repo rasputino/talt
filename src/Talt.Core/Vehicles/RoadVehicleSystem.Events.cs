@@ -659,7 +659,7 @@ public sealed partial class RoadVehicleSystem
         h.Lane = -1;
         h.S = 0;
         h.Speed = 0;
-        h.Flags = (h.Flags | RoadVehicleBits.InDepot) & ~(RoadVehicleBits.Stuck | RoadVehicleBits.TurnedRound | RoadVehicleBits.UrgentRoute | RoadVehicleBits.NoRoute);
+        h.Flags = (h.Flags | RoadVehicleBits.InDepot) & ~(RoadVehicleBits.Stuck | RoadVehicleBits.TurnedRound | RoadVehicleBits.Queueing | RoadVehicleBits.UrgentRoute | RoadVehicleBits.NoRoute);
         h.StillTicks = 0;
         _depotInside[slot] = _targetId[slot];
         ReplaceInDepot(slot);

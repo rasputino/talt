@@ -344,6 +344,7 @@ public sealed partial class RoadVehicleSystem
         var mismatchAt = -1;
         var requestTile = -1;
         var leader = _ahead[v];
+        var blocker = leader; // The vehicle directly ahead, on this lane or a later one (for queue detection).
         var target = cur.TargetTile;
         var form = _targetForm[v];
 
@@ -514,6 +515,7 @@ public sealed partial class RoadVehicleSystem
 
             if (tail >= 0 && tail != v)
             {
+                blocker = tail;
                 ref readonly var t = ref _hot[tail];
                 var rear = offset + t.S - t.Length - gap;
                 Limit(ref free, ref budget, rear, t.Speed, braking);
@@ -652,7 +654,9 @@ public sealed partial class RoadVehicleSystem
 
         // Stuck counting (research R8): standing still while wanting to move, not queueing for its own stop.
         var wantsToMove = (cur.Flags & RoadVehicleBits.Stopped) == 0;
-        if (chosen == 0 && wantsToMove && !QueueingForStop(v, in cur))
+        var queueing = chosen == 0 && wantsToMove && Queueing(in cur, blocker);
+        nx.Flags = queueing ? nx.Flags | RoadVehicleBits.Queueing : nx.Flags & ~RoadVehicleBits.Queueing;
+        if (chosen == 0 && wantsToMove && !queueing)
         {
             nx.StillTicks = cur.StillTicks + 1;
         }
@@ -752,16 +756,19 @@ public sealed partial class RoadVehicleSystem
         return s - length >= len - (Dir8.StraightLength / 2);
     }
 
-    /// <summary>True when the vehicle waits behind a vehicle that is at, or queueing for, the same stop.</summary>
-    private bool QueueingForStop(int v, in RoadVehicleState cur)
+    /// <summary>
+    /// True when the vehicle waits in a queue: the vehicle directly ahead (on this lane or a later one) is at a stop, goes
+    /// to the same stop, or was itself queueing last tick. The last case carries a queue back over several tiles, one
+    /// vehicle per tick; it also covers a vehicle passing a stop where others are loading. Reads only last tick's state.
+    /// </summary>
+    private bool Queueing(in RoadVehicleState cur, int blocker)
     {
-        var leader = _ahead[v];
-        if (cur.TargetTile < 0 || leader < 0)
+        if (cur.TargetTile < 0 || blocker < 0)
         {
             return false;
         }
 
-        ref readonly var l = ref _hot[leader];
-        return l.TargetTile == cur.TargetTile || (l.Flags & RoadVehicleBits.AtStop) != 0;
+        ref readonly var b = ref _hot[blocker];
+        return b.TargetTile == cur.TargetTile || (b.Flags & (RoadVehicleBits.AtStop | RoadVehicleBits.Queueing)) != 0;
     }
 }

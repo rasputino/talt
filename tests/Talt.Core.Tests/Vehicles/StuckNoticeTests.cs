@@ -79,4 +79,55 @@ public class StuckNoticeTests
         Assert.Equal(noticeTicks, reportedAt);
         Assert.True(kit.Vehicles.StateAt(kit.Slot(back)).Has(RoadVehicleBits.Stuck));
     }
+
+    [Fact]
+    public void AQueueAtABusyStop_IsNotStuck_EvenOverSeveralTilesOrPassingThrough()
+    {
+        var kit = VehicleKit.Flat();
+        var (west, east, depot) = kit.Corridor();
+        var middle = kit.Stop("bus-stop", 18, 20); // Drive-through, on the road between the depot and the west stop.
+
+        // The first bus waits at the middle stop for a full load that never comes (no town): it blocks the stop.
+        var loader = kit.Buy(depot);
+        kit.Line([middle, east], loader);
+        Assert.True(kit.Run(new EditDestinationsCommand(Company.PlayerId, new VehicleRef(FleetKind.Road, loader), DestinationEdit.Rule, 0,
+            Rule: StopRule.FullLoad)).Succeeded, kit.Last.ReasonCode);
+
+        // Three more buses for the same stop queue behind it, back over the next tiles; a fifth only passes through the
+        // stop on its way to the west end, so it waits behind the queue.
+        var queued = new List<int>();
+        for (var i = 0; i < 3; i++)
+        {
+            kit.Days(1);
+            var bus = kit.Buy(depot);
+            kit.Line([middle, east], bus);
+            queued.Add(bus);
+        }
+
+        kit.Days(1);
+        var passing = kit.Buy(depot);
+        kit.Line([west, east], passing);
+        queued.Add(passing);
+        while (kit.Vehicles.Notices.TryDequeue(out _))
+        {
+        }
+
+        kit.Days(VehicleRules.Default.StuckNoticeDays + 4);
+        Assert.True(kit.Vehicles.StateAt(kit.Slot(loader)).Has(RoadVehicleBits.AtStop), "the first bus should still be loading");
+        var width = kit.State.Map.Width;
+        var tiles = new HashSet<int>();
+        foreach (var bus in queued)
+        {
+            var state = kit.Vehicles.StateAt(kit.Slot(bus));
+            Assert.True(state.Lane >= 0 && state.Speed == 0, $"bus {bus} should stand in the queue");
+            Assert.True(state.StillTicks < VehicleRules.Default.StuckTurnaroundDays * GameClock.TicksPerDay, $"bus {bus} counted {state.StillTicks} ticks as stuck");
+            tiles.Add((state.Lane >> 3) % width);
+        }
+
+        Assert.True(tiles.Count >= 2, "the queue should reach back over more than one tile");
+        while (kit.Vehicles.Notices.TryDequeue(out var notice))
+        {
+            Assert.NotEqual(VehicleNoticeKind.Stuck, notice.Kind);
+        }
+    }
 }

@@ -52,7 +52,7 @@ public class CompatibilityTests
 
         // Vehicles waiting for spacing load at the normal step rate (0xFE16E24E3D5FBB09 before); stuck vehicles turn
         // round after 4 days and are reported after 10 (0xCCBFB2043A7D5455 before).
-        Assert.Equal(0x03FA7C56699F9086UL, result.Simulation.ComputeFingerprint());
+        Assert.Equal(0x74640CF371A32C47UL, result.Simulation.ComputeFingerprint());
     }
 
     [Fact]

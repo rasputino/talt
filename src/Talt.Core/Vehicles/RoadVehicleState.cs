@@ -37,6 +37,12 @@ public enum RoadVehicleBits
     /// <summary>Turned round while standing still and has not moved since; further turnarounds wait longer (cleared when it moves).</summary>
     TurnedRound = 1 << 15,
 
+    /// <summary>
+    /// Stood still last tick in a queue: behind a vehicle at a stop, going to the same stop, or itself queueing. Time in a
+    /// queue does not count towards being stuck.
+    /// </summary>
+    Queueing = 1 << 16,
+
     // Phase 1 outputs, cleared at the start of each tick's drive step.
 
     /// <summary>Reached its stop place this tick.</summary>
