@@ -35,6 +35,7 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
     private readonly OrbitCamera _camera;
     private readonly Func<Key, bool> _isKeyDown;
     private readonly MapPicker _picker = new();
+    private readonly CameraFollow _follow = new();
     private readonly PickContext _pickContext;
     private readonly TownLabels? _labels;
     private readonly StationLabels? _stationLabels;
@@ -233,6 +234,11 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
             var rotate = Held(bindings, "rotateRight") - Held(bindings, "rotateLeft");
             var zoom = Held(bindings, "zoomOut") - Held(bindings, "zoomIn");
             var pan = _camera.Distance * KeyboardPanSpeed * dt;
+            if (right != 0 || forward != 0)
+            {
+                _follow.Stop(); // Moving the view by hand ends following a window's object.
+            }
+
             _camera.Pan(right * pan, forward * pan);
             _camera.Yaw += rotate * KeyboardRotateSpeed * dt;
             if (zoom != 0)
@@ -253,6 +259,14 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
     /// <summary>Finds the object under the cursor and prepares the highlight boxes (call after the vehicles are built).</summary>
     public void UpdatePicking(Vector2 cursor, Vector2 viewport, bool cursorOverWorld)
     {
+        if (_follow.Target() is { } followed)
+        {
+            // After this frame's vehicles are interpolated, so a followed vehicle stays still on screen.
+            var x = Math.Clamp(followed.X, 0f, _session.Heightmap.Width);
+            var z = Math.Clamp(followed.Z, 0f, _session.Heightmap.Depth);
+            _camera.Target = new Vector3(x, _session.Heightmap.Get(x, z), z);
+        }
+
         _pickContext.Vehicles = _session.InstanceBuffer;
         _pickContext.VehicleIds = _session.InstanceIdBuffer;
         _pickContext.VehicleCount = _session.Instances.Length;
@@ -596,6 +610,21 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
         var opened = _host.Ui.Windows.Open(window);
         if (opened == window)
         {
+            if (pick.Kind == PickKind.Industry)
+            {
+                var industryId = pick.IndustryId;
+                _follow.Attach(window, () => IndustryPosition(industryId));
+            }
+            else if (pick.Kind == PickKind.Town && _session.Simulation.Towns is { } towns)
+            {
+                var townId = pick.TownId;
+                _follow.Attach(window, () =>
+                {
+                    var (cx, cz) = towns.CentreOf(townId);
+                    return new Vector3(cx + 0.5f, 0f, cz + 0.5f);
+                });
+            }
+
             window.Closed += closed =>
             {
                 if (_selected.Kind != PickKind.None && _selected.Key == closed.Key)
@@ -656,6 +685,7 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
         {
             // Scale with distance so the ground follows the cursor roughly.
             var scale = _camera.Distance * 0.0015f;
+            _follow.Stop();
             _camera.Pan(-delta.X * scale, delta.Y * scale);
         }
     }
@@ -1270,6 +1300,7 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
     {
         if (centre is { } position)
         {
+            _follow.Stop();
             _camera.Target = position;
             _camera.Distance = Math.Min(_camera.Distance, 65f);
         }
@@ -1648,6 +1679,7 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
         var opened = _host.Ui.Windows.Open(window);
         if (opened == window)
         {
+            _follow.Attach(window, () => RoadVehiclePosition(vehicleId));
             window.Closed += _ =>
             {
                 if (_selected.Kind == PickKind.Vehicle && _selected.VehicleId == vehicleId)
@@ -1668,6 +1700,7 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
             var window = TerminalWindows.Vehicle(this, vehicleId);
             if (_host.Ui.Windows.Open(window) == window)
             {
+                _follow.Attach(window, () => IntermodalPosition(vehicleId));
                 window.Closed += _ =>
                 {
                     if (_selected.Kind == PickKind.IntermodalVehicle && _selected.VehicleId == vehicleId)
@@ -1688,6 +1721,7 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
             var window = TrainWindow.Create(this, trainId);
             if (_host.Ui.Windows.Open(window) == window)
             {
+                _follow.Attach(window, () => _session.TryGetTrainPosition(trainId, out var position) ? position : FleetVehicleTilePosition(rail: true, trainId));
                 window.Closed += _ => EndPickModesFor(new VehicleRef(FleetKind.Train, trainId));
             }
         }
@@ -1750,12 +1784,33 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
     {
         if (_session.Simulation.Intermodal?.Find(id) is { } vehicle)
         {
+            _follow.Stop();
             _camera.Target = new Vector3(vehicle.X / 65536f, vehicle.Altitude / 65536f, vehicle.Z / 65536f);
             OpenIntermodalVehicle(id);
         }
     }
 
     private void LocateFleetVehicle(bool rail, int id)
+    {
+        var position = FleetVehicleTilePosition(rail, id);
+        if (rail)
+        {
+            OpenTrain(id);
+        }
+        else
+        {
+            OpenVehicle(id);
+        }
+
+        if (position is { } p)
+        {
+            _follow.Stop();
+            _camera.Target = new Vector3(p.X, _session.Heightmap.Get(p.X, p.Z), p.Z);
+        }
+    }
+
+    /// <summary>Where a road vehicle or train is in the simulation (its lane or its depot), or null when it is gone.</summary>
+    private Vector3? FleetVehicleTilePosition(bool rail, int id)
     {
         var tile = -1;
         var offset = Vector2.Zero;
@@ -1770,8 +1825,6 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
             {
                 tile = trains.Depots.TileAt(depot);
             }
-
-            OpenTrain(id);
         }
         else if (!rail && _session.RoadVehicles is { } vehicles && vehicles.SlotOf(id) is var slot && slot >= 0)
         {
@@ -1785,17 +1838,65 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
             {
                 tile = vehicles.Depots.TileAt(depot);
             }
-
-            OpenVehicle(id);
         }
 
-        if (tile >= 0)
+        if (tile < 0)
         {
-            var width = _session.Construction.Map.Width;
-            var x = (tile % width) + 0.5f + offset.X;
-            var z = (tile / width) + 0.5f + offset.Y;
-            _camera.Target = new Vector3(x, _session.Heightmap.Get(x, z), z);
+            return null;
         }
+
+        var width = _session.Construction.Map.Width;
+        return new Vector3((tile % width) + 0.5f + offset.X, 0f, (tile / width) + 0.5f + offset.Y);
+    }
+
+    /// <summary>Where a road vehicle is drawn this frame, or its simulated place when it is not drawn; null when it is gone.</summary>
+    private Vector3? RoadVehiclePosition(int id)
+    {
+        if (_session.RoadVehicles is not { } vehicles || vehicles.SlotOf(id) < 0)
+        {
+            return null;
+        }
+
+        var ids = _session.InstanceIds;
+        for (var v = 0; v < ids.Length; v++)
+        {
+            if (ids[v] == id)
+            {
+                var position = _session.Instances[v].Position;
+                return new Vector3(position.X, position.Y, position.Z);
+            }
+        }
+
+        return FleetVehicleTilePosition(rail: false, id);
+    }
+
+    /// <summary>Where a ship or aircraft is drawn this frame; null when it is gone.</summary>
+    private Vector3? IntermodalPosition(int id)
+    {
+        foreach (var pose in _session.IntermodalPoses)
+        {
+            if (pose.Id == id)
+            {
+                return pose.Position;
+            }
+        }
+
+        return _session.Simulation.Intermodal?.Find(id) is { } vehicle
+            ? new Vector3(vehicle.X / 65536f, vehicle.Altitude / 65536f, vehicle.Z / 65536f)
+            : null;
+    }
+
+    /// <summary>The middle of an industry's footprint; null when it has closed.</summary>
+    private Vector3? IndustryPosition(int industryId)
+    {
+        var industries = _session.Simulation.Industries;
+        var slot = industries.SlotOf(industryId);
+        if (slot < 0 || !industries.FootprintBounds(slot, out var minX, out var minZ, out var maxX, out var maxZ))
+        {
+            return null;
+        }
+
+        return new Vector3((minX + maxX) / 2f, 0f, (minZ + maxZ) / 2f);
     }
 
     private static Vector2 OffsetAlongLink(int direction, int distance) =>

@@ -383,6 +383,40 @@ internal sealed partial class GameSession
         _trainCurrentCount = trains.CopyPoses(_trainCurrent);
     }
 
+    /// <summary>Where the first part of a train on track is drawn this frame (interpolated like its model); false when it is not on track.</summary>
+    public bool TryGetTrainPosition(int trainId, out Vector3 position)
+    {
+        position = default;
+        if (Simulation.Trains is null)
+        {
+            return false;
+        }
+
+        if (_trainCapturedAtTick != Simulation.CurrentTick)
+        {
+            CaptureTrainPoses();
+        }
+
+        var same = _trainPreviousCount == _trainCurrentCount;
+        for (var i = 0; i < _trainCurrentCount; i++)
+        {
+            if (_trainCurrent[i].TrainId != trainId)
+            {
+                continue;
+            }
+
+            position = _trainCurrent[i].Position;
+            if (same && _trainPrevious[i].TrainId == trainId && Vector3.DistanceSquared(_trainPrevious[i].Position, position) < 4f)
+            {
+                position = Vector3.Lerp(_trainPrevious[i].Position, position, Runner.InterpolationFactor);
+            }
+
+            return true;
+        }
+
+        return false;
+    }
+
     /// <summary>Adds every locomotive and wagon on track to the frame's model batch (feature 015), interpolated between ticks.</summary>
     public void AppendTrainModels(ModelBatch batch)
     {

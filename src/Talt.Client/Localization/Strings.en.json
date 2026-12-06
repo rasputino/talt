@@ -175,6 +175,7 @@
   "stats.ui": "interface {ms} ms ({windows} windows)",
   "tooltip.shortcut": "Shortcut: {key}",
   "window.pin.tooltip": "Pin: keeps the window open when closing all windows",
+  "window.follow.tooltip": "Follow: the camera follows this object (press again or move the view to stop)",
   "window.close.tooltip": "Close this window",
   "menu.subtitle": "Build the transport network of a growing world",
   "menu.newGame": "New game",

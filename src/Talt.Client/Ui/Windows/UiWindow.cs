@@ -11,6 +11,7 @@ namespace Talt.Client.Ui.Windows;
 internal sealed class UiWindow : Panel
 {
     private readonly StackPanel _titleBar;
+    private readonly Button _followButton;
     private readonly Button _pinButton;
     private readonly Button _closeButton;
     private Widget? _content;
@@ -30,6 +31,13 @@ internal sealed class UiWindow : Panel
         var layout = Add(new StackPanel(Orientation.Vertical) { Spacing = 0 });
         _titleBar = layout.Add(new StackPanel(Orientation.Horizontal) { Spacing = 2, Padding = new Thickness(8, 0, 4, 0) });
         _titleBar.Add(new Label(title, TextSize.Title) { Fill = true });
+        _followButton = _titleBar.Add(new Button(null, () => FollowToggled?.Invoke(this), "follow")
+        {
+            Style = ButtonStyle.Flat,
+            Tooltip = TextRef.Of("window.follow.tooltip"),
+            VerticalAlignment = Alignment.Center,
+            Visible = false,
+        });
         _pinButton = _titleBar.Add(new Button(null, TogglePin, "pin")
         {
             Style = ButtonStyle.Flat,
@@ -70,6 +78,37 @@ internal sealed class UiWindow : Panel
             _pinButton.Icon = value ? "pinned" : "pin";
         }
     }
+
+    /// <summary>
+    /// Where the object shown stands now, for the camera to follow it; null hides the follow button, and a target that
+    /// returns null (the object is gone) ends the following.
+    /// </summary>
+    public Func<Vector3?>? FollowTarget
+    {
+        get;
+        set
+        {
+            field = value;
+            _followButton.Visible = value is not null;
+        }
+    }
+
+    /// <summary>Whether the camera follows this window's object (only one window at a time, see the screen).</summary>
+    public bool Following
+    {
+        get;
+        set
+        {
+            field = value;
+            _followButton.Icon = value ? "following" : "follow";
+        }
+    }
+
+    /// <summary>Raised when the follow button is pressed.</summary>
+    public event Action<UiWindow>? FollowToggled;
+
+    /// <summary>The follow button (for tests).</summary>
+    internal Button FollowButton => _followButton;
 
     /// <summary>Whether the close button is shown (data-model.md UiWindow.Closable).</summary>
     public bool Closable

@@ -175,6 +175,7 @@
   "stats.ui": "interfaz {ms} ms ({windows} ventanas)",
   "tooltip.shortcut": "Atajo: {key}",
   "window.pin.tooltip": "Fijar: la ventana sigue abierta al cerrar todas",
+  "window.follow.tooltip": "Seguir: la cámara sigue a este objeto (púlsalo otra vez o mueve la vista para dejarlo)",
   "window.close.tooltip": "Cerrar esta ventana",
   "menu.subtitle": "Construye la red de transporte de un mundo que crece",
   "menu.newGame": "Nueva partida",
