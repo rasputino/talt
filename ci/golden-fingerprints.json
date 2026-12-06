@@ -5,12 +5,12 @@
     { "name": "reference", "args": ["run", "--map", "4096", "--vehicles", "50000", "--ticks", "10000"], "fingerprint": "C0C656C5AB2D3302" }
   ],
   "saves": [
-    { "path": "tests/Talt.Core.Tests/Saves/Fixtures/rich-v1.talt", "ticks": 1000, "loaded": "5014A1EE13E4924A", "continued": "CCBFB2043A7D5455" },
-    { "path": "tests/Talt.Core.Tests/Saves/Fixtures/rich-catalog.talt", "ticks": 1000, "loaded": "B28AA2FE47C7312F", "continued": "3013B6205D7680D7" },
-    { "path": "tests/Talt.Core.Tests/Saves/Fixtures/rich-statistics.talt", "ticks": 1000, "loaded": "BB36DBEAD720FB00", "continued": "914317093B1AE536" },
-    { "path": "tests/Talt.Core.Tests/Saves/Fixtures/rich-modes.talt", "ticks": 1000, "loaded": "A75AFB14B24DA59F", "continued": "2AA23E3B910E215B" },
-    { "path": "tests/Talt.Core.Tests/Saves/Fixtures/rich-intermodal.talt", "ticks": 1000, "loaded": "B2E785B61E67234B", "continued": "7ADDDDA8FE6B0D4A" },
-    { "path": "tests/Talt.Core.Tests/Saves/Fixtures/rich-orders.talt", "ticks": 1000, "loaded": "BE0F0F9371CD9D9B", "continued": "9C6FB4A7AA4ECE5F" }
+    { "path": "tests/Talt.Core.Tests/Saves/Fixtures/rich-v1.talt", "ticks": 1000, "loaded": "F5F4F3EB73B5C1E8", "continued": "03FA7C56699F9086" },
+    { "path": "tests/Talt.Core.Tests/Saves/Fixtures/rich-catalog.talt", "ticks": 1000, "loaded": "A857683580EE0580", "continued": "A63CF62A7AA9E57F" },
+    { "path": "tests/Talt.Core.Tests/Saves/Fixtures/rich-statistics.talt", "ticks": 1000, "loaded": "216B67DC28E4FB10", "continued": "FF2756D949F3C5A7" },
+    { "path": "tests/Talt.Core.Tests/Saves/Fixtures/rich-modes.talt", "ticks": 1000, "loaded": "54B1276110CAF734", "continued": "6D27C40D4F148ED4" },
+    { "path": "tests/Talt.Core.Tests/Saves/Fixtures/rich-intermodal.talt", "ticks": 1000, "loaded": "652CF100C260B1ED", "continued": "421B408A11720203" },
+    { "path": "tests/Talt.Core.Tests/Saves/Fixtures/rich-orders.talt", "ticks": 1000, "loaded": "13A54D29CDCF59B1", "continued": "F56BDD7D58CC3F0D" }
   ],
   "replays": [
     { "name": "windows-reference", "session": "ci/sessions/windows-reference.json" },

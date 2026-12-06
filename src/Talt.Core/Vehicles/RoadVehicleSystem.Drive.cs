@@ -32,6 +32,7 @@ public sealed partial class RoadVehicleSystem
         var batches = (Count + BatchSize - 1) / BatchSize;
         EnsureBatchLists(batches);
         _noticeTicks = Rules.StuckNoticeDays * Simulation.GameClock.TicksPerDay;
+        _turnaroundTicks = Rules.StuckTurnaroundDays * Simulation.GameClock.TicksPerDay;
         if (parallel && batches > 1)
         {
             Parallel.For(0, batches, _driveBatch);
@@ -130,7 +131,7 @@ public sealed partial class RoadVehicleSystem
                 laneChanges[changed++] = v;
             }
 
-            if ((n.Flags & ActiveBits) != 0 || n.StillTicks >= _noticeTicks
+            if ((n.Flags & ActiveBits) != 0 || n.StillTicks >= Math.Min(_noticeTicks, _turnaroundTicks)
                 || ((_orders[v] & (VehicleOrders.Repair | VehicleOrders.SendToDepot)) != 0 && _targetKind[v] != VehicleTargetKind.Depot))
             {
                 active[busy++] = v;
@@ -155,6 +156,9 @@ public sealed partial class RoadVehicleSystem
     private int[] _active = [];
     private int _activeCount;
     private int _noticeTicks;
+
+    /// <summary>Ticks standing still before a turnaround (derived from the rules every tick, not saved).</summary>
+    private int _turnaroundTicks;
 
     private void EnsureBatchLists(int batches)
     {
@@ -655,7 +659,7 @@ public sealed partial class RoadVehicleSystem
         else if (chosen > 0)
         {
             nx.StillTicks = 0;
-            nx.Flags &= ~RoadVehicleBits.Stuck;
+            nx.Flags &= ~(RoadVehicleBits.Stuck | RoadVehicleBits.TurnedRound);
         }
 
         return chosen;

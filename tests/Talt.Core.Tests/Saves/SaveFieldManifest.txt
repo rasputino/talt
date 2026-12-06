@@ -451,6 +451,7 @@ RoadVehicleSystem._targetForm = saved
 RoadVehicleSystem._targetId = saved
 RoadVehicleSystem._targetKind = saved
 RoadVehicleSystem._tick = saved
+RoadVehicleSystem._turnaroundTicks = derived # recomputed from the rules at the start of every drive step
 RoadVehicleSystem._typeSpeed = derived # rebuilt at construction from the settings, the map or the content
 RoadVehicleSystem._unpostedDistance = saved
 RouteTable.Cargo = saved

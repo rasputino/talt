@@ -30,8 +30,9 @@
   // Route search work per tick (nodes expanded by searches the route cache did not answer); vehicles whose search
   // does not fit wait for a later tick. One search never expands more than this.
   "routing": { "searchNodesPerTick": 40000 },
-  // A vehicle that wants to move but has not moved for this many days is reported; after twice as long it turns round.
-  "stuck": { "noticeDays": 2 },
+  // A vehicle that wants to move but has not moved for turnaroundDays tries to turn round, and again every
+  // turnaroundRetryDays while it stays still; after noticeDays it is reported to the player (a real jam, not a queue).
+  "stuck": { "noticeDays": 10, "turnaroundDays": 4, "turnaroundRetryDays": 2 },
   "reliability": {
     // Reliability in thousandths, lost every day, and how much faster past the model's life.
     "decayPerDay": 1,

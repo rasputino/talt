@@ -77,6 +77,8 @@ public sealed partial class RoadVehicleSystem
         }
 
         var noticeTicks = _noticeTicks;
+        var turnaroundTicks = _turnaroundTicks;
+        var retryTicks = Rules.StuckTurnaroundRetryDays * Simulation.GameClock.TicksPerDay;
         for (var a = 0; a < _activeCount; a++)
         {
             var slot = _active[a];
@@ -154,9 +156,14 @@ public sealed partial class RoadVehicleSystem
                 _hot[slot].Flags |= RoadVehicleBits.Stuck;
                 Notify(VehicleNoticeKind.Stuck, slot, -1);
             }
-            else if (still >= 2 * noticeTicks && (_tick + _id[slot]) % 8 == 0 && TryTurnaround(slot))
+
+            // Turning round does not reset the count, so a vehicle blocked both ways is still reported in time. Until a
+            // turnaround succeeds it is tried every 8 ticks; after one, only every retry period while it stays still.
+            var turnedRound = _hot[slot].Has(RoadVehicleBits.TurnedRound);
+            if (still >= turnaroundTicks && (turnedRound ? (still - turnaroundTicks) % retryTicks == 0 : (_tick + _id[slot]) % 8 == 0)
+                && TryTurnaround(slot))
             {
-                _hot[slot].StillTicks = noticeTicks + 1;
+                _hot[slot].Flags |= RoadVehicleBits.TurnedRound;
             }
         }
     }
@@ -650,7 +657,7 @@ public sealed partial class RoadVehicleSystem
         h.Lane = -1;
         h.S = 0;
         h.Speed = 0;
-        h.Flags = (h.Flags | RoadVehicleBits.InDepot) & ~(RoadVehicleBits.Stuck | RoadVehicleBits.UrgentRoute | RoadVehicleBits.NoRoute);
+        h.Flags = (h.Flags | RoadVehicleBits.InDepot) & ~(RoadVehicleBits.Stuck | RoadVehicleBits.TurnedRound | RoadVehicleBits.UrgentRoute | RoadVehicleBits.NoRoute);
         h.StillTicks = 0;
         _depotInside[slot] = _targetId[slot];
         ReplaceInDepot(slot);

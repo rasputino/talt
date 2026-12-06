@@ -11,7 +11,7 @@ Fingerprinted into the vehicle state hash.
                "curveSpeedPercent": 60, "rampSpeedPercent": 80 },
   "stops": { "bayPlaces": 2, "minDwellTicks": 40, "loadIntervalTicks": 10 },
   "routing": { "searchNodesPerTick": 40000 },
-  "stuck": { "noticeDays": 2 },      // turnaround after twice this
+  "stuck": { "noticeDays": 10, "turnaroundDays": 4, "turnaroundRetryDays": 2 },
   "reliability": { "decayPerDay": 1, "oldAgeFactor": 3, "minimum": 150, "breakdownChanceScale": 25,
                    "breakdownDays": 6, "breakdownPulseTicks": 40, "recoverPerMille": 150 },
   "service": { "defaultIntervalDays": 150 },

@@ -34,6 +34,9 @@ public enum RoadVehicleBits
     /// <summary>No route to its target exists; it waits and retries.</summary>
     NoRoute = 1 << 7,
 
+    /// <summary>Turned round while standing still and has not moved since; further turnarounds wait longer (cleared when it moves).</summary>
+    TurnedRound = 1 << 15,
+
     // Phase 1 outputs, cleared at the start of each tick's drive step.
 
     /// <summary>Reached its stop place this tick.</summary>

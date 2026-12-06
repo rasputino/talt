@@ -25,7 +25,7 @@ public class RailReplayTests
     // Feature 020 includes the first recorded arrival and monthly delivery records.
     // Feature 023 gives each train its own destination list (shared routes) and automatic spacing (909D6B35B268F578 before).
     // Feature 023 follow-up: trains waiting for spacing keep the normal loading step rate (DDDD0841CF9BAC81 before).
-    private const string ExpectedAtTick3000 = "57E2891FA6993D71";
+    private const string ExpectedAtTick3000 = "069FF5B7C4BCC4B6";
 
     private static readonly ScenarioSettings Settings = new(
         Seed: 41,

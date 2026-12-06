@@ -43,15 +43,16 @@ public class CompatibilityTests
         // The town section is version 2 since the town street playtest review: the migration adds the street lattice;
         // the state (and so the fingerprint) of an older save therefore changes on load.
         // Feature 023 (vehicle destination lists) migrates lines into per-vehicle lists on load, changing it again.
-        Assert.Equal(0x5014A1EE13E4924AUL, result.Simulation!.ComputeFingerprint());
+        Assert.Equal(0xF5F4F3EB73B5C1E8UL, result.Simulation!.ComputeFingerprint());
         Assert.Empty(result.Simulation.Construction!.Player.RailReplacements.Rules);
         for (var i = 0; i < 1000; i++)
         {
             result.Simulation.Tick();
         }
 
-        // Vehicles waiting for spacing load at the normal step rate (0xFE16E24E3D5FBB09 before).
-        Assert.Equal(0xCCBFB2043A7D5455UL, result.Simulation.ComputeFingerprint());
+        // Vehicles waiting for spacing load at the normal step rate (0xFE16E24E3D5FBB09 before); stuck vehicles turn
+        // round after 4 days and are reported after 10 (0xCCBFB2043A7D5455 before).
+        Assert.Equal(0x03FA7C56699F9086UL, result.Simulation.ComputeFingerprint());
     }
 
     [Fact]
@@ -76,7 +77,7 @@ public class CompatibilityTests
         var simulation = result.Simulation!;
         // The file predates the town street lattice (TOWN version 1), so the migrated state differs from the stored
         // fingerprint: the fingerprint of the migrated state is pinned here instead.
-        Assert.Equal(0xA75AFB14B24DA59FUL, simulation.ComputeFingerprint());
+        Assert.Equal(0x54B1276110CAF734UL, simulation.ComputeFingerprint());
         Assert.Empty(simulation.Construction!.Terminals.Facilities);
         Assert.Equal(0, simulation.Intermodal!.Count);
         RoundTrip.AssertContinuesIdentically(simulation, RoundTrip.SaveAndLoad(simulation), 1000);

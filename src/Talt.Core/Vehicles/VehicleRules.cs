@@ -97,7 +97,14 @@ public sealed class VehicleRules
     /// <summary>Route search work allowed per tick, in expanded nodes.</summary>
     public int SearchNodesPerTick { get; private init; }
 
+    /// <summary>Days standing still before the player is told a vehicle is stuck.</summary>
     public int StuckNoticeDays { get; private init; }
+
+    /// <summary>Days standing still before a vehicle tries to turn round.</summary>
+    public int StuckTurnaroundDays { get; private init; }
+
+    /// <summary>Days between further turnaround attempts while the vehicle stays still.</summary>
+    public int StuckTurnaroundRetryDays { get; private init; }
 
     public int ReliabilityDecayPerDay { get; private init; }
 
@@ -188,7 +195,7 @@ public sealed class VehicleRules
         var routing = j.Object(root, "routing", "");
         j.Known(routing, "routing.", "searchNodesPerTick");
         var stuck = j.Object(root, "stuck", "");
-        j.Known(stuck, "stuck.", "noticeDays");
+        j.Known(stuck, "stuck.", "noticeDays", "turnaroundDays", "turnaroundRetryDays");
         var reliability = j.Object(root, "reliability", "");
         j.Known(reliability, "reliability.", "decayPerDay", "oldAgeFactor", "minimum", "breakdownChanceScale", "breakdownDays", "breakdownPulseTicks", "recoverPerMille");
         var service = j.Object(root, "service", "");
@@ -347,6 +354,8 @@ public sealed class VehicleRules
             LoadIntervalTicks = j.Int(stops, "loadIntervalTicks", "stops.", 1, 1000),
             SearchNodesPerTick = j.Int(routing, "searchNodesPerTick", "routing.", 100, 10_000_000),
             StuckNoticeDays = j.Int(stuck, "noticeDays", "stuck.", 1, 365),
+            StuckTurnaroundDays = j.Int(stuck, "turnaroundDays", "stuck.", 1, 365),
+            StuckTurnaroundRetryDays = j.Int(stuck, "turnaroundRetryDays", "stuck.", 1, 365),
             ReliabilityDecayPerDay = j.Int(reliability, "decayPerDay", "reliability.", 0, 100),
             OldAgeFactor = j.Int(reliability, "oldAgeFactor", "reliability.", 1, 100),
             MinReliability = j.Int(reliability, "minimum", "reliability.", 0, 1000),
@@ -386,6 +395,8 @@ public sealed class VehicleRules
         h.Append(LoadIntervalTicks);
         h.Append(SearchNodesPerTick);
         h.Append(StuckNoticeDays);
+        h.Append(StuckTurnaroundDays);
+        h.Append(StuckTurnaroundRetryDays);
         h.Append(ReliabilityDecayPerDay);
         h.Append(OldAgeFactor);
         h.Append(MinReliability);

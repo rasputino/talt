@@ -729,7 +729,7 @@ and earn money through features 010 and 011. Spec and design: `specs/012-road-ve
 - **Data** (`vehicles.json`, validated with file, model and field names, fingerprinted): km/h per tile per second (40),
   braking 2.5 tiles/s², minimum gap 0.05 tile, junction box radius 0.22, dead-end extent 0.49, look-ahead margin 0.3,
   curve and ramp speed shares, bay places (2), dwell and loading step, route search work per tick (40 000 nodes),
-  stuck notice (2 days), reliability and breakdowns, service interval (150 days), value floor, depot cost, removal and
+  stuck turnaround (4 days, retried every 2) and notice (10 days), reliability and breakdowns, service interval (150 days), value floor, depot cost, removal and
   maintenance, the truck cargo categories (bulk, tanker, box) and five starter models (two buses, one of them electric,
   three trucks, all 0.45 tile long). Vehicle lengths must fit between two adjacent junction boxes (and two in a bay tile).
 - **Lanes and positions** (R2). A lane is a directed road link, key `tile × 8 + direction`; a vehicle has its lane and
