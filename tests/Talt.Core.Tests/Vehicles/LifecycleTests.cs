@@ -125,6 +125,7 @@ public sealed class LifecycleTests
         kit.Run(new SetServiceIntervalCommand(Company.PlayerId, bus, 20));
         kit.Line([west, east], bus);
         var serviced = false;
+        var noRoute = false;
         while (kit.Vehicles.Notices.TryDequeue(out _))
         {
         }
@@ -135,10 +136,20 @@ public sealed class LifecycleTests
             while (kit.Vehicles.Notices.TryDequeue(out var n))
             {
                 serviced |= n.Kind == VehicleNoticeKind.Serviced && n.VehicleId == bus;
+                noRoute |= n.Kind == VehicleNoticeKind.NoRoute;
             }
         }
 
+        // Regression: entering the depot used to plan the next route without a lane and report "no route".
+        kit.Days(2);
+        while (kit.Vehicles.Notices.TryDequeue(out var n))
+        {
+            noRoute |= n.Kind == VehicleNoticeKind.NoRoute;
+        }
+
         Assert.True(serviced);
+        Assert.False(noRoute);
+        Assert.False(kit.Vehicles.StateAt(kit.Slot(bus)).Has(RoadVehicleBits.InDepot));
         Assert.True(kit.Vehicles.DaysSinceServiceAt(kit.Slot(bus)) < 100);
     }
 

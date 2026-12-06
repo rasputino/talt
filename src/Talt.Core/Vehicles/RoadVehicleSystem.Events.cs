@@ -114,7 +114,9 @@ public sealed partial class RoadVehicleSystem
                 _hot[slot].Flags |= RoadVehicleBits.UrgentRoute; // Without a route it only retries once a day (below).
             }
 
-            if ((_hot[slot].Flags & RoadVehicleBits.UrgentRoute) != 0 && (_hot[slot].Flags & RoadVehicleBits.HoldsJunction) == 0
+            // A vehicle inside a depot plans its route when it leaves (TryLeaveDepot); planning here, without a lane, would
+            // always fail and report "no route" for every vehicle that just entered a depot for its service.
+            if ((_hot[slot].Flags & RoadVehicleBits.UrgentRoute) != 0 && (_hot[slot].Flags & (RoadVehicleBits.HoldsJunction | RoadVehicleBits.InDepot)) == 0
                 && (((flags & (RoadVehicleBits.RouteMismatchEvent | RoadVehicleBits.ArrivedEvent | RoadVehicleBits.DeadEndEvent)) != 0
                         && (flags & RoadVehicleBits.NoRoute) == 0)
                     || (_tick + _id[slot]) % 4 == 0))

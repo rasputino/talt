@@ -9,8 +9,8 @@
     { "path": "tests/Talt.Core.Tests/Saves/Fixtures/rich-catalog.talt", "ticks": 1000, "loaded": "A857683580EE0580", "continued": "A63CF62A7AA9E57F" },
     { "path": "tests/Talt.Core.Tests/Saves/Fixtures/rich-statistics.talt", "ticks": 1000, "loaded": "216B67DC28E4FB10", "continued": "FF2756D949F3C5A7" },
     { "path": "tests/Talt.Core.Tests/Saves/Fixtures/rich-modes.talt", "ticks": 1000, "loaded": "54B1276110CAF734", "continued": "6D27C40D4F148ED4" },
-    { "path": "tests/Talt.Core.Tests/Saves/Fixtures/rich-intermodal.talt", "ticks": 1000, "loaded": "652CF100C260B1ED", "continued": "421B408A11720203" },
-    { "path": "tests/Talt.Core.Tests/Saves/Fixtures/rich-orders.talt", "ticks": 1000, "loaded": "13A54D29CDCF59B1", "continued": "F56BDD7D58CC3F0D" }
+    { "path": "tests/Talt.Core.Tests/Saves/Fixtures/rich-intermodal.talt", "ticks": 1000, "loaded": "652CF100C260B1ED", "continued": "B1C3CDDA27830483" },
+    { "path": "tests/Talt.Core.Tests/Saves/Fixtures/rich-orders.talt", "ticks": 1000, "loaded": "13A54D29CDCF59B1", "continued": "B10D64F03CDC5D03" }
   ],
   "replays": [
     { "name": "windows-reference", "session": "ci/sessions/windows-reference.json" },
