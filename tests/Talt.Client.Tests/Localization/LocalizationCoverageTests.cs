@@ -30,7 +30,7 @@ public partial class LocalizationCoverageTests
         {
             new MainMenuScreen(host).Root,
             new NewGameScreen(host, new DefaultNewGameOptionsSource()).Root,
-            new CreditsScreen(host, Talt.Client.Audio.MusicCredits.LoadShipped().Tracks, SoftwareCredits.Load().Entries).Root,
+            new CreditsScreen(host, Talt.Client.Audio.MusicCredits.LoadShipped().Tracks, Talt.Client.Audio.SoundCredits.LoadShipped().Sounds, SoftwareCredits.Load().Entries).Root,
             game.Root,
             ui.Overlay!,
             SettingsWindow.Create(host),

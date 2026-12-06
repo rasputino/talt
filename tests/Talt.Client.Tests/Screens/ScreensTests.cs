@@ -169,20 +169,23 @@ public class CreditsScreenTests
         var ui = UiTestKit.CreateContext();
         var host = new FakeHost(ui);
         var music = Talt.Client.Audio.MusicCredits.LoadShipped().Tracks;
+        var sounds = Talt.Client.Audio.SoundCredits.LoadShipped().Sounds;
         var software = SoftwareCredits.Load().Entries;
 
-        var screen = new CreditsScreen(host, music, software);
+        var screen = new CreditsScreen(host, music, sounds, software);
 
-        Assert.Equal(music.Length + software.Length, screen.PageButtons.Count);
+        Assert.Equal(music.Length + sounds.Length + software.Length, screen.PageButtons.Count);
         var texts = UiTestKit.Walk(screen.Root).OfType<Talt.Client.Ui.Widgets.Label>().Select(l => l.Text.Resolve(ui)).ToList();
         Assert.All(music, m => Assert.Contains(m.Title, texts));
+        Assert.All(sounds, s => Assert.Contains(s.Title, texts));
         Assert.All(software, s => Assert.Contains(s.Title, texts));
         Assert.Contains($"{music[0].Author} · {music[0].Licence}", texts);
 
         screen.PageButtons[0].Click();
+        screen.PageButtons[music.Length].Click();
         screen.PageButtons[^1].Click();
         Assert.True(screen.HandleAction("back", false));
-        Assert.Equal(["browser " + music[0].Source, "browser " + software[^1].Source, "mainMenu"], host.Calls);
+        Assert.Equal(["browser " + music[0].Source, "browser " + sounds[0].Source, "browser " + software[^1].Source, "mainMenu"], host.Calls);
     }
 
     [Theory]
@@ -191,7 +194,7 @@ public class CreditsScreenTests
     public void CreditsTexts_AreNeverCut(string language, float scale)
     {
         var ui = UiTestKit.CreateContext(language, scale, 1600, 900);
-        var screen = new CreditsScreen(new FakeHost(ui), Talt.Client.Audio.MusicCredits.LoadShipped().Tracks, SoftwareCredits.Load().Entries);
+        var screen = new CreditsScreen(new FakeHost(ui), Talt.Client.Audio.MusicCredits.LoadShipped().Tracks, Talt.Client.Audio.SoundCredits.LoadShipped().Sounds, SoftwareCredits.Load().Entries);
         ui.Screen = screen.Root;
         ui.Layout();
         var back = UiTestKit.Walk(ui.Screen).OfType<Talt.Client.Ui.Widgets.Button>().Single(b => b.ShortcutAction == "back");

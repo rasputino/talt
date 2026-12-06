@@ -185,7 +185,7 @@ internal sealed class GameWindow : IDisposable, IScreenHost, ISaveHost, IBugRepo
     public void ShowCredits() => ConfirmDiscard(() =>
     {
         LeaveGame();
-        SetScreen(new CreditsScreen(this, MusicCredits.LoadShipped().Tracks, SoftwareCredits.Load().Entries));
+        SetScreen(new CreditsScreen(this, MusicCredits.LoadShipped().Tracks, SoundCredits.LoadShipped().Sounds, SoftwareCredits.Load().Entries));
     });
 
     public void StartGame(NewGameOptions options)
