@@ -1838,6 +1838,15 @@ or state crosses back into the simulation.
   budget with road vehicles through voice keys (`AudioMixer.TrainKey`: road ids are ≥ 0, train
   keys ≤ −2, so the empty slot id −1 never clashes). Sound ids are client data only: the
   simulation, saves and fingerprints are unchanged.
+- **Sound variants**: an engine, the generic `vehicleEngine` cue or an ambient bed may list
+  several recordings in `files` instead of one `file` (validation rejects both, repeats and missing
+  files; `SoundDefinition.FullPaths` holds the resolved paths). `AudioSystem` picks one per vehicle
+  by hashing its voice key with a per-game random salt, so each vehicle keeps its own recording
+  when its voice is reassigned while a fleet of one model still sounds varied; the pick is a
+  precomputed string, so the hot path stays allocation-free. An ambient bed starts on a random
+  recording and, every `ambientVariantSeconds` (90 s), cross-fades over
+  `ambientVariantFadeSeconds` (6 s) to another one, never the same twice in a row. The generator
+  is a client-only `Random` (presentation, never the simulation's); tests pass a seed.
 - **Native boundary**: `MiniAudioBackend` is the only file that uses `JAJ.Packages.MiniAudioEx`
   (miniaudio 0.11.26). It creates one engine and four `MaSoundGroup` buses (master → music,
   effects, ambient), a fixed pool of voices, and streams the FLAC music tracks. The wrapper is
@@ -1852,7 +1861,9 @@ or state crosses back into the simulation.
   vehicle priority and a 4-tile hysteresis, keeps each selected vehicle on the same voice slot even
   when its rank changes, and drops the lowest-priority one-shot when the four one-shot voices are
   busy. Volume and pan are ramped per voice (30 ms in, 80 ms out, 50 ms pan) so a vehicle entering
-  or leaving the eight-voice set never clicks. No LINQ, strings or objects are created in the
+  or leaving the eight-voice set never clicks. Pausing the game fades every vehicle voice out over
+  `vehicle.pauseFadeSeconds` (0.6 s) and then stops them; resuming restarts them from silence and
+  fades them back in over the same time (ambience, music and interface cues keep playing). No LINQ, strings or objects are created in the
   update path; the scene is a `readonly ref struct` pointing at the session's existing arrays.
 - **Ambience and music**: a 128 × 128 per-game environment grid built once from `MapData` selects
   country, water or town and cross-fades two ambient voices over 1.5 s. Music starts in the main
@@ -1862,10 +1873,18 @@ or state crosses back into the simulation.
   0.8/0.5/0.8/0.65) and mute. The Settings window shows four focusable sliders (mouse and arrow
   keys) with percentages and a mute check box; changes apply and save immediately, and mute never
   overwrites the stored volumes.
-- **Assets**: every WAV/FLAC file is original, generated deterministically by
-  `tools/audio/generate-audio.cs` (FLAC encoding with EggEncoder, a build-time MIT tool). Loops are
-  cross-faded and trimmed at generation time so their end and start are continuous. They are
-  listed in `README.md`. The shipped miniaudio build decodes WAV and FLAC but not Vorbis, so music
+- **Assets**: the interface and construction cues and the music are original, generated
+  deterministically by `tools/audio/generate-audio.cs` (FLAC encoding with EggEncoder, a
+  build-time MIT tool). Engine loops (21, 8 s, two or three per engine id) and ambient beds (10,
+  24 s) are CC0 field recordings from freesound.org listed in `tools/audio/recordings.json`;
+  `tools/audio/import_recordings.py` (dev-only Python with numpy, scipy, soundfile and soxr, see
+  `tools/audio/requirements.txt`; nothing ships) decodes each source, sums engines to mono,
+  resamples to 44.1 kHz, removes rumble, picks the steadiest excerpt (or a pinned `start`),
+  crossfades the excerpt's tail into its head so the loop is seamless, levels it (engines −16 dBFS,
+  ambience −20 dBFS RMS, soft limiter at 0.95) and writes 16-bit stereo FLAC, plus
+  `Audio/Data/sound-credits.json` for the credits screen. `ShippedAudioAssetTests` checks formats,
+  lengths, sizes (engines ≤ 1 MiB, ambience ≤ 4 MiB) and that no effect or ambient file is
+  orphaned. The loops add about 32 MB to the client. Assets are listed in `README.md`. The shipped miniaudio build decodes WAV and FLAC but not Vorbis, so music
   and loops use FLAC instead of OGG; the streamed-from-disk design is unchanged.
 - **Cost**: `AudioBenchmarks` (50 000 vehicles, 8 voices, short job, Windows, AMD Ryzen 7 160,
   2026-11-23) takes **0.285 ms** per update and allocates **0 B**; the in-client F3 title shows the

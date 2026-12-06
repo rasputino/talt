@@ -5,6 +5,8 @@
   "ambientVoices": 2,
   "maxVehicleDistanceTiles": 220,
   "hysteresisTiles": 4,
+  "ambientVariantSeconds": 90,
+  "ambientVariantFadeSeconds": 6,
   "cues": {
     "interfaceClick": {
       "file": "effects/interface-click.wav",
@@ -39,7 +41,10 @@
       "stream": false
     },
     "vehicleEngine": {
-      "file": "effects/vehicle-engine.flac",
+      "files": [
+        "effects/engine-road-diesel-1.flac",
+        "effects/engine-road-diesel-2.flac"
+      ],
       "bus": "effects",
       "gain": 0.55,
       "priority": 1,
@@ -49,7 +54,11 @@
   },
   "engines": {
     "roadPetrol": {
-      "file": "effects/engine-road-petrol.flac",
+      "files": [
+        "effects/engine-road-petrol-1.flac",
+        "effects/engine-road-petrol-2.flac",
+        "effects/engine-road-petrol-3.flac"
+      ],
       "bus": "effects",
       "gain": 0.5,
       "priority": 1,
@@ -57,7 +66,10 @@
       "stream": true
     },
     "roadDiesel": {
-      "file": "effects/engine-road-diesel.flac",
+      "files": [
+        "effects/engine-road-diesel-1.flac",
+        "effects/engine-road-diesel-2.flac"
+      ],
       "bus": "effects",
       "gain": 0.55,
       "priority": 1,
@@ -65,7 +77,10 @@
       "stream": true
     },
     "roadHeavy": {
-      "file": "effects/engine-road-heavy.flac",
+      "files": [
+        "effects/engine-road-heavy-1.flac",
+        "effects/engine-road-heavy-2.flac"
+      ],
       "bus": "effects",
       "gain": 0.6,
       "priority": 1,
@@ -73,7 +88,11 @@
       "stream": true
     },
     "roadElectric": {
-      "file": "effects/engine-road-electric.flac",
+      "files": [
+        "effects/engine-road-electric-1.flac",
+        "effects/engine-road-electric-2.flac",
+        "effects/engine-road-electric-3.flac"
+      ],
       "bus": "effects",
       "gain": 0.45,
       "priority": 1,
@@ -81,7 +100,11 @@
       "stream": true
     },
     "railSteam": {
-      "file": "effects/engine-rail-steam.flac",
+      "files": [
+        "effects/engine-rail-steam-1.flac",
+        "effects/engine-rail-steam-2.flac",
+        "effects/engine-rail-steam-3.flac"
+      ],
       "bus": "effects",
       "gain": 0.65,
       "priority": 1,
@@ -89,7 +112,11 @@
       "stream": true
     },
     "railDiesel": {
-      "file": "effects/engine-rail-diesel.flac",
+      "files": [
+        "effects/engine-rail-diesel-1.flac",
+        "effects/engine-rail-diesel-2.flac",
+        "effects/engine-rail-diesel-3.flac"
+      ],
       "bus": "effects",
       "gain": 0.65,
       "priority": 1,
@@ -97,7 +124,10 @@
       "stream": true
     },
     "railElectric": {
-      "file": "effects/engine-rail-electric.flac",
+      "files": [
+        "effects/engine-rail-electric-1.flac",
+        "effects/engine-rail-electric-2.flac"
+      ],
       "bus": "effects",
       "gain": 0.55,
       "priority": 1,
@@ -105,7 +135,11 @@
       "stream": true
     },
     "railcarDiesel": {
-      "file": "effects/engine-railcar-diesel.flac",
+      "files": [
+        "effects/engine-railcar-diesel-1.flac",
+        "effects/engine-railcar-diesel-2.flac",
+        "effects/engine-railcar-diesel-3.flac"
+      ],
       "bus": "effects",
       "gain": 0.55,
       "priority": 1,
@@ -115,7 +149,12 @@
   },
   "ambient": {
     "country": {
-      "file": "ambient/country.flac",
+      "files": [
+        "ambient/country-1.flac",
+        "ambient/country-2.flac",
+        "ambient/country-3.flac",
+        "ambient/country-4.flac"
+      ],
       "bus": "ambient",
       "gain": 0.55,
       "priority": 0,
@@ -123,7 +162,12 @@
       "stream": true
     },
     "water": {
-      "file": "ambient/water.flac",
+      "files": [
+        "ambient/water-1.flac",
+        "ambient/water-2.flac",
+        "ambient/water-3.flac",
+        "ambient/water-4.flac"
+      ],
       "bus": "ambient",
       "gain": 0.55,
       "priority": 0,
@@ -131,7 +175,10 @@
       "stream": true
     },
     "town": {
-      "file": "ambient/town.flac",
+      "files": [
+        "ambient/town-1.flac",
+        "ambient/town-2.flac"
+      ],
       "bus": "ambient",
       "gain": 0.5,
       "priority": 0,
@@ -153,6 +200,7 @@
     "zoomReference": 80,
     "minZoomGain": 0.2,
     "behindGain": 0.65,
-    "panWidth": 0.8
+    "panWidth": 0.8,
+    "pauseFadeSeconds": 0.6
   }
 }

@@ -21,7 +21,7 @@ internal sealed class AudioSystem : IDisposable
     private readonly float[] _vehicleGain;
     private readonly float[] _vehiclePan;
     private readonly int[] _vehicleVoiceId;
-    private readonly SoundDefinition?[] _vehicleSound;
+    private readonly string?[] _vehiclePath;
     private readonly IAudioVoice?[] _oneShotVoices;
     private readonly float[] _oneShotGain;
     private readonly float[] _oneShotTarget;
@@ -29,6 +29,9 @@ internal sealed class AudioSystem : IDisposable
     private readonly IAudioVoice? _musicVoice;
     private readonly bool[] _failedAmbient = new bool[3];
     private readonly HashSet<AudioCue> _failedCues = [];
+    private readonly int[] _lastAmbientVariant = [-1, -1, -1];
+    private readonly Random _random;
+    private readonly uint _variantSalt;
 
     private MusicPlaylist? _playlist;
     private AmbientMap? _ambients;
@@ -36,6 +39,9 @@ internal sealed class AudioSystem : IDisposable
     private int _ambientCurrent = -1;
     private int _ambientNext = -1;
     private float _ambientFade = 1f;
+    private float _ambientFadeSeconds = AmbientFadeSeconds;
+    private float _ambientVariantTimer;
+    private float _vehiclePauseGain = 1f;
     private float _ambientTimer;
     private double _musicTimer;
     private string? _musicTrack;
@@ -46,17 +52,23 @@ internal sealed class AudioSystem : IDisposable
     private double _averageUpdateMilliseconds;
     private int _activeVoices;
 
-    internal AudioSystem(IAudioBackend backend, AudioDefinition? definition, PlayerSettings settings)
+    /// <param name="randomSeed">
+    /// Seed for picking sound variants; null uses a fresh one. Audio is presentation only, so this
+    /// generator is never the simulation's.
+    /// </param>
+    internal AudioSystem(IAudioBackend backend, AudioDefinition? definition, PlayerSettings settings, int? randomSeed = null)
     {
         _backend = backend;
         _definition = definition;
+        _random = randomSeed is { } seed ? new Random(seed) : new Random();
+        _variantSalt = (uint)_random.Next();
         if (definition is null)
         {
             _vehicleVoices = [];
             _vehicleGain = [];
             _vehiclePan = [];
             _vehicleVoiceId = [];
-            _vehicleSound = [];
+            _vehiclePath = [];
             _oneShotVoices = [];
             _oneShotGain = [];
             _oneShotTarget = [];
@@ -70,7 +82,7 @@ internal sealed class AudioSystem : IDisposable
         _vehicleGain = new float[definition.VoiceBudget];
         _vehiclePan = new float[definition.VoiceBudget];
         _vehicleVoiceId = new int[definition.VoiceBudget];
-        _vehicleSound = new SoundDefinition?[definition.VoiceBudget];
+        _vehiclePath = new string?[definition.VoiceBudget];
         for (var i = 0; i < _vehicleVoices.Length; i++)
         {
             _vehicleVoices[i] = backend.CreateVoice(AudioBus.Effects);
@@ -230,7 +242,7 @@ internal sealed class AudioSystem : IDisposable
         var start = Stopwatch.GetTimestamp();
         var delta = float.IsFinite(scene.DeltaSeconds) ? Math.Clamp(scene.DeltaSeconds, 0f, 0.1f) : 0f;
         _mixer.UpdateVehicles(scene);
-        UpdateVehicles(delta, scene.RoadVehicles, scene.Trains);
+        UpdateVehicles(delta, scene.Paused, scene.RoadVehicles, scene.Trains);
         UpdateOneShots(delta);
         UpdateAmbience(scene, delta);
         UpdateMusic(delta);
@@ -286,12 +298,23 @@ internal sealed class AudioSystem : IDisposable
         voice.SetPitch(1f);
     }
 
-    private void UpdateVehicles(float delta, Talt.Core.Vehicles.RoadVehicleSystem? vehicles, ReadOnlySpan<TrainAudioSource> trains)
+    private void UpdateVehicles(float delta, bool paused, Talt.Core.Vehicles.RoadVehicleSystem? vehicles, ReadOnlySpan<TrainAudioSource> trains)
     {
         if (_mixer is null || _definition is null || _vehicleSoundFailed)
         {
             return;
         }
+
+        // Pausing fades every vehicle out together and then stops the voices; resuming starts them
+        // again from silence and fades them back in.
+        _vehiclePauseGain = MoveTowards(_vehiclePauseGain, paused ? 0f : 1f, delta / _definition.Vehicle.PauseFadeSeconds);
+        if (paused && _vehiclePauseGain <= 0f)
+        {
+            StopVehicleVoices();
+            return;
+        }
+
+        var pauseGain = _vehiclePauseGain;
 
         const float FadeInSeconds = 0.03f;
         const float FadeOutSeconds = 0.08f;
@@ -311,7 +334,7 @@ internal sealed class AudioSystem : IDisposable
                 if (voice.IsPlaying)
                 {
                     _vehicleGain[i] = MathF.Max(0f, _vehicleGain[i] - (delta / FadeOutSeconds));
-                    voice.SetVolume(_vehicleGain[i]);
+                    voice.SetVolume(_vehicleGain[i] * pauseGain);
                     if (_vehicleGain[i] <= 0f)
                     {
                         voice.Stop();
@@ -326,12 +349,13 @@ internal sealed class AudioSystem : IDisposable
                 continue;
             }
 
-            if (_vehicleVoiceId[i] != slot.VehicleId || _vehicleSound[i] != engine)
+            var path = engine.Variant(VariantFor(slot.VehicleId, engine.FullPaths.Length));
+            if (_vehicleVoiceId[i] != slot.VehicleId || !ReferenceEquals(_vehiclePath[i], path))
             {
                 if (voice.IsPlaying)
                 {
                     _vehicleGain[i] = MathF.Max(0f, _vehicleGain[i] - (delta / FadeOutSeconds));
-                    voice.SetVolume(_vehicleGain[i]);
+                    voice.SetVolume(_vehicleGain[i] * pauseGain);
                     if (_vehicleGain[i] > 0f)
                     {
                         continue;
@@ -340,8 +364,14 @@ internal sealed class AudioSystem : IDisposable
                     voice.Stop();
                 }
 
+                if (paused)
+                {
+                    _vehicleVoiceId[i] = -1;
+                    continue;
+                }
+
                 voice.SetVolume(0f);
-                if (!voice.Play(engine.FullPath, true, true))
+                if (!voice.Play(path, true, true))
                 {
                     _vehicleSoundFailed = true;
                     Console.Error.WriteLine($"Audio: could not play the engine sound '{engine.File}'. Vehicles will stay silent.");
@@ -349,16 +379,31 @@ internal sealed class AudioSystem : IDisposable
                 }
 
                 _vehicleVoiceId[i] = slot.VehicleId;
-                _vehicleSound[i] = engine;
+                _vehiclePath[i] = path;
                 _vehicleGain[i] = 0f;
                 _vehiclePan[i] = slot.Pan;
             }
 
             _vehicleGain[i] = MathF.Min(slot.Gain, _vehicleGain[i] + (MathF.Max(slot.Gain, 0.0001f) * delta / FadeInSeconds) + 0.0001f);
             _vehiclePan[i] = MoveTowards(_vehiclePan[i], slot.Pan, delta / 0.05f);
-            voice.SetVolume(_vehicleGain[i]);
+            voice.SetVolume(_vehicleGain[i] * pauseGain);
             voice.SetPan(_vehiclePan[i]);
             voice.SetPitch(1f + (((slot.VehicleId & int.MaxValue) % 7) * 0.015f));
+        }
+    }
+
+    private void StopVehicleVoices()
+    {
+        for (var i = 0; i < _vehicleVoices.Length; i++)
+        {
+            if (_vehicleVoices[i]?.IsPlaying == true)
+            {
+                _vehicleVoices[i]!.Stop();
+            }
+
+            _vehicleVoiceId[i] = -1;
+            _vehiclePath[i] = null;
+            _vehicleGain[i] = 0f;
         }
     }
 
@@ -450,6 +495,12 @@ internal sealed class AudioSystem : IDisposable
         }
 
         var sound = _definition.AmbientBed(_ambientEnvironment);
+        _ambientVariantTimer += delta;
+        if (_ambientNext < 0 && sound.FullPaths.Length > 1 && _ambientVariantTimer >= _definition.AmbientVariantSeconds)
+        {
+            StartAmbient(_ambientEnvironment, _definition.AmbientVariantFadeSeconds);
+        }
+
         var vehicle = _definition.Vehicle;
         var zoom = Math.Clamp(vehicle.ZoomReference / MathF.Max(scene.CameraDistance, 1f), vehicle.MinZoomGain, 1f);
         var target = sound.Gain * zoom;
@@ -459,7 +510,7 @@ internal sealed class AudioSystem : IDisposable
             return;
         }
 
-        _ambientFade = Math.Min(1f, _ambientFade + (delta / AmbientFadeSeconds));
+        _ambientFade = Math.Min(1f, _ambientFade + (delta / _ambientFadeSeconds));
         _ambientVoices[_ambientCurrent]?.SetVolume(target * (1f - _ambientFade));
         _ambientVoices[_ambientNext]?.SetVolume(target * _ambientFade);
         if (_ambientFade >= 1f)
@@ -486,7 +537,7 @@ internal sealed class AudioSystem : IDisposable
         }
     }
 
-    private void StartAmbient(AudioEnvironment environment)
+    private void StartAmbient(AudioEnvironment environment, float fadeSeconds = AmbientFadeSeconds)
     {
         if (_definition is null || _ambientVoices.Length == 0 || _failedAmbient[(int)environment])
         {
@@ -501,8 +552,9 @@ internal sealed class AudioSystem : IDisposable
         }
 
         var sound = _definition.AmbientBed(environment);
+        var variant = NextAmbientVariant(environment, sound.FullPaths.Length);
         voice.SetVolume(0f);
-        if (!voice.Play(sound.FullPath, true, true))
+        if (!voice.Play(sound.Variant(variant), true, true))
         {
             _failedAmbient[(int)environment] = true;
             Console.Error.WriteLine($"Audio: could not play the {environment} ambience. Continuing without it.");
@@ -510,6 +562,9 @@ internal sealed class AudioSystem : IDisposable
         }
 
         _ambientEnvironment = environment;
+        _lastAmbientVariant[(int)environment] = variant;
+        _ambientVariantTimer = 0f;
+        _ambientFadeSeconds = fadeSeconds;
         voice.SetPan(0f);
         voice.SetPitch(1f);
         if (_ambientCurrent < 0)
@@ -525,6 +580,39 @@ internal sealed class AudioSystem : IDisposable
             _ambientFade = 0f;
             voice.SetVolume(0f);
         }
+    }
+
+    /// <summary>
+    /// The variant a vehicle plays: random per game, but the same vehicle always gets the same one,
+    /// so it does not change sound when its voice is reassigned. Allocation-free.
+    /// </summary>
+    private int VariantFor(int key, int count)
+    {
+        if (count <= 1)
+        {
+            return 0;
+        }
+
+        var hash = unchecked((uint)key ^ _variantSalt);
+        hash ^= hash >> 16;
+        hash = unchecked(hash * 0x7FEB352Du);
+        hash ^= hash >> 15;
+        hash = unchecked(hash * 0x846CA68Bu);
+        hash ^= hash >> 16;
+        return (int)(hash % (uint)count);
+    }
+
+    /// <summary>A random ambient variant, never the one this environment played last.</summary>
+    private int NextAmbientVariant(AudioEnvironment environment, int count)
+    {
+        if (count <= 1)
+        {
+            return 0;
+        }
+
+        var last = _lastAmbientVariant[(int)environment];
+        var pick = _random.Next(last < 0 ? count : count - 1);
+        return last >= 0 && pick >= last ? pick + 1 : pick;
     }
 
     private void StartMusic()

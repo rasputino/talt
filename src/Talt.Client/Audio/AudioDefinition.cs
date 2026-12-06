@@ -9,6 +9,12 @@ internal sealed class SoundDefinition
     /// <summary>Path relative to the audio root, using forward slashes in the data file.</summary>
     public string File { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Alternative recordings of the same sound, used instead of <see cref="File"/>: the audio system
+    /// picks one at random (a vehicle keeps its pick; ambience alternates between them).
+    /// </summary>
+    public string[]? Files { get; set; }
+
     [JsonConverter(typeof(JsonStringEnumConverter<AudioBus>))]
     public AudioBus Bus { get; set; } = AudioBus.Effects;
 
@@ -22,9 +28,21 @@ internal sealed class SoundDefinition
 
     public bool Stream { get; set; }
 
-    /// <summary>Absolute path filled in while validating the data file.</summary>
+    /// <summary>Absolute path of the first (or only) file, filled in while validating the data file.</summary>
     [JsonIgnore]
     public string FullPath { get; set; } = string.Empty;
+
+    /// <summary>Absolute paths of every variant (one entry when only <see cref="File"/> is set).</summary>
+    [JsonIgnore]
+    public string[] FullPaths { get; set; } = [];
+
+    /// <summary>The relative paths this sound plays, in data order.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<string> AllFiles => Files is { Length: > 0 } ? Files : [File];
+
+    /// <summary>The absolute path of one variant; any index is folded into range.</summary>
+    public string Variant(int index) =>
+        FullPaths.Length == 0 ? FullPath : FullPaths[(int)((uint)index % (uint)FullPaths.Length)];
 }
 
 /// <summary>The streamed music playlist definition (data-model.md MusicDefinition).</summary>
@@ -55,6 +73,9 @@ internal sealed class VehicleMixDefinition
     public float BehindGain { get; set; } = 0.65f;
 
     public float PanWidth { get; set; } = 0.8f;
+
+    /// <summary>How long vehicle sounds take to fade out when the game pauses and back in when it resumes.</summary>
+    public float PauseFadeSeconds { get; set; } = 0.6f;
 }
 
 /// <summary>
@@ -80,6 +101,12 @@ internal sealed class AudioDefinition
     public float MaxVehicleDistanceTiles { get; set; } = 220f;
 
     public float HysteresisTiles { get; set; } = 4f;
+
+    /// <summary>How long one recording of an ambient bed plays before it crossfades to another of its variants.</summary>
+    public float AmbientVariantSeconds { get; set; } = 90f;
+
+    /// <summary>Length of the crossfade between two variants of the same ambient bed.</summary>
+    public float AmbientVariantFadeSeconds { get; set; } = 6f;
 
     public Dictionary<string, SoundDefinition> Cues { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
@@ -161,6 +188,10 @@ internal sealed class AudioDefinition
         {
             throw Invalid("hysteresisTiles must be between 0 and 20");
         }
+
+        Require(AmbientVariantSeconds is >= 10 and <= 3600, "ambientVariantSeconds must be between 10 and 3600");
+        Require(AmbientVariantFadeSeconds is >= 0.5f and <= 30 && AmbientVariantFadeSeconds < AmbientVariantSeconds,
+            "ambientVariantFadeSeconds must be between 0.5 and 30 and shorter than ambientVariantSeconds");
 
         if (Cues is null || Ambient is null || Engines is null)
         {
@@ -282,6 +313,7 @@ internal sealed class AudioDefinition
         Require(vehicle.MinZoomGain is >= 0 and <= 1, "vehicle.minZoomGain must be between 0 and 1");
         Require(vehicle.BehindGain is >= 0 and <= 1, "vehicle.behindGain must be between 0 and 1");
         Require(vehicle.PanWidth is >= 0 and <= 1, "vehicle.panWidth must be between 0 and 1");
+        Require(vehicle.PauseFadeSeconds is >= 0.05f and <= 5, "vehicle.pauseFadeSeconds must be between 0.05 and 5");
     }
 
     private void ValidateMusic(MusicDefinition music, Func<string, bool> fileExists)
@@ -306,25 +338,42 @@ internal sealed class AudioDefinition
         Require(sound.Bus != AudioBus.Master, $"{field}.bus must not be master");
         Require(sound.Gain is >= 0 and <= 2, $"{field}.gain must be between 0 and 2");
         Require(sound.Priority is >= 0 and <= 100, $"{field}.priority must be between 0 and 100");
-        sound.FullPath = Resolve(sound.File, field, fileExists);
+        if (sound.Files is null || sound.Files.Length == 0)
+        {
+            sound.FullPath = Resolve(sound.File, field, fileExists);
+            sound.FullPaths = [sound.FullPath];
+            return;
+        }
+
+        Require(string.IsNullOrEmpty(sound.File), $"{field} must set either file or files, not both");
+        Require(!sound.Files.Any(f => f is null), $"{field}.files must not contain null");
+        Require(sound.Files.Distinct(StringComparer.Ordinal).Count() == sound.Files.Length, $"{field}.files must not repeat a file");
+        sound.FullPaths = new string[sound.Files.Length];
+        for (var i = 0; i < sound.Files.Length; i++)
+        {
+            sound.FullPaths[i] = Resolve(sound.Files[i], $"{field}.files[{i.ToString(CultureInfo.InvariantCulture)}]", fileExists);
+        }
+
+        sound.FullPath = sound.FullPaths[0];
     }
 
     private string Resolve(string file, string field, Func<string, bool> fileExists)
     {
+        var name = field.EndsWith(']') ? field : $"{field}.file";
         if (string.IsNullOrWhiteSpace(file))
         {
-            throw Invalid($"{field}.file must not be empty");
+            throw Invalid($"{name} must not be empty");
         }
 
         if (Path.IsPathRooted(file) || file.Split('/').Any(part => part == ".."))
         {
-            throw Invalid($"{field}.file must be a relative path without '..'");
+            throw Invalid($"{name} must be a relative path without '..'");
         }
 
         var full = Path.Combine(AudioRoot, file.Replace('/', Path.DirectorySeparatorChar));
         if (!fileExists(full))
         {
-            throw Invalid($"{field}.file '{file}' does not exist under 'audio/'");
+            throw Invalid($"{name} '{file}' does not exist under 'audio/'");
         }
 
         return full;

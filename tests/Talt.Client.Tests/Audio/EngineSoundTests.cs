@@ -32,7 +32,7 @@ public class EngineSoundTests
         Assert.NotEqual(Sound(rail, "loco-ironhorse"), Sound(rail, "loco-meridian"));
         Assert.NotEqual(Sound(rail, "loco-meridian"), Sound(rail, "loco-aurora"));
         Assert.NotEqual(Sound(rail, "loco-meridian"), Sound(rail, "railcar-swift"));
-        Assert.All(definition.Engines.Values, e => Assert.StartsWith("effects/engine-", e.File, StringComparison.Ordinal));
+        Assert.All(definition.Engines.Values.SelectMany(e => e.AllFiles), f => Assert.StartsWith("effects/engine-", f, StringComparison.Ordinal));
     }
 
     [Fact]

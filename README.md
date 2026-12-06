@@ -273,7 +273,19 @@ Copyright © 2026 Pablo León Manzano. All rights reserved.
   The game falls back to silence when no output device is available.
 - [EggEncoder](https://github.com/eggspot/EggEncoder) (FLAC encoding for the asset generator only,
   not shipped with the game), MIT.
-- **Original audio assets**: every WAV and FLAC under `src/Talt.Client/Assets/Audio` was composed
-  and synthesized for TALT by `tools/audio/generate-audio.cs`; no samples, loops or melodies come
-  from another game or library. They are covered by the project licence and can be regenerated
-  deterministically with `dotnet run tools/audio/generate-audio.cs`.
+- [NumPy](https://numpy.org) and [SciPy](https://scipy.org) (BSD-3-Clause),
+  [python-soundfile](https://github.com/bastibe/python-soundfile) (BSD-3-Clause, bundling
+  libsndfile, LGPL-2.1) and [python-soxr](https://github.com/dofuuz/python-soxr) (LGPL-2.1): the
+  recording import script only, not shipped with the game.
+- **Original audio assets**: the interface and construction sounds (`effects/*.wav`) and the music
+  were composed and synthesized for TALT by `tools/audio/generate-audio.cs`; no samples, loops or
+  melodies come from another game or library. They are covered by the project licence and can be
+  regenerated deterministically with `dotnet run tools/audio/generate-audio.cs`.
+- **Recorded engine and ambient sounds** (`effects/engine-*.flac`, `ambient/*.flac`): excerpts of
+  field recordings published on [Freesound](https://freesound.org) under
+  [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (public domain; no attribution
+  required, recordists credited in the game anyway). Each source, its author and its Freesound page
+  are listed in `tools/audio/recordings.json` and shown in the credits screen
+  (`Audio/Data/sound-credits.json`). `tools/audio/import_recordings.py` turns the downloaded
+  recordings into seamless loops (see its header for the steps and `tools/audio/requirements.txt`
+  for its dev-only Python packages).

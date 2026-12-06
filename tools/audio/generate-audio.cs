@@ -1,35 +1,22 @@
 #:package EggEncoder@4.114.5
 #:property ManagePackageVersionsCentrally=false
 
-// Generates every original sound and music track shipped with TALT (feature 019; the per-model engine
-// loops were added after feature 016's review so vehicle models sound different).
+// Generates the synthesized interface cues and music shipped with TALT (feature 019). Engine loops and
+// ambient beds are field recordings instead: see tools/audio/import_recordings.py and recordings.json.
 // Run from the repository root: dotnet run tools/audio/generate-audio.cs
-// The output is deterministic; the WAV/OGG files are committed so the game does not need this tool.
+// The output is deterministic; the WAV/FLAC files are committed so the game does not need this tool.
 
 using EggEncoder.Codecs.Flac;
 
 const int SampleRate = 44100;
 var root = Path.Combine(Directory.GetCurrentDirectory(), "src", "Talt.Client", "Assets", "Audio");
 Directory.CreateDirectory(Path.Combine(root, "effects"));
-Directory.CreateDirectory(Path.Combine(root, "ambient"));
 Directory.CreateDirectory(Path.Combine(root, "music"));
 
 WriteWav(Path.Combine(root, "effects", "interface-click.wav"), Click());
 WriteWav(Path.Combine(root, "effects", "command-applied.wav"), Applied());
 WriteWav(Path.Combine(root, "effects", "command-rejected.wav"), Rejected());
 WriteWav(Path.Combine(root, "effects", "construction.wav"), Construction());
-WriteFlac(Path.Combine(root, "effects", "vehicle-engine.flac"), Engine());
-WriteFlac(Path.Combine(root, "effects", "engine-road-petrol.flac"), RoadPetrol());
-WriteFlac(Path.Combine(root, "effects", "engine-road-diesel.flac"), RoadDiesel());
-WriteFlac(Path.Combine(root, "effects", "engine-road-heavy.flac"), RoadHeavy());
-WriteFlac(Path.Combine(root, "effects", "engine-road-electric.flac"), RoadElectric());
-WriteFlac(Path.Combine(root, "effects", "engine-rail-steam.flac"), RailSteam());
-WriteFlac(Path.Combine(root, "effects", "engine-rail-diesel.flac"), RailDiesel());
-WriteFlac(Path.Combine(root, "effects", "engine-rail-electric.flac"), RailElectric());
-WriteFlac(Path.Combine(root, "effects", "engine-railcar-diesel.flac"), RailcarDiesel());
-WriteFlac(Path.Combine(root, "ambient", "country.flac"), Country());
-WriteFlac(Path.Combine(root, "ambient", "water.flac"), Water());
-WriteFlac(Path.Combine(root, "ambient", "town.flac"), Town());
 WriteFlac(Path.Combine(root, "music", "open-road.flac"), OpenRoad());
 WriteFlac(Path.Combine(root, "music", "daybreak.flac"), Daybreak());
 Console.WriteLine($"Audio assets written to {root}");
@@ -131,336 +118,305 @@ static void Hat(float[][] buffer, double start, float amplitude)
     }
 }
 
+// ---- Interface and construction cues ----------------------------------------------------------
+// Each cue is built from short physical layers (transients, damped resonances, filtered noise),
+// faded at the tail and peak-normalized.
+
 static float[][] Click()
 {
-    var buffer = Stereo(Samples(0.06));
-    Note(buffer, 0, 0.05, 96, 0.25f, Sine, 0f, attack: 0.001, release: 0.05);
-    NoiseNote(buffer, 0, 0.015, 0.04f, 0f, 11, 0.4f);
-    Normalize(buffer, 0.7f);
-    return buffer;
+    // A short, clean mechanical tick: a bright contact transient over a tiny damped resonance.
+    var rng = new Rand(0xC11C0001u);
+    var clip = Clip(0.045);
+    var contact = Clip(0.045);
+    Burst(contact, 0, 1f, 0.1, 1.0, rng);
+    Filter(contact, false, Biquad.BandPass(3600f, 1.4f));
+    Normalize([contact], 0.6f);
+    Mix(clip, contact, 1f);
+    Ping(clip, 0, 1850f, 0.35f, 8);
+    Ping(clip, 0, 4400f, 0.12f, 3);
+    var buffer = Stereo(clip.Length);
+    PlaceStereo(buffer, clip, 0, 1f, 0f, wrap: false);
+    return Cue(buffer, 0.7f, "interface-click");
 }
 
 static float[][] Applied()
 {
+    // Two soft wooden-mallet notes rising a fourth: a short, warm "done".
     var buffer = Stereo(Samples(0.5));
-    Note(buffer, 0.00, 0.22, 84, 0.20f, Sine, -0.15f, attack: 0.005, release: 0.20);
-    Note(buffer, 0.09, 0.35, 91, 0.20f, Sine, 0.15f, attack: 0.005, release: 0.30);
-    Note(buffer, 0.09, 0.35, 96, 0.08f, Triangle, 0.15f, attack: 0.005, release: 0.30);
-    Normalize(buffer, 0.65f);
-    return buffer;
+    PlaceStereo(buffer, Mallet(79, 1f), 0, 1f, -0.15f, wrap: false);
+    PlaceStereo(buffer, Mallet(84, 0.9f), Samples(0.085), 1f, 0.15f, wrap: false);
+    return Cue(buffer, 0.65f, "command-applied");
 }
 
 static float[][] Rejected()
 {
-    var buffer = Stereo(Samples(0.45));
-    Note(buffer, 0.00, 0.20, 54, 0.20f, Triangle, -0.1f, attack: 0.005, release: 0.12);
-    Note(buffer, 0.12, 0.28, 49, 0.20f, Triangle, 0.1f, attack: 0.005, release: 0.20);
-    NoiseNote(buffer, 0.00, 0.30, 0.03f, 0f, 23, 0.08f);
-    Normalize(buffer, 0.6f);
-    return buffer;
+    // Two muted, slightly sagging low knocks falling a fourth: "no".
+    var buffer = Stereo(Samples(0.4));
+    PlaceStereo(buffer, MutedKnock(55, 1f), 0, 1f, -0.1f, wrap: false);
+    PlaceStereo(buffer, MutedKnock(50, 0.95f), Samples(0.12), 1f, 0.1f, wrap: false);
+    NoiseNote(buffer, 0.0, 0.05, 0.04f, 0f, 23, 0.15f);
+    return Cue(buffer, 0.6f, "command-rejected");
 }
 
 static float[][] Construction()
 {
-    var buffer = Stereo(Samples(0.4));
-    Note(buffer, 0.00, 0.30, 36, 0.28f, Sine, 0f, attack: 0.002, release: 0.25);
-    Note(buffer, 0.00, 0.18, 43, 0.10f, Triangle, 0f, attack: 0.002, release: 0.15);
-    NoiseNote(buffer, 0.02, 0.28, 0.09f, -0.2f, 37, 0.12f);
-    NoiseNote(buffer, 0.08, 0.20, 0.05f, 0.25f, 41, 0.20f);
-    Normalize(buffer, 0.7f);
-    return buffer;
-}
+    // A load set down on earth, gravel settling and two hammer blows on steel, with a short
+    // outdoor slap-back.
+    var rng = new Rand(0xB01D0001u);
+    var buffer = Stereo(Samples(1.2));
 
-static float[][] Engine()
-{
-    var buffer = Stereo(Samples(2.0));
-    var length = buffer[0].Length;
-    var lcg = 0x12345678u;
-    for (var i = 0; i < length; i++)
+    var thud = Clip(0.6);
+    Thump(thud, 0, 120f, 42f, 1f, 110);
+    var earth = Clip(0.6);
+    Burst(earth, 0, 0.9f, 2, 60, rng);
+    Filter(earth, false, Biquad.LowPass(420f, 0.8f));
+    Normalize([earth], 0.7f);
+    Mix(thud, earth, 1f);
+    PlaceStereo(buffer, thud, 0, 1f, -0.05f, wrap: false);
+
+    for (var grain = 0; grain < 55; grain++)
     {
-        var t = i / (float)SampleRate;
-        var modulation = 0.85f + (0.15f * MathF.Sin(t * MathF.Tau * 7f));
-        var value = MathF.Sin(t * MathF.Tau * 55f) * 0.20f
-            + MathF.Sin(t * MathF.Tau * 110f) * 0.10f
-            + MathF.Sin(t * MathF.Tau * 165f) * 0.05f
-            + MathF.Sin(t * MathF.Tau * 220f) * 0.03f;
-        lcg = (lcg * 1664525u) + 1013904223u;
-        var noise = (((lcg >> 8) & 0xFFFF) / 32768f - 1f) * 0.015f;
-        value = (value * modulation) + noise;
-        buffer[0][i] = value;
-        buffer[1][i] = value * 0.92f;
+        var at = 0.015 + (0.62 * Math.Pow(rng.Next01(), 1.8));
+        var clip = Clip(0.04);
+        Burst(clip, 0, 1f, 0.2, rng.Range(1.5f, 6f), rng);
+        Filter(clip, false, Biquad.BandPass(rng.Range(1800f, 4500f), 1.0f));
+        Normalize([clip], rng.Range(0.3f, 1f) * (float)(1.0 - (at / 0.75)));
+        PlaceStereo(buffer, clip, Samples(at), 0.4f, rng.Range(-0.6f, 0.6f), wrap: false);
     }
 
-    buffer = CrossfadeLoop(buffer, SampleRate);
-    Normalize(buffer, 0.6f);
-    return buffer;
-}
-
-// Per-model engine loops. Each is 3 s before the 1 s loop cross-fade, so rhythms that repeat every
-// 0.5 s (chuffs, rail joints) line up on both sides of the seam.
-static float[][] RoadPetrol()
-{
-    // A small early petrol engine: a quick, slightly uneven putter with a bright top.
-    var buffer = Hum(3.0, 38f, [0.20f, 0.14f, 0.09f, 0.06f, 0.03f], wobbleHz: 9f, wobble: 0.25f, noise: 0.03f, lowpass: 0.25f, seed: 0x5EED0001u);
-    Pulses(buffer, 3.0, 19.0, 0.012, 0.05f, 0.35f, 0x5EED0011u);
-    return Finish(buffer, 0.6f);
-}
-
-static float[][] RoadDiesel()
-{
-    // A mid-century diesel bus: a lower rumble with the knock of each combustion stroke.
-    var buffer = Hum(3.0, 46f, [0.22f, 0.12f, 0.07f, 0.03f], wobbleHz: 4f, wobble: 0.12f, noise: 0.02f, lowpass: 0.12f, seed: 0x5EED0002u);
-    Pulses(buffer, 3.0, 23.0, 0.008, 0.07f, 0.20f, 0x5EED0012u);
-    return Finish(buffer, 0.6f);
-}
-
-static float[][] RoadHeavy()
-{
-    // A heavy truck: a deep, strong-harmonic diesel and a faint turbo whine.
-    var buffer = Hum(3.0, 31f, [0.26f, 0.18f, 0.12f, 0.08f, 0.05f, 0.03f], wobbleHz: 3f, wobble: 0.10f, noise: 0.025f, lowpass: 0.08f, seed: 0x5EED0003u);
-    Tone(buffer, 1760f, 0.012f, 0.4f);
-    Pulses(buffer, 3.0, 15.5, 0.010, 0.05f, 0.12f, 0x5EED0013u);
-    return Finish(buffer, 0.62f);
-}
-
-static float[][] RoadElectric()
-{
-    // An electric bus: a soft motor whine over tyre noise, almost no throb.
-    var buffer = Hum(3.0, 420f, [0.05f, 0.025f, 0.01f], wobbleHz: 0.5f, wobble: 0.04f, noise: 0.06f, lowpass: 0.04f, seed: 0x5EED0004u);
-    Tone(buffer, 100f, 0.03f, 0.6f);
-    return Finish(buffer, 0.5f);
-}
-
-static float[][] RailSteam()
-{
-    // A steam locomotive: four exhaust chuffs a second over a low firebox roar and rail joints.
-    var buffer = Hum(3.0, 24f, [0.06f, 0.03f], wobbleHz: 0.5f, wobble: 0.05f, noise: 0.05f, lowpass: 0.02f, seed: 0x5EED0005u);
-    for (var chuff = 0; chuff < 12; chuff++)
+    (double At, float Gain, float Pitch)[] blows = [(0.30, 0.55f, 1f), (0.58, 0.42f, 0.985f)];
+    foreach (var (at, gain, pitch) in blows)
     {
-        var accent = chuff % 4 == 0 ? 0.34f : 0.24f;
-        NoiseNote(buffer, chuff * 0.25, 0.16, accent, chuff % 2 == 0 ? -0.08f : 0.08f, 500 + (chuff % 4), 0.10f);
+        var hit = Clip(0.6);
+        Strike(hit, 0, 1180f * pitch, gain, [(1f, 1f, 190f), (2.76f, 0.55f, 110f), (5.40f, 0.3f, 60f), (8.93f, 0.18f, 30f)]);
+        var contact = Clip(0.01);
+        Burst(contact, 0, gain * 0.8f, 0.05, 0.8, rng);
+        Mix(hit, contact, 1f);
+        PlaceStereo(buffer, hit, Samples(at), 1f, 0.2f, wrap: false);
     }
 
-    RailJoints(buffer, 3.0, 0.05f);
-    return Finish(buffer, 0.62f);
+    AddReverb(buffer, 0.12f, 0.3f, 0.4f, loop: false);
+    return Cue(buffer, 0.8f, "construction");
 }
 
-static float[][] RailDiesel()
+static float[] Mallet(int midi, float amplitude)
 {
-    // A diesel locomotive: a very deep, slow rumble with rail joints.
-    var buffer = Hum(3.0, 27f, [0.25f, 0.16f, 0.11f, 0.07f, 0.04f], wobbleHz: 2f, wobble: 0.10f, noise: 0.03f, lowpass: 0.05f, seed: 0x5EED0006u);
-    RailJoints(buffer, 3.0, 0.07f);
-    return Finish(buffer, 0.62f);
+    var clip = Clip(0.42);
+    var frequency = Frequency(midi);
+    Ping(clip, 0, frequency, amplitude, 140, attackMs: 1.5);
+    Ping(clip, 0, frequency * 3.93f, amplitude * 0.3f, 35, attackMs: 1.5);
+    Ping(clip, 0, frequency * 9.2f, amplitude * 0.1f, 12, attackMs: 1.5);
+    return clip;
 }
 
-static float[][] RailElectric()
+// A muted low knock whose pitch sags a little as it dies away.
+static float[] MutedKnock(int midi, float amplitude)
 {
-    // An electric locomotive: transformer hum, a rising traction-motor whine and rolling noise.
-    var buffer = Hum(3.0, 100f, [0.07f, 0.04f, 0.02f], wobbleHz: 0.5f, wobble: 0.03f, noise: 0.06f, lowpass: 0.05f, seed: 0x5EED0007u);
-    Tone(buffer, 660f, 0.03f, 0.5f);
-    Tone(buffer, 990f, 0.012f, 0.7f);
-    RailJoints(buffer, 3.0, 0.07f);
-    return Finish(buffer, 0.55f);
+    var clip = Clip(0.28);
+    var frequency = Frequency(midi);
+    var attack = Samples(0.002);
+    var tau = 0.07f * SampleRate;
+    var phase = 0f;
+    for (var i = 0; i < clip.Length; i++)
+    {
+        phase += frequency * (1f - (0.05f * i / clip.Length)) / SampleRate;
+        var envelope = MathF.Min(1f, i / (float)attack) * MathF.Exp(-i / tau);
+        var wave = MathF.Sin(MathF.Tau * phase) + (0.3f * MathF.Sin(MathF.Tau * 3f * phase)) + (0.12f * MathF.Sin(MathF.Tau * 5f * phase));
+        clip[i] = wave * envelope * amplitude;
+    }
+
+    Filter(clip, false, Biquad.LowPass(1800f, 0.7f));
+    return clip;
 }
 
-static float[][] RailcarDiesel()
+static float[] Clip(double seconds) => new float[Math.Max(1, Samples(seconds))];
+
+static int WrapIndex(int index, int length)
 {
-    // A diesel railcar: an underfloor engine, lighter and higher than a locomotive, with rail joints.
-    var buffer = Hum(3.0, 41f, [0.18f, 0.12f, 0.08f, 0.04f], wobbleHz: 5f, wobble: 0.12f, noise: 0.03f, lowpass: 0.08f, seed: 0x5EED0008u);
-    Pulses(buffer, 3.0, 20.5, 0.008, 0.04f, 0.15f, 0x5EED0018u);
-    RailJoints(buffer, 3.0, 0.06f);
-    return Finish(buffer, 0.6f);
+    index %= length;
+    return index < 0 ? index + length : index;
 }
 
-// A harmonic engine tone with a slow amplitude wobble and filtered noise.
-static float[][] Hum(double seconds, float fundamental, float[] harmonics, float wobbleHz, float wobble, float noise, float lowpass, uint seed)
+static void Mix(float[] target, float[] source, float gain)
 {
-    var buffer = Stereo(Samples(seconds));
-    var length = buffer[0].Length;
-    var state = seed;
-    var filtered = 0f;
+    var length = Math.Min(target.Length, source.Length);
     for (var i = 0; i < length; i++)
     {
-        var t = i / (float)SampleRate;
-        var value = 0f;
-        for (var h = 0; h < harmonics.Length; h++)
+        target[i] += source[i] * gain;
+    }
+}
+
+// Adds a mono clip into a stereo buffer with an equal-power pan, wrapping past the end for loops.
+static void PlaceStereo(float[][] target, float[] clip, int start, float gain, float pan, bool wrap = true)
+{
+    var length = target[0].Length;
+    var left = MathF.Sqrt(0.5f * (1f - pan)) * gain;
+    var right = MathF.Sqrt(0.5f * (1f + pan)) * gain;
+    for (var i = 0; i < clip.Length; i++)
+    {
+        var index = start + i;
+        if (wrap)
         {
-            value += MathF.Sin(t * MathF.Tau * fundamental * (h + 1)) * harmonics[h];
+            index = WrapIndex(index, length);
+        }
+        else if ((uint)index >= (uint)length)
+        {
+            continue;
         }
 
-        var modulation = 1f - wobble + (wobble * MathF.Sin(t * MathF.Tau * wobbleHz));
-        state = (state * 1664525u) + 1013904223u;
-        var white = ((state >> 8) & 0xFFFF) / 32768f - 1f;
-        filtered += (white - filtered) * lowpass;
-        value = (value * modulation) + (filtered * noise / MathF.Sqrt(lowpass));
-        buffer[0][i] = value;
-        buffer[1][i] = value * 0.93f;
-    }
-
-    return buffer;
-}
-
-// A steady sine partial with a slow shimmer, for whines and hums.
-static void Tone(float[][] buffer, float frequency, float amplitude, float shimmerHz)
-{
-    var length = buffer[0].Length;
-    for (var i = 0; i < length; i++)
-    {
-        var t = i / (float)SampleRate;
-        var value = MathF.Sin(t * MathF.Tau * frequency) * amplitude * (0.8f + (0.2f * MathF.Sin(t * MathF.Tau * shimmerHz)));
-        buffer[0][i] += value;
-        buffer[1][i] += value;
+        target[0][index] += clip[i] * left;
+        target[1][index] += clip[i] * right;
     }
 }
 
-// Short noise knocks at a fixed rate, each a little different (combustion strokes).
-static void Pulses(float[][] buffer, double seconds, double rate, double duration, float amplitude, float lowpass, uint seed)
+// Runs a filter chain over the data; for a loop it runs twice so the state at the seam matches.
+static void Filter(float[] data, bool loop, params Biquad[] chain)
 {
-    var count = (int)(seconds * rate);
-    var state = seed;
-    for (var k = 0; k < count; k++)
+    if (loop)
     {
-        state = (state * 1664525u) + 1013904223u;
-        var jitter = (((state >> 8) & 0xFF) / 255f) * 0.3f;
-        NoiseNote(buffer, k / rate, duration, amplitude * (0.85f + jitter), 0f, (int)(seed + (uint)k), lowpass);
-    }
-}
-
-// Two wheel sets crossing a rail joint every half second: "clack-clack".
-static void RailJoints(float[][] buffer, double seconds, float amplitude)
-{
-    for (var joint = 0; joint < (int)(seconds * 2); joint++)
-    {
-        var start = joint * 0.5;
-        NoiseNote(buffer, start, 0.03, amplitude, -0.1f, 900 + (joint % 2), 0.35f);
-        NoiseNote(buffer, start + 0.11, 0.03, amplitude * 0.8f, 0.1f, 910 + (joint % 2), 0.35f);
-        Kick(buffer, start, amplitude * 0.6f);
-    }
-}
-
-static float[][] Finish(float[][] buffer, float peak)
-{
-    buffer = CrossfadeLoop(buffer, SampleRate);
-    Normalize(buffer, peak);
-    return buffer;
-}
-
-static float[][] Country()
-{
-    var buffer = Stereo(Samples(8.0));
-    var length = buffer[0].Length;
-    var state = 0x0BADF00Du;
-    var filtered = 0f;
-    for (var i = 0; i < length; i++)
-    {
-        var t = i / (float)SampleRate;
-        state = (state * 1664525u) + 1013904223u;
-        var white = ((state >> 8) & 0xFFFF) / 32768f - 1f;
-        filtered += (white - filtered) * 0.006f;
-        var breeze = 0.05f * (0.6f + (0.4f * MathF.Sin(t * MathF.Tau * 0.12f)));
-        buffer[0][i] = filtered * breeze;
-        buffer[1][i] = filtered * breeze * 0.9f;
-    }
-
-    // Two short original bird calls, panned apart.
-    for (var call = 0; call < 2; call++)
-    {
-        var start = 1.4 + (call * 3.1);
-        for (var note = 0; note < 3; note++)
+        foreach (var sample in data)
         {
-            var first = Samples(start + (note * 0.09));
-            var chirpLength = Samples(0.07);
-            var phase = 0f;
-            for (var i = 0; i < chirpLength; i++)
+            var value = sample;
+            foreach (var filter in chain)
             {
-                var t = i / (float)chirpLength;
-                var frequency = 2400f + (700f * t) + (note * 120f);
-                phase += frequency / SampleRate;
-                var value = MathF.Sin(phase * MathF.Tau) * 0.06f * MathF.Sin(t * MathF.PI);
-                Add(buffer, first + i, value, call == 0 ? -0.35f : 0.4f);
+                value = filter.Process(value);
             }
         }
     }
 
-    buffer = CrossfadeLoop(buffer, SampleRate);
-    Normalize(buffer, 0.55f);
-    return buffer;
+    for (var i = 0; i < data.Length; i++)
+    {
+        var value = data[i];
+        foreach (var filter in chain)
+        {
+            value = filter.Process(value);
+        }
+
+        data[i] = value;
+    }
 }
 
-static float[][] Water()
+// White noise with a short linear attack and an exponential decay.
+static void Burst(float[] clip, int offset, float amplitude, double attackMs, double decayMs, Rand rng)
 {
-    var buffer = Stereo(Samples(8.0));
-    var length = buffer[0].Length;
-    var state = 0x00C0FFEEu;
-    var low = 0f;
-    var band = 0f;
+    var attack = Math.Max(1, Samples(attackMs / 1000.0));
+    var tau = (float)Math.Max(1.0, decayMs / 1000.0 * SampleRate);
+    var length = Math.Min(clip.Length - offset, attack + (int)(tau * 7f));
     for (var i = 0; i < length; i++)
     {
-        var t = i / (float)SampleRate;
-        state = (state * 1664525u) + 1013904223u;
-        var white = ((state >> 8) & 0xFFFF) / 32768f - 1f;
-        low += (white - low) * 0.03f;
-        band += (low - band) * 0.20f;
-        var swell = 0.6f + (0.4f * MathF.Sin(t * MathF.Tau * 0.35f));
-        var value = band * 0.55f * swell;
-        buffer[0][i] = value;
-        buffer[1][i] = value * 0.95f;
+        var envelope = i < attack ? i / (float)attack : MathF.Exp(-(i - attack) / tau);
+        clip[offset + i] += rng.Bipolar() * envelope * amplitude;
     }
+}
 
-    for (var bubble = 0; bubble < 6; bubble++)
+// A damped sine: the basic resonance of anything struck.
+static void Ping(float[] clip, int offset, float frequency, float amplitude, double decayMs, double attackMs = 0.5)
+{
+    var attack = Math.Max(1, Samples(attackMs / 1000.0));
+    var tau = (float)(decayMs / 1000.0 * SampleRate);
+    var length = Math.Min(clip.Length - offset, (int)(tau * 7f));
+    for (var i = 0; i < length; i++)
     {
-        var start = 0.7 + (bubble * 1.15);
-        var first = Samples(start);
-        var bubbleLength = Samples(0.10);
-        var phase = 0f;
-        for (var i = 0; i < bubbleLength; i++)
+        var envelope = MathF.Min(1f, i / (float)attack) * MathF.Exp(-i / tau);
+        clip[offset + i] += MathF.Sin(MathF.Tau * frequency * i / SampleRate) * envelope * amplitude;
+    }
+}
+
+// A struck metal object: inharmonic partials, each with its own decay.
+static void Strike(float[] clip, int offset, float frequency, float amplitude, (float Ratio, float Gain, float DecayMs)[] partials)
+{
+    foreach (var (ratio, gain, decay) in partials)
+    {
+        Ping(clip, offset, frequency * ratio, amplitude * gain, decay);
+    }
+}
+
+// A low impact whose pitch falls: a heavy load landing, a wheel hitting a rail joint.
+static void Thump(float[] clip, int offset, float fromHz, float toHz, float amplitude, double decayMs)
+{
+    var tau = (float)(decayMs / 1000.0 * SampleRate);
+    var attack = Samples(0.001);
+    var length = Math.Min(clip.Length - offset, (int)(tau * 6f));
+    var phase = 0f;
+    for (var i = 0; i < length; i++)
+    {
+        phase += (toHz + ((fromHz - toHz) * MathF.Exp(-i / (tau * 0.5f)))) / SampleRate;
+        var envelope = MathF.Min(1f, i / (float)attack) * MathF.Exp(-i / tau);
+        clip[offset + i] += MathF.Sin(MathF.Tau * phase) * envelope * amplitude;
+    }
+}
+
+// A simple outdoor/street reverb added to a stereo buffer; loops are processed twice so the tail
+// at the end flows into the start.
+static void AddReverb(float[][] buffer, float wet, float size, float damping, bool loop)
+{
+    for (var channel = 0; channel < buffer.Length; channel++)
+    {
+        var reverb = new Reverb(size, damping, channel * 23);
+        var dry = buffer[channel];
+        if (loop)
         {
-            var t = i / (float)bubbleLength;
-            phase += (220f + (140f * t)) / SampleRate;
-            var value = MathF.Sin(phase * MathF.Tau) * 0.025f * MathF.Sin(t * MathF.PI);
-            Add(buffer, first + i, value, (bubble % 2 == 0) ? -0.3f : 0.3f);
+            foreach (var sample in dry)
+            {
+                reverb.Process(sample);
+            }
+        }
+
+        var output = new float[dry.Length];
+        for (var i = 0; i < dry.Length; i++)
+        {
+            output[i] = reverb.Process(dry[i]);
+        }
+
+        Mix(dry, output, wet);
+    }
+}
+
+// One-shot cues: a short fade at the end so nothing is cut off with a click, then peak-normalized.
+static float[][] Cue(float[][] buffer, float peak, string name)
+{
+    var length = buffer[0].Length;
+    var fade = Math.Min(length / 3, Samples(0.15));
+    foreach (var channel in buffer)
+    {
+        for (var i = 0; i < fade; i++)
+        {
+            channel[length - 1 - i] *= i / (float)fade;
         }
     }
 
-    buffer = CrossfadeLoop(buffer, SampleRate);
-    Normalize(buffer, 0.55f);
+    Normalize(buffer, peak);
+    Report(name, buffer, loop: false);
     return buffer;
 }
 
-static float[][] Town()
+// Prints level and seam figures so a change can be checked without listening first.
+static void Report(string name, float[][] buffer, bool loop)
 {
-    var buffer = Stereo(Samples(8.0));
-    var length = buffer[0].Length;
-    var state = 0x0DEADBEEu;
-    var low = 0f;
-    for (var i = 0; i < length; i++)
+    var peak = 0f;
+    var sum = 0.0;
+    var step = 0f;
+    var seam = 0f;
+    foreach (var channel in buffer)
     {
-        var t = i / (float)SampleRate;
-        state = (state * 1664525u) + 1013904223u;
-        var white = ((state >> 8) & 0xFFFF) / 32768f - 1f;
-        low += (white - low) * 0.012f;
-        var murmur = low * 0.55f;
-        var distant = MathF.Sin(t * MathF.Tau * 92f) * 0.008f * (0.5f + (0.5f * MathF.Sin(t * MathF.Tau * 0.2f)));
-        buffer[0][i] = murmur + distant;
-        buffer[1][i] = (murmur * 0.95f) + (distant * 0.8f);
+        for (var i = 0; i < channel.Length; i++)
+        {
+            peak = MathF.Max(peak, MathF.Abs(channel[i]));
+            sum += channel[i] * (double)channel[i];
+            if (i > 0)
+            {
+                step += MathF.Abs(channel[i] - channel[i - 1]);
+            }
+        }
+
+        seam = MathF.Max(seam, MathF.Abs(channel[0] - channel[^1]));
     }
 
-    // A few soft footsteps and a bicycle bell, all original.
-    for (var step = 0; step < 5; step++)
-    {
-        NoiseNote(buffer, 0.6 + (step * 1.4), 0.05, 0.025f, step % 2 == 0 ? -0.4f : 0.2f, 100 + step, 0.08f);
-    }
-
-    for (var bell = 0; bell < 2; bell++)
-    {
-        var start = 2.2 + (bell * 3.7);
-        Note(buffer, start, 0.35, 93, 0.035f, Sine, 0.45f, attack: 0.005, release: 0.30);
-        Note(buffer, start, 0.30, 100, 0.020f, Sine, 0.45f, attack: 0.005, release: 0.25);
-    }
-
-    buffer = CrossfadeLoop(buffer, SampleRate);
-    Normalize(buffer, 0.5f);
-    return buffer;
+    var samples = buffer[0].Length * buffer.Length;
+    var rmsDb = 10.0 * Math.Log10(Math.Max(1e-12, sum / samples));
+    var typical = step / samples;
+    var seamText = loop ? $", seam step {seam:0.0000} (typical {typical:0.0000})" : string.Empty;
+    Console.WriteLine($"{name,-24} {buffer[0].Length / (double)SampleRate,5:0.00} s, peak {peak:0.000}, RMS {rmsDb,6:0.0} dBFS{seamText}");
 }
 
 static float[][] OpenRoad()
@@ -541,29 +497,6 @@ static float[][] Daybreak()
     Fade(buffer, 3.0, 4.0);
     Normalize(buffer, 0.7f);
     return buffer;
-}
-
-static float[][] CrossfadeLoop(float[][] buffer, int sampleRate)
-{
-    var length = buffer[0].Length;
-    var fade = Math.Min(sampleRate, length / 4);
-    var loopLength = length - fade;
-    var result = new float[buffer.Length][];
-    for (var channel = 0; channel < buffer.Length; channel++)
-    {
-        var source = buffer[channel];
-        var output = new float[loopLength];
-        Array.Copy(source, output, loopLength);
-        for (var i = 0; i < fade; i++)
-        {
-            var t = i / (float)fade;
-            output[i] = (source[i] * t) + (source[loopLength + i] * (1f - t));
-        }
-
-        result[channel] = output;
-    }
-
-    return result;
 }
 
 static void Fade(float[][] buffer, double fadeIn, double fadeOut)
@@ -656,6 +589,148 @@ static void WriteFlac(string path, float[][] channels)
     finally
     {
         File.Delete(temporary);
+    }
+}
+
+// Deterministic xorshift random numbers for the effect generators.
+sealed class Rand(uint seed)
+{
+    private uint _state = seed == 0 ? 0x9E3779B9u : seed;
+
+    public uint Next()
+    {
+        var x = _state;
+        x ^= x << 13;
+        x ^= x >> 17;
+        x ^= x << 5;
+        _state = x;
+        return x;
+    }
+
+    public float Next01() => (Next() >> 8) / 16777216f;
+
+    public float Bipolar() => (Next01() * 2f) - 1f;
+
+    public float Range(float min, float max) => min + ((max - min) * Next01());
+
+    public int Int(int count) => (int)(Next() % (uint)count);
+}
+
+// A second-order filter (RBJ cookbook), 44.1 kHz.
+sealed class Biquad
+{
+    private const float Rate = 44100f;
+    private readonly float _b0;
+    private readonly float _b1;
+    private readonly float _b2;
+    private readonly float _a1;
+    private readonly float _a2;
+    private float _z1;
+    private float _z2;
+
+    private Biquad(float b0, float b1, float b2, float a0, float a1, float a2)
+    {
+        _b0 = b0 / a0;
+        _b1 = b1 / a0;
+        _b2 = b2 / a0;
+        _a1 = a1 / a0;
+        _a2 = a2 / a0;
+    }
+
+    public static Biquad LowPass(float hz, float q)
+    {
+        var (cos, alpha) = Coefficients(hz, q);
+        return new Biquad((1f - cos) / 2f, 1f - cos, (1f - cos) / 2f, 1f + alpha, -2f * cos, 1f - alpha);
+    }
+
+    public static Biquad HighPass(float hz, float q)
+    {
+        var (cos, alpha) = Coefficients(hz, q);
+        return new Biquad((1f + cos) / 2f, -(1f + cos), (1f + cos) / 2f, 1f + alpha, -2f * cos, 1f - alpha);
+    }
+
+    // Band-pass with 0 dB gain at the centre.
+    public static Biquad BandPass(float hz, float q)
+    {
+        var (cos, alpha) = Coefficients(hz, q);
+        return new Biquad(alpha, 0f, -alpha, 1f + alpha, -2f * cos, 1f - alpha);
+    }
+
+    public float Process(float x)
+    {
+        var y = (_b0 * x) + _z1;
+        _z1 = (_b1 * x) - (_a1 * y) + _z2;
+        _z2 = (_b2 * x) - (_a2 * y);
+        return y;
+    }
+
+    private static (float Cos, float Alpha) Coefficients(float hz, float q)
+    {
+        var w = MathF.Tau * MathF.Min(hz, Rate * 0.45f) / Rate;
+        return (MathF.Cos(w), MathF.Sin(w) / (2f * q));
+    }
+}
+
+// A small Schroeder/Moorer reverb: damped feedback combs in parallel, then all-passes in series.
+sealed class Reverb
+{
+    private static readonly int[] CombLengths = [1116, 1188, 1277, 1356, 1422, 1491];
+    private static readonly int[] AllpassLengths = [556, 441, 341];
+    private readonly float[][] _combs;
+    private readonly int[] _combIndex;
+    private readonly float[] _combState;
+    private readonly float[][] _allpasses;
+    private readonly int[] _allpassIndex;
+    private readonly float _feedback;
+    private readonly float _damping;
+
+    public Reverb(float size, float damping, int spread)
+    {
+        _combs = new float[CombLengths.Length][];
+        for (var c = 0; c < CombLengths.Length; c++)
+        {
+            _combs[c] = new float[CombLengths[c] + spread];
+        }
+
+        _allpasses = new float[AllpassLengths.Length][];
+        for (var a = 0; a < AllpassLengths.Length; a++)
+        {
+            _allpasses[a] = new float[AllpassLengths[a] + spread];
+        }
+
+        _combIndex = new int[_combs.Length];
+        _combState = new float[_combs.Length];
+        _allpassIndex = new int[_allpasses.Length];
+        _feedback = 0.7f + (0.28f * size);
+        _damping = damping;
+    }
+
+    public float Process(float x)
+    {
+        var input = x * 0.015f;
+        var output = 0f;
+        for (var c = 0; c < _combs.Length; c++)
+        {
+            var line = _combs[c];
+            var index = _combIndex[c];
+            var delayed = line[index];
+            _combState[c] = (delayed * (1f - _damping)) + (_combState[c] * _damping);
+            line[index] = input + (_combState[c] * _feedback);
+            _combIndex[c] = (index + 1) % line.Length;
+            output += delayed;
+        }
+
+        for (var a = 0; a < _allpasses.Length; a++)
+        {
+            var line = _allpasses[a];
+            var index = _allpassIndex[a];
+            var delayed = line[index];
+            line[index] = output + (delayed * 0.5f);
+            _allpassIndex[a] = (index + 1) % line.Length;
+            output = delayed - output;
+        }
+
+        return output * 3f;
     }
 }
 

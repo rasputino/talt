@@ -15,6 +15,9 @@ internal sealed class FakeAudioBackend(bool available = true) : IAudioBackend
 
     public bool FailPlayback { get; set; }
 
+    /// <summary>Every successful <see cref="IAudioVoice.Play"/>, in order.</summary>
+    public List<(AudioBus Bus, string File)> Started { get; } = [];
+
     public IAudioVoice? CreateVoice(AudioBus bus)
     {
         if (!IsAvailable)
@@ -95,6 +98,7 @@ internal sealed class FakeAudioBackend(bool available = true) : IAudioBackend
             Stream = stream;
             PlayCount++;
             IsPlaying = true;
+            owner.Started.Add((Bus, filePath));
             return true;
         }
 
