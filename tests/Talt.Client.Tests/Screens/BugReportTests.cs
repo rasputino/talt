@@ -1,5 +1,6 @@
 using Talt.Client.Localization;
 using Talt.Client.Screens;
+using Talt.Client.Tests.Localization;
 using Talt.Client.Tests.Ui;
 using Talt.Client.Ui;
 using Talt.Client.Ui.Widgets;
@@ -10,8 +11,7 @@ namespace Talt.Client.Tests.Screens;
 public class BugReportTextTests
 {
     [Theory]
-    [InlineData("en")]
-    [InlineData("es")]
+    [MemberData(nameof(TestLanguages.All), MemberType = typeof(TestLanguages))]
     public void Title_UsesTheSummaryOrAGenericOne(string language)
     {
         var strings = Strings.Load(language);
@@ -128,8 +128,7 @@ public class BugReportWindowTests
     }
 
     [Theory]
-    [InlineData("en")]
-    [InlineData("es")]
+    [MemberData(nameof(TestLanguages.All), MemberType = typeof(TestLanguages))]
     public void CopyAndOpenGitHub_SendExactlyThePreviewEvenWhenTheDetailsChange(string language)
     {
         var ui = UiTestKit.CreateContext(language);

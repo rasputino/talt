@@ -37,7 +37,7 @@ internal sealed class PlayerSettings
     /// <summary>Format version of the file (1 = feature 001; 3 = feature 019 audio; 4 = feature 018 graphics; 5 = feature 014 autosave; 6 = news filters; 7 = visual options).</summary>
     public int Version { get; set; } = CurrentVersion;
 
-    /// <summary>"en" or "es"; null until chosen (the system language is used).</summary>
+    /// <summary>Code of a language in languages.json; null until chosen (the system language is used).</summary>
     public string? Language { get; set; }
 
     /// <summary>ISO currency code; null until chosen (the language default is used).</summary>

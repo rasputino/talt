@@ -1,0 +1,26 @@
+{
+  // Interface languages, in the order of the settings list. To add one: an entry here and a table
+  // "Strings.<code>.json" with the same keys as the English one.
+  // "name" is the language's own name (never translated). "culture" gives number conventions.
+  // "currency" is the default until the player chooses one. "plural" is a rule of PluralRule.cs.
+  // "matches" lists other system languages that select this one (its own code always does).
+  "languages": [
+    { "code": "en", "name": "English", "culture": "en", "currency": "USD", "plural": "one" },
+    { "code": "es", "name": "Español", "culture": "es", "currency": "EUR", "plural": "one" },
+    { "code": "de", "name": "Deutsch", "culture": "de", "currency": "EUR", "plural": "one" },
+    { "code": "fr", "name": "Français", "culture": "fr", "currency": "EUR", "plural": "zeroOne" },
+    { "code": "it", "name": "Italiano", "culture": "it", "currency": "EUR", "plural": "one" },
+    { "code": "pt-BR", "name": "Português (Brasil)", "culture": "pt-BR", "currency": "BRL", "plural": "zeroOne", "matches": ["pt"] },
+    { "code": "nl", "name": "Nederlands", "culture": "nl", "currency": "EUR", "plural": "one" },
+    { "code": "sv", "name": "Svenska", "culture": "sv", "currency": "SEK", "plural": "one" },
+    { "code": "da", "name": "Dansk", "culture": "da", "currency": "DKK", "plural": "one" },
+    { "code": "nb", "name": "Norsk bokmål", "culture": "nb", "currency": "NOK", "plural": "one", "matches": ["no", "nn"] },
+    { "code": "fi", "name": "Suomi", "culture": "fi", "currency": "EUR", "plural": "one" },
+    { "code": "hu", "name": "Magyar", "culture": "hu", "currency": "HUF", "plural": "one" },
+    { "code": "tr", "name": "Türkçe", "culture": "tr", "currency": "TRY", "plural": "one" },
+    { "code": "pl", "name": "Polski", "culture": "pl", "currency": "PLN", "plural": "polish" },
+    { "code": "cs", "name": "Čeština", "culture": "cs", "currency": "CZK", "plural": "czech" },
+    { "code": "ru", "name": "Русский", "culture": "ru", "currency": "RUB", "plural": "eastSlavic" },
+    { "code": "uk", "name": "Українська", "culture": "uk", "currency": "UAH", "plural": "eastSlavic" }
+  ]
+}

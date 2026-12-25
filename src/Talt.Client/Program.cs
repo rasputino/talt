@@ -7,7 +7,7 @@ using Talt.Core.Maps;
 //
 // Usage: Talt.Client [chunks-per-side] [vehicles] [seed] [options]
 //   --start-year <year>          first in-game year (default 1950)
-//   --language en|es             interface language for this run (default: saved setting or system language)
+//   --language <code>            interface language for this run (default: saved setting or system language)
 //   --play                       start a game with the default options without showing the menu
 //   --ui-scale <0.75-2>          interface scale for this run
 //   --ui-test-windows <n>        open n sample windows in game (measures the interface cost)
@@ -298,7 +298,7 @@ if (unlockFastForward is { } unlock)
 
 if (language is not null && !Talt.Client.Localization.Strings.SupportedLanguages.Contains(language))
 {
-    throw new ArgumentException($"Unsupported language '{language}'.");
+    throw new ArgumentException($"Unsupported language '{language}'. Use one of: {string.Join(", ", Talt.Client.Localization.Strings.SupportedLanguages)}.");
 }
 
 if (uiScale is { } scale && !PlayerSettings.IsValidScale(scale))

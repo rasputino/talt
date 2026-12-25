@@ -20,7 +20,7 @@ internal static class CargoRows
     public const int MaxDestinationLines = 12;
 
     /// <summary>Width of a row's text column, in logical pixels.</summary>
-    private const float NameWidth = 104;
+    internal const float NameWidth = 132;
 
     /// <summary>
     /// Adds one row per cargo of a station's group: badge, name, rating gauge and value, then the waiting amount and

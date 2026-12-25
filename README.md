@@ -68,7 +68,7 @@ General:
 | Option | Effect |
 | --- | --- |
 | `--start-year <year>` | Starting year |
-| `--language en\|es` | Language (this run) |
+| `--language <code>` | Language (this run): `en`, `es`, `de`, `fr`, `it`, `pt-BR`, `nl`, `sv`, `da`, `nb`, `fi`, `hu`, `tr`, `pl`, `cs`, `ru` or `uk` |
 | `--ui-scale <0.75–2>` | Interface size (this run) |
 | `--graphics low\|medium\|high` | Graphics quality (this run) |
 | `--unlock-fast-forward` / `--lock-fast-forward` | Unlock or lock fast forward (saved in your settings) |

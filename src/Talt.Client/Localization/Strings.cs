@@ -6,45 +6,42 @@ using Talt.Core.Simulation;
 namespace Talt.Client.Localization;
 
 /// <summary>
-/// Localizable string tables (English and Spanish) for all player-facing text (FR-020). Texts live in
-/// embedded JSON resources <c>Strings.en.json</c> and <c>Strings.es.json</c>; placeholders are written
-/// as <c>{name}</c>, plurals as <c>key.one</c>/<c>key.other</c>. Missing texts fall back to English.
+/// Localizable string tables for all player-facing text (FR-020). The languages are listed in
+/// <c>languages.json</c> and the texts live in embedded JSON resources <c>Strings.&lt;code&gt;.json</c>;
+/// placeholders are written as <c>{name}</c>, plurals as <c>key.&lt;form&gt;</c> with the forms of the
+/// language's <see cref="PluralRule"/>. Missing texts fall back to English.
 /// </summary>
 internal sealed class Strings
 {
     public const string DefaultLanguage = "en";
 
-    public static readonly IReadOnlyList<string> SupportedLanguages = ["en", "es"];
+    public static readonly IReadOnlyList<string> SupportedLanguages = LanguageCatalog.Default.Languages.Select(l => l.Code).ToArray();
 
+    private readonly Language _language;
     private readonly IReadOnlyDictionary<string, string> _texts;
     private readonly IReadOnlyDictionary<string, string> _fallback;
 
-    private Strings(string language, IReadOnlyDictionary<string, string> texts, IReadOnlyDictionary<string, string> fallback)
+    private Strings(Language language, IReadOnlyDictionary<string, string> texts, IReadOnlyDictionary<string, string> fallback)
     {
-        Language = language;
-        Culture = CultureInfo.GetCultureInfo(language);
+        _language = language;
         _texts = texts;
         _fallback = fallback;
     }
 
-    public string Language { get; }
+    public string Language => _language.Code;
 
-    public CultureInfo Culture { get; }
+    public CultureInfo Culture => _language.Culture;
 
-    /// <summary>Spanish when the system language is Spanish, English otherwise.</summary>
-    public static string DetectLanguage() =>
-        CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "es" ? "es" : DefaultLanguage;
+    /// <summary>The system language when the game has it, English otherwise.</summary>
+    public static string DetectLanguage() => LanguageCatalog.Default.Detect(CultureInfo.CurrentUICulture).Code;
 
     public static Strings Load(string language)
     {
-        if (!SupportedLanguages.Contains(language))
-        {
-            throw new ArgumentException($"Unsupported language '{language}'. Use one of: {string.Join(", ", SupportedLanguages)}.", nameof(language));
-        }
-
+        var definition = LanguageCatalog.Default.Find(language)
+            ?? throw new ArgumentException($"Unsupported language '{language}'. Use one of: {string.Join(", ", SupportedLanguages)}.", nameof(language));
         var fallback = LoadTable(DefaultLanguage);
         var texts = language == DefaultLanguage ? fallback : LoadTable(language);
-        return new Strings(language, texts, fallback);
+        return new Strings(definition, texts, fallback);
     }
 
     /// <summary>Raw key → text table of a language (used by tests to compare languages).</summary>
@@ -85,24 +82,17 @@ internal sealed class Strings
     }
 
     /// <summary>
-    /// Plural text (FR-021): <c>key.one</c> when |count| is 1, <c>key.other</c> otherwise (the rule of
-    /// English and Spanish). The count is available as the <c>{count}</c> placeholder.
+    /// Plural text (FR-021): <c>key.&lt;form&gt;</c> with the form the language's rule gives the count.
+    /// The count is available as the <c>{count}</c> placeholder.
     /// </summary>
     public string Plural(string key, long count, params (string Name, object Value)[] values)
     {
-        var form = PluralForm(Language, count);
+        var form = _language.Plural.FormOf(count);
         var all = new (string, object)[values.Length + 1];
         all[0] = ("count", count);
         values.CopyTo(all, 1);
         return Format($"{key}.{form}", all);
     }
-
-    /// <summary>Plural category of a count in a language ("one" or "other").</summary>
-    public static string PluralForm(string language, long count) => language switch
-    {
-        "en" or "es" => Math.Abs(count) == 1 ? "one" : "other",
-        _ => "other",
-    };
 
     public string FormatDate(GameDate date) =>
         // Day and year as plain digits (no thousands separator in years).

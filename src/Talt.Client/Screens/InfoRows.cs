@@ -14,7 +14,7 @@ namespace Talt.Client.Screens;
 internal static class InfoRows
 {
     /// <summary>Width of the label column, in logical pixels.</summary>
-    public const float LabelWidth = 112;
+    public const float LabelWidth = 162;
 
     /// <summary>Width of the value column, in logical pixels.</summary>
     public const float ValueWidth = 110;

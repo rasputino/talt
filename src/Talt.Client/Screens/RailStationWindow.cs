@@ -98,7 +98,7 @@ internal static class RailStationWindow
     private static StackPanel Row(StackPanel content, string labelKey)
     {
         var row = content.Add(new StackPanel(Orientation.Horizontal) { Spacing = 8 });
-        row.Add(new Label(TextRef.Of(labelKey)) { Width = 150 });
+        row.Add(new Label(TextRef.Of(labelKey)) { Width = 170 });
         return row;
     }
 }

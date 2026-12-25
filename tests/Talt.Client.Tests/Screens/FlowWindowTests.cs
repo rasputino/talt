@@ -1,5 +1,6 @@
 using System.Numerics;
 using Talt.Client.Screens;
+using Talt.Client.Tests.Localization;
 using Talt.Client.Tests.Ui;
 using Talt.Client.Ui;
 using Talt.Core.Content;
@@ -89,9 +90,8 @@ public class FlowWindowTests
     }
 
     [Theory]
-    [InlineData("en")]
-    [InlineData("es")]
-    public void FlowWindow_LaysOutInBothLanguages(string language)
+    [MemberData(nameof(TestLanguages.All), MemberType = typeof(TestLanguages))]
+    public void FlowWindow_LaysOutInEveryLanguage(string language)
     {
         var ui = UiTestKit.CreateContext(language);
         var window = FlowWindow.Create(GameContent.Default);

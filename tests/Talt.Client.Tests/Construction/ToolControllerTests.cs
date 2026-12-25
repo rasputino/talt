@@ -315,9 +315,9 @@ public class ToolControllerTests
     }
 
     [Fact]
-    public void EveryReasonCode_HasATextInBothLanguages()
+    public void EveryReasonCode_HasATextInEveryLanguage()
     {
-        foreach (var language in new[] { "en", "es" })
+        foreach (var language in Strings.SupportedLanguages)
         {
             var strings = Strings.Load(language);
             foreach (var code in ConstructionReasons.All)

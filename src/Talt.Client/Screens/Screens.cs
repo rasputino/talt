@@ -307,7 +307,7 @@ internal sealed class NewGameScreen : IScreen
         foreach (var option in _source.Options)
         {
             var row = settings.Add(new StackPanel(Orientation.Horizontal) { Spacing = 10 });
-            row.Add(new Label(TextRef.Of(option.LabelKey)) { Width = 190, Tooltip = option.TooltipKey is null ? null : TextRef.Of(option.TooltipKey) });
+            row.Add(new Label(TextRef.Of(option.LabelKey)) { Width = 230, Tooltip = option.TooltipKey is null ? null : TextRef.Of(option.TooltipKey) });
             AddEditor(row, option);
             if (option.Id != DefaultNewGameOptionsSource.Scenario)
             {

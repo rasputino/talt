@@ -538,7 +538,7 @@ public class InfoWindowTests
             "20 info window frames");
     }
 
-    private sealed class FakeVehicleUi(GameSession session) : ITrainUi, IIntermodalUi
+    internal sealed class FakeVehicleUi(GameSession session) : ITrainUi, IIntermodalUi
     {
         public GameSession Session { get; } = session;
 

@@ -75,7 +75,7 @@ proceed. Confirm or change them during `/speckit-clarify` of the feature that fi
 | Modding | Version 1: game content (vehicles, cargo, industries, buildings) defined in data files the game loads at startup. No scripting. | 009, 016 |
 | Map generation | Procedural from a seed, with size and terrain settings. Optional heightmap import later. | 004 |
 | In-game UI technology | Decided by research in feature 005's plan (see its Plan prompt). | 005 |
-| Languages | English and Spanish from the start. | 005 |
+| Languages | English and Spanish from the start; 17 languages since 2026-12-25 (`Localization/Data/languages.json`). | 005 |
 | Time model | Calendar starting in 1950 by default; one in-game day ≈ 2 seconds at normal speed (tunable). | 001 |
 | Tile scale | 1 tile = 1 terrain voxel column today; feature 018 may introduce smaller voxels per tile for detail. | 018 |
 | Game over | Bankruptcy after a grace period with negative money and maximum loan. Sandbox mode without game over. | 011 |

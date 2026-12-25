@@ -51,9 +51,9 @@ internal sealed class MoneyFormatter
             currencies.Add(new Currency(c.Code, c.Symbol, c.Rate, c.Decimals));
         }
 
-        if (!currencies.Any(c => c.Code == "USD") || !currencies.Any(c => c.Code == "EUR"))
+        if (!currencies.Any(c => c.Code == "USD"))
         {
-            throw DataFiles.Invalid(FileName, "USD and EUR are required (language defaults).");
+            throw DataFiles.Invalid(FileName, "USD is required (default currency).");
         }
 
         return new MoneyFormatter(currencies);
@@ -63,7 +63,7 @@ internal sealed class MoneyFormatter
     public Currency? Find(string? code) => code is not null && _byCode.TryGetValue(code, out var c) ? c : null;
 
     /// <summary>Default currency of a language until the player chooses one (FR-021a).</summary>
-    public Currency DefaultFor(string language) => _byCode[language == "es" ? "EUR" : "USD"];
+    public Currency DefaultFor(string language) => Find(LanguageCatalog.Default.Find(language)?.Currency) ?? _byCode["USD"];
 
     /// <summary>The player's currency if valid, else the language default.</summary>
     public Currency Resolve(string? code, string language) => Find(code) ?? DefaultFor(language);

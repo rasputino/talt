@@ -1,6 +1,7 @@
 using System.Numerics;
 using Talt.Client.Picking;
 using Talt.Client.Screens;
+using Talt.Client.Tests.Localization;
 using Talt.Client.Tests.Ui;
 using Talt.Client.Ui.Widgets;
 using Talt.Core.Simulation;
@@ -45,8 +46,7 @@ public class NewGameOptionsTests
     }
 
     [Theory]
-    [InlineData("en")]
-    [InlineData("es")]
+    [MemberData(nameof(TestLanguages.All), MemberType = typeof(TestLanguages))]
     public void ScenarioPreviewShowsDeadlineAndFreeGameRestoresThePlayersSeed(string language)
     {
         var ui = UiTestKit.CreateContext(language);
@@ -189,8 +189,7 @@ public class CreditsScreenTests
     }
 
     [Theory]
-    [InlineData("en", 1f)]
-    [InlineData("es", 2f)]
+    [MemberData(nameof(TestLanguages.AllAtScales), MemberType = typeof(TestLanguages))]
     public void CreditsTexts_AreNeverCut(string language, float scale)
     {
         var ui = UiTestKit.CreateContext(language, scale, 1600, 900);
@@ -211,9 +210,7 @@ public class CreditsScreenTests
 public class MenuLayoutTests
 {
     [Theory]
-    [InlineData("en", 1f)]
-    [InlineData("es", 1f)]
-    [InlineData("es", 2f)]
+    [MemberData(nameof(TestLanguages.AllAtScales), MemberType = typeof(TestLanguages))]
     public void MenuTexts_AreNeverCut(string language, float scale)
     {
         // Found in the hand test: the title and the Spanish subtitle were cut with an ellipsis.

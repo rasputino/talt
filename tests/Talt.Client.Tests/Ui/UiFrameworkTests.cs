@@ -1,11 +1,12 @@
-using System.Numerics;
+using Button = Talt.Client.Ui.Widgets.Button;
 using Silk.NET.Input;
+using System.Numerics;
 using Talt.Client.Input;
+using Talt.Client.Tests.Localization;
 using Talt.Client.Ui;
 using Talt.Client.Ui.Font;
 using Talt.Client.Ui.Widgets;
 using Talt.Client.Ui.Windows;
-using Button = Talt.Client.Ui.Widgets.Button;
 using Talt.Tests.Support;
 
 namespace Talt.Client.Tests.Ui;
@@ -24,8 +25,7 @@ public class FontAtlasTests
     }
 
     [Theory]
-    [InlineData("en")]
-    [InlineData("es")]
+    [MemberData(nameof(TestLanguages.All), MemberType = typeof(TestLanguages))]
     public void EveryLocalizedText_HasItsGlyphs(string language)
     {
         // Hand test of feature 012: "−30 days" showed as "?30" because U+2212 has no glyph in the bundled font.

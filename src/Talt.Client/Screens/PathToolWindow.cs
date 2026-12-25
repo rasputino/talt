@@ -33,7 +33,7 @@ internal static class PathToolWindow
         content.Add(new Label(TextRef.Of("pathOptions.intro")) { Color = TextColor.Muted, Wrap = true, Width = 320 });
 
         var row = content.Add(new StackPanel(Orientation.Horizontal) { Spacing = 4 });
-        row.Add(new Label(TextRef.Of("pathOptions.direction")) { Width = 90 });
+        row.Add(new Label(TextRef.Of("pathOptions.direction")) { Width = 110 });
         foreach (var direction in PathToolOptions.Directions)
         {
             var d = direction;

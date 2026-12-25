@@ -69,7 +69,7 @@ internal sealed unsafe class FontAtlas
     /// <summary>Milliseconds spent generating the atlas.</summary>
     public double BuildMilliseconds { get; private set; }
 
-    /// <summary>The code points the interface needs: English, Spanish, typography and currency symbols.</summary>
+    /// <summary>The code points the interface needs: the Latin and Cyrillic alphabets, typography and currency symbols.</summary>
     public static IEnumerable<int> RequestedCodePoints()
     {
         for (var c = 0x20; c <= 0x7E; c++)
@@ -82,6 +82,14 @@ internal sealed unsafe class FontAtlas
             yield return c; // Latin-1 Supplement and Latin Extended-A.
         }
 
+        for (var c = 0x400; c <= 0x45F; c++)
+        {
+            yield return c; // Cyrillic: Russian, Ukrainian and the other Slavic alphabets.
+        }
+
+        yield return 0x490; // Ґ
+        yield return 0x491; // ґ
+
         for (var c = 0x2010; c <= 0x203A; c++)
         {
             yield return c; // Dashes, quotes, bullet, ellipsis, per mille, angle quotes.
@@ -92,6 +100,7 @@ internal sealed unsafe class FontAtlas
             yield return c; // Currency symbols.
         }
 
+        yield return 0x2116; // №, the number sign of Russian and Ukrainian.
         yield return 0x2122; // ™
         // The bundled Noto Sans subset has no minus sign (U+2212), arrows or ✕, and a request for a
         // missing glyph would draw '?': interface text uses ASCII '-' for the minus and never relies
@@ -121,9 +130,9 @@ internal sealed unsafe class FontAtlas
         return ref _direct[Fallback];
     }
 
-    /// <summary>Kerning between two characters at <see cref="BaseSize"/> (pairs within Latin-1 only).</summary>
+    /// <summary>Kerning between two characters at <see cref="BaseSize"/> (pairs within Latin or within Cyrillic).</summary>
     public float Kerning(char left, char right) =>
-        left < 0x180 && right < 0x180 && _kerning.TryGetValue((left << 16) | right, out var value) ? value : 0f;
+        left < 0x500 && right < 0x500 && _kerning.TryGetValue((left << 16) | right, out var value) ? value : 0f;
 
     private void Build(UiAtlas atlas)
     {
@@ -181,10 +190,15 @@ internal sealed unsafe class FontAtlas
 
     private void BuildKerning(int[] codePoints)
     {
-        var latin = codePoints.Where(c => c is >= 0x20 and < 0x180).ToArray();
-        foreach (var left in latin)
+        BuildKerningWithin(codePoints.Where(c => c is >= 0x20 and < 0x180).ToArray());
+        BuildKerningWithin(codePoints.Where(c => c is >= 0x400 and < 0x500).ToArray());
+    }
+
+    private void BuildKerningWithin(int[] codePoints)
+    {
+        foreach (var left in codePoints)
         {
-            foreach (var right in latin)
+            foreach (var right in codePoints)
             {
                 var kern = StbTrueType.stbtt_GetCodepointKernAdvance(_font, left, right);
                 if (kern != 0)

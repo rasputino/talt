@@ -368,15 +368,15 @@ internal static class SettingsWindow
         ArgumentNullException.ThrowIfNull(host);
         var settings = host.Settings;
         var window = new UiWindow(Kind, TextRef.Of("settings.title")) { SingleInstance = true };
-        var form = new StackPanel(Orientation.Vertical) { Spacing = 8, Width = 460 };
+        var form = new StackPanel(Orientation.Vertical) { Spacing = 8, Width = 500 };
 
-        var languages = Strings.SupportedLanguages;
+        var languages = LanguageCatalog.Default.Languages;
         Row(form, "settings.language", new Dropdown(
-            languages.Select(l => new DropdownChoice(TextRef.Of($"language.{l}"), l)).ToList(),
-            () => IndexOf(languages, host.Ui.Strings.Language),
+            languages.Select(l => new DropdownChoice(TextRef.Dynamic(() => 0, _ => l.Name), l.Code)).ToList(),
+            () => IndexOf(languages, LanguageCatalog.Default.Find(host.Ui.Strings.Language)),
             index =>
             {
-                settings.Language = languages[index];
+                settings.Language = languages[index].Code;
                 host.ApplySettings();
             }));
 
@@ -584,7 +584,7 @@ internal static class SettingsWindow
     private static void Row(StackPanel form, string labelKey, Widget editor)
     {
         var row = form.Add(new StackPanel(Orientation.Horizontal) { Spacing = 10 });
-        row.Add(new Label(TextRef.Of(labelKey)) { Width = 180 });
+        row.Add(new Label(TextRef.Of(labelKey)) { Width = 220 });
         editor.Fill = true;
         row.Add(editor);
     }
@@ -592,7 +592,7 @@ internal static class SettingsWindow
     private static void VolumeRow(StackPanel form, string labelKey, string tooltipKey, Func<float> value, Action<float> onChanged)
     {
         var row = form.Add(new StackPanel(Orientation.Horizontal) { Spacing = 10 });
-        row.Add(new Label(TextRef.Of(labelKey)) { Width = 180, Tooltip = TextRef.Of(tooltipKey) });
+        row.Add(new Label(TextRef.Of(labelKey)) { Width = 220, Tooltip = TextRef.Of(tooltipKey) });
         row.Add(new Slider(0f, 1f, 0.05f, value, onChanged)
         {
             Fill = true,
@@ -648,7 +648,7 @@ internal static class KeyBindingsWindow
         ArgumentNullException.ThrowIfNull(host);
         var bindings = host.Bindings;
         var window = new UiWindow(Kind, TextRef.Of("bindings.title")) { SingleInstance = true };
-        var layout = new StackPanel(Orientation.Vertical) { Spacing = 8, Width = 520 };
+        var layout = new StackPanel(Orientation.Vertical) { Spacing = 8, Width = 660 };
 
         var prompt = new StackPanel(Orientation.Horizontal) { Spacing = 8, Visible = false };
         var promptText = prompt.Add(new Label(TextRef.Of("bindings.conflict")) { Fill = true, Wrap = true, Color = TextColor.Accent });

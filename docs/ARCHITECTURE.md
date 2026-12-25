@@ -54,7 +54,7 @@ Talt.slnx
 │       ├── Picking/        Ray, MapPicker and pick layers (terrain, road, vehicle, industry, town)
 │       ├── Construction/   ConstructionTool (terrain and road tools), ToolController (preview, drag,
 │       │                   confirm), RoadToolOptions, PreviewBoxes, TerrainSync (tile changes → voxels)
-│       ├── Localization/   Strings (en/es, plurals), MoneyFormatter and currencies
+│       ├── Localization/   Strings (17 languages, plurals), LanguageCatalog, MoneyFormatter and currencies
 │       └── Rendering/      WebGpuRenderer, WorldRenderer, UiRenderer, HighlightRenderer, BoxRenderer,
 │                           TreeInstances, RoadMesher, RoadRenderer, TownRenderer, TownInstances,
 │                           ChunkMeshScheduler, Frustum, LodSelector, RenderStatistics, OrbitCamera,
@@ -1670,8 +1670,8 @@ The client draws its own interface on top of the world (research in `specs/005-u
   per clip rectangle) with no allocations in steady frames. `UiRenderer` uploads it and draws it in a
   second render pass (`LoadOp.Load`, premultiplied alpha) with one pipeline and one 1024 × 1024 atlas:
   rounded rectangles are exact signed-distance shapes in the shader, text is an SDF font atlas generated
-  at startup from the bundled Noto Sans (OFL) with StbTrueTypeSharp (395 glyphs in ~140 ms: Latin-1,
-  Latin Extended-A, typography and currency symbols), icons are original 16 × 16 pixel art from
+  at startup from the bundled Noto Sans (OFL) with StbTrueTypeSharp (494 glyphs in ~100 ms: Latin-1,
+  Latin Extended-A, Cyrillic, typography and currency symbols), icons are original 16 × 16 pixel art from
   `Ui/Data/icons.json`. Theme colours and sizes are in `Ui/Data/theme.json`. Every action button with
   a label shows an icon before it (`Button.Icon`, or `Button.IconSelector` when the action changes, such
   as start/stop), drawn at the whole multiple of 16 closest to the label's font size so pixel art stays
@@ -1690,12 +1690,17 @@ The client draws its own interface on top of the world (research in `specs/005-u
   a background task while the new-game screen shows "Generating…", then the renderer receives the world
   (`SetWorld`; `ClearWorld` when going back to the menu). Game arguments on the command line skip the
   menu, so the CI smoke test is unchanged.
-- **Localization**: `Strings` (en/es tables, English fallback, `key.one`/`key.other` plurals, culture
-  numbers and dates) and `MoneyFormatter` (21 display currencies with fixed rates from
-  `Localization/Data/currencies.json`; the internal unit is one US dollar; default USD in English, EUR in
-  Spanish). The top bar shows the player company's balance from the simulation (feature 006; the
-  starting balance is in `Talt.Core/Construction/Data/construction.json`). Tests check both languages have the same keys, every key in the code exists,
-  every text of every screen resolves in both languages and fixed-width labels fit.
+- **Localization**: `LanguageCatalog` reads the 17 interface languages from
+  `Localization/Data/languages.json` (own name, number culture, default currency, plural rule and the system
+  languages that select it: `pt-PT` gets Brazilian Portuguese, `nn` gets Bokmål). `Strings` loads one table per
+  language (`Strings.<code>.json`, English fallback, culture numbers and dates); plurals are `key.<form>` with
+  the forms of the language's `PluralRule` (one/other, Czech, Polish and East Slavic rules). A new language is a
+  catalog entry and a table, plus its characters in `FontAtlas.RequestedCodePoints` when it needs another script
+  (the bundled Noto Sans has Latin, Greek and Cyrillic only). `MoneyFormatter` has 25 display currencies with fixed
+  rates from `Localization/Data/currencies.json`; the internal unit is one US dollar. The top bar shows the player company's balance from the simulation (feature 006; the
+  starting balance is in `Talt.Core/Construction/Data/construction.json`). Tests check, for every
+  language, that its table has the English keys and placeholders, every key in the code exists, every character is
+  in the font, every text of every screen resolves, and window texts and fixed-width labels are never cut.
 - **Settings**: `PlayerSettings` reads each property on its own (invalid values fall back alone and are
   reported once), saves after every change through a temporary file, and keeps the feature 001 file.
   Version 7 adds the visual options (trees, buildings and decoration: normal, see-through or hidden).
@@ -1792,7 +1797,7 @@ Pictures are made the first time a window shows them (a few dozen models at most
 steady frames: the depot window frame test and the depot-strip test run under `AllocationAssert`.
 Measured on the Windows Ryzen 7 160 host (Debug test build, warm): all 33 shipped vehicle models at both
 angles (66 pictures, at scale 100 %) take 10.5 ms in total, about 0.16 ms each, and 141 000 texels of
-the 1024 × 1024 atlas; after the font, the icons and every picture the atlas is filled to row 558 of 1024,
+the 1024 × 1024 atlas; after the font (with Cyrillic), the icons and every picture the atlas is filled to row 678 of 1024,
 so a second interface scale still fits.
 The ship and aircraft catalog shows the same grid without tabs. `CatalogPreview` (the side elevation drawn
 as one rectangle per voxel every frame) is gone.

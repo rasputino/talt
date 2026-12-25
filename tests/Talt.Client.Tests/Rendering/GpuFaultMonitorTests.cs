@@ -1,5 +1,6 @@
 using Talt.Client.Localization;
 using Talt.Client.Rendering;
+using Talt.Client.Tests.Localization;
 
 namespace Talt.Client.Tests.Rendering;
 
@@ -110,8 +111,7 @@ public class GpuFaultMonitorTests
     }
 
     [Theory]
-    [InlineData("en")]
-    [InlineData("es")]
+    [MemberData(nameof(TestLanguages.All), MemberType = typeof(TestLanguages))]
     public void EveryKindHasAWarningText(string language)
     {
         var table = Strings.LoadTable(language);

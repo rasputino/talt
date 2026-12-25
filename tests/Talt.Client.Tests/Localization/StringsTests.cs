@@ -1,25 +1,48 @@
+using System.Text.RegularExpressions;
 using Talt.Client.Localization;
 using Talt.Core.Simulation;
 
 namespace Talt.Client.Tests.Localization;
 
-public class StringsTests
+public partial class StringsTests
 {
     [Fact]
     public void EveryKey_ExistsInEveryLanguage()
     {
         var english = Strings.LoadTable("en");
-        foreach (var language in Strings.SupportedLanguages)
+        var plurals = english.Keys.Where(k => k.EndsWith(".one", StringComparison.Ordinal)).Select(k => k[..^".one".Length]).ToList();
+        Assert.NotEmpty(plurals);
+        foreach (var language in LanguageCatalog.Default.Languages)
         {
-            var table = Strings.LoadTable(language);
-            Assert.Equal(english.Keys.Order(), table.Keys.Order());
-            Assert.All(table.Values, v => Assert.False(string.IsNullOrWhiteSpace(v)));
+            // The same keys as English, with the plural forms of the language's own rule.
+            var expected = english.Keys
+                .Where(k => !plurals.Any(p => k == $"{p}.one" || k == $"{p}.other"))
+                .Concat(plurals.SelectMany(p => language.Plural.Forms.Select(f => $"{p}.{f}")));
+            var table = Strings.LoadTable(language.Code);
+            Assert.Equal(expected.Order(StringComparer.Ordinal), table.Keys.Order(StringComparer.Ordinal));
+            Assert.All(table, t => Assert.False(string.IsNullOrWhiteSpace(t.Value), $"{language.Code}: {t.Key}"));
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(TestLanguages.All), MemberType = typeof(TestLanguages))]
+    public void EveryText_HasThePlaceholdersOfTheEnglishOne(string language)
+    {
+        var english = Strings.LoadTable("en");
+        foreach (var (key, text) in Strings.LoadTable(language))
+        {
+            if (english.TryGetValue(key, out var original))
+            {
+                Assert.True(Placeholders(original).SequenceEqual(Placeholders(text)), $"{language} '{key}': {text}");
+            }
         }
     }
 
     [Theory]
     [InlineData("en", "7 Mar 1950")]
     [InlineData("es", "7 mar 1950")]
+    [InlineData("hu", "1950. márc 7.")]
+    [InlineData("ru", "7 мар 1950")]
     public void FormatDate_UsesTheLanguage(string language, string expected)
     {
         var strings = Strings.Load(language);
@@ -54,7 +77,7 @@ public class StringsTests
     [Fact]
     public void UnsupportedLanguage_IsRejected()
     {
-        Assert.Throws<ArgumentException>(() => Strings.Load("fr"));
+        Assert.Throws<ArgumentException>(() => Strings.Load("xx"));
     }
 
     [Fact]
@@ -71,4 +94,10 @@ public class StringsTests
             Assert.True(strings.Contains(key), key);
         }
     }
+
+    private static IEnumerable<string> Placeholders(string text) =>
+        PlaceholderPattern().Matches(text).Select(m => m.Value).Distinct().Order(StringComparer.Ordinal);
+
+    [GeneratedRegex(@"\{\w+\}")]
+    private static partial Regex PlaceholderPattern();
 }

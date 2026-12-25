@@ -65,6 +65,18 @@ public partial class LocalizationCoverageTests
         return screens;
     }
 
+    /// <summary>The screens plus the windows whose tabs and choices are plain text buttons (the icon test skips them).</summary>
+    private static List<Widget> AllLayouts(UiContext ui)
+    {
+        var session = new GameSession(SmallGame.Value, new SessionOptions(), fastForwardUnlocked: true);
+        return
+        [
+            .. AllScreens(ui),
+            PathToolWindow.Create(ui, rail: true, session.Construction.RailRules),
+            RoutesWindow.Create(new Screens.InfoWindowTests.FakeVehicleUi(session), (_, _) => { }),
+        ];
+    }
+
     private static IEnumerable<TextRef> Texts(Widget widget)
     {
         if (widget.Tooltip is { } tooltip)
@@ -97,15 +109,14 @@ public partial class LocalizationCoverageTests
     }
 
     [Theory]
-    [InlineData("en")]
-    [InlineData("es")]
+    [MemberData(nameof(TestLanguages.All), MemberType = typeof(TestLanguages))]
     public void EveryVisibleText_ResolvesToATranslation(string language)
     {
         // SC-003: all player text comes from the tables; a missing key would show as "[key]".
         var ui = UiTestKit.CreateContext(language);
         var table = Strings.LoadTable(language);
         var count = 0;
-        foreach (var root in AllScreens(ui))
+        foreach (var root in AllLayouts(ui))
         {
             foreach (var widget in UiTestKit.Walk(root))
             {
@@ -128,23 +139,77 @@ public partial class LocalizationCoverageTests
     }
 
     [Theory]
-    [InlineData("en")]
-    [InlineData("es")]
+    [MemberData(nameof(TestLanguages.All), MemberType = typeof(TestLanguages))]
     public void FixedWidthLabels_FitTheirText(string language)
     {
-        // Edge case: long Spanish texts must not overflow fixed-width labels in the default layout.
+        // Edge case: long translations must not overflow fixed-width labels in the default layout.
         var ui = UiTestKit.CreateContext(language);
-        foreach (var root in AllScreens(ui))
+        var tooLong = new List<string>();
+        foreach (var root in AllLayouts(ui))
         {
             foreach (var widget in UiTestKit.Walk(root))
             {
                 if (widget is Label { Width: { } width, Wrap: false } label)
                 {
                     var measured = TextLayout.Measure(ui.Font, label.Text.Resolve(ui), ui.FontSize(label.Size));
-                    Assert.True(measured <= width, $"{language}: '{label.Text.Resolve(ui)}' is {measured:F0} px in a {width} px label");
+                    if (measured > width)
+                    {
+                        tooLong.Add($"{label.Text.Key} '{label.Text.Resolve(ui)}' is {measured:F0} px in a {width} px label");
+                    }
                 }
             }
         }
+
+        // The label column of the info windows, which need a running object to be built.
+        foreach (var (key, text) in Strings.LoadTable(language))
+        {
+            var width = RowLabelPattern().IsMatch(key) ? InfoRows.LabelWidth
+                : CargoNamePattern().IsMatch(key) ? CargoRows.NameWidth
+                : float.MaxValue;
+            var measured = TextLayout.Measure(ui.Font, text, ui.FontSize(TextSize.Body));
+            if (measured > width)
+            {
+                tooLong.Add($"{key} '{text}' is {measured:F0} px in a {width} px label");
+            }
+        }
+
+        Assert.True(tooLong.Count == 0, $"{language}: {string.Join("\n", tooLong)}");
+    }
+
+    [Theory]
+    [MemberData(nameof(TestLanguages.All), MemberType = typeof(TestLanguages))]
+    public void WindowTexts_AreNeverCut(string language)
+    {
+        // Rows that share a window's width leave some labels less room than their text needs.
+        var ui = UiTestKit.CreateContext(language);
+        ui.Screen = new Panel();
+        var cut = new List<string>();
+        foreach (var window in AllLayouts(ui).OfType<UiWindow>())
+        {
+            ui.Windows.Open(window);
+            ui.Layout();
+            foreach (var widget in UiTestKit.Walk(window).Where(w => w.Bounds.Width > 0))
+            {
+                var (text, size) = widget switch
+                {
+                    Button button => (button.Text, button.TextSize),
+                    Label { Wrap: false } label => (label.Text, label.Size),
+                    _ => (null, default),
+                };
+                if (text is not null)
+                {
+                    var needed = TextLayout.Measure(ui.Font, text.Resolve(ui), ui.FontSize(size));
+                    if (needed > widget.Bounds.Width + 0.5f)
+                    {
+                        cut.Add($"{text.Key} '{text.Resolve(ui)}' needs {needed:F0} px, has {widget.Bounds.Width:F0}");
+                    }
+                }
+            }
+
+            ui.Windows.Close(window);
+        }
+
+        Assert.True(cut.Count == 0, $"{language}: {string.Join("\n", cut)}");
     }
 
     [Fact]
@@ -222,6 +287,12 @@ public partial class LocalizationCoverageTests
 
     [GeneratedRegex("""(?:TextRef\.Of|\.Get|\.Format|\.Plural)\("([a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9-]+)+)"[,)]""")]
     private static partial Regex KeyPattern();
+
+    [GeneratedRegex(@"^(info\.town|vehicle)\.row\.[a-zA-Z]+$")]
+    private static partial Regex RowLabelPattern();
+
+    [GeneratedRegex(@"^cargo\.[a-z-]+$")]
+    private static partial Regex CargoNamePattern();
 }
 
 public class MoneyFormatterTests
@@ -230,6 +301,7 @@ public class MoneyFormatterTests
     public void DefaultCurrency_FollowsTheLanguage()
     {
         var money = MoneyFormatter.Load();
+        Assert.All(LanguageCatalog.Default.Languages, l => Assert.Equal(l.Currency, money.Resolve(null, l.Code).Code));
         Assert.Equal("USD", money.Resolve(null, "en").Code);
         Assert.Equal("EUR", money.Resolve(null, "es").Code);
         Assert.Equal("JPY", money.Resolve("JPY", "es").Code);
@@ -250,7 +322,7 @@ public class MoneyFormatterTests
     public void Data_HasTheMajorCurrencies()
     {
         var codes = MoneyFormatter.Load().Currencies.Select(c => c.Code).ToHashSet();
-        foreach (var code in new[] { "USD", "EUR", "GBP", "JPY", "CNY", "INR", "CAD", "AUD", "CHF", "MXN", "BRL", "KRW", "SEK", "NOK", "PLN", "RUB", "TRY", "ZAR", "ARS", "CLP", "COP" })
+        foreach (var code in new[] { "USD", "EUR", "GBP", "JPY", "CNY", "INR", "CAD", "AUD", "CHF", "MXN", "BRL", "KRW", "SEK", "NOK", "DKK", "PLN", "CZK", "HUF", "UAH", "RUB", "TRY", "ZAR", "ARS", "CLP", "COP" })
         {
             Assert.Contains(code, codes);
         }

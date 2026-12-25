@@ -192,7 +192,7 @@ internal static class RoutesWindow
             if (listId.HasValue)
             {
                 AddTable(panel, ["directory.number", "directory.vehicle", "directory.status", "directory.target", "directory.load"],
-                    [45, 134, 105, 190, 68]);
+                    [45, 134, 125, 190, 80]);
                 return panel;
             }
 
@@ -200,7 +200,7 @@ internal static class RoutesWindow
             ModeFilter(filters);
             Filter(filters, ["directory.allVehicles", "directory.running", "directory.loading", "directory.broken",
                 "directory.loss", "directory.old"], i => _condition = i);
-            AddTable(panel, ["directory.number", "directory.vehicle", "directory.status", "directory.target", "directory.route", "directory.alerts"], [50, 145, 110, 185, 80, 155]);
+            AddTable(panel, ["directory.number", "directory.vehicle", "directory.status", "directory.target", "directory.route", "directory.alerts"], [50, 145, 125, 185, 90, 200]);
             return panel;
         }
 
@@ -385,7 +385,7 @@ internal static class RoutesWindow
             _search = filters.Add(new TextInput(string.Empty, 40) { MinWidth = 160 });
             _search.OnChanged = _ => Invalidate();
             AddTable(panel, ["directory.number", "directory.vehicle", "directory.route", "destinations.copy.stations", "destinations.copy.fit"],
-                [50, 140, 70, 260, 110]);
+                [50, 140, 90, 260, 110]);
             return panel;
         }
 
@@ -554,7 +554,7 @@ internal static class RoutesWindow
             {
                 IconSelector = () => _ascending ? "moveUp" : "moveDown",
             });
-            AddTable(panel, _headers, [62, 70, 220, 60, 100, 100, 76, 66, 60]);
+            AddTable(panel, _headers, [90, 90, 220, 70, 132, 132, 80, 84, 80]);
             return panel;
         }
 

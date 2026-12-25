@@ -14,8 +14,9 @@ The rules that override everything else are in `.specify/memory/constitution.md`
   "Development Workflow").
 - All documentation, code, comments, identifiers and commit messages are in English. Talk to the
   developer in Spanish.
-- Player-facing text never goes in code: add keys to both `src/Talt.Client/Localization/Strings.en.json`
-  and `Strings.es.json` (a test checks the two files have the same keys).
+- Player-facing text never goes in code: add keys, translated, to every
+  `src/Talt.Client/Localization/Strings.<code>.json` (17 languages, listed in `Data/languages.json`; tests
+  check that all have the same keys and placeholders, that the font has their characters and that texts fit).
 - Game content and balancing values belong in data files validated at load, not in code.
 - No code, art, text or names from existing tycoon games; never use the trademark "Transport Tycoon".
   New dependencies must have a licence compatible with a closed commercial game and be justified in

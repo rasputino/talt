@@ -62,7 +62,7 @@ public class PlayerSettingsTests
     public void InvalidValues_FallBackOneByOne()
     {
         var settings = new PlayerSettings();
-        settings.ReadFrom("""{ "language": "fr", "uiScale": 3.3, "vsync": false, "windowWidth": 10, "currency": "GBP", "nonsense": 1, "masterVolume": 2, "musicVolume": "loud", "muted": "yes" }""");
+        settings.ReadFrom("""{ "language": "xx", "uiScale": 3.3, "vsync": false, "windowWidth": 10, "currency": "GBP", "nonsense": 1, "masterVolume": 2, "musicVolume": "loud", "muted": "yes" }""");
         Assert.Null(settings.Language);
         Assert.Null(settings.UiScale);
         Assert.False(settings.VSync);
