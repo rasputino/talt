@@ -563,8 +563,10 @@ the consumers around them. Spec and design: `specs/010-stations-cargo/` (researc
   bounding box, name parts (town, kind, place, number) or a custom name, handled cargo categories, catchment
   radius and group. Station tiles are in a tile → piece dictionary (type, direction). Groups (research R4) are
   connected components of warehouses and the road stations with a piece inside their influence square
-  (warehouses link when their squares overlap); without warehouses every station is its own group (fast path,
-  appended on creation). Per group × cargo flat tables hold the served flag, rating (0–1 000), waiting total,
+  (warehouses link when their squares overlap), and of docks and the road or rail stations of the company that
+  touch them, corners included (they stay separate stations, so removing the dock removes only the dock);
+  otherwise every station is its own group (fast path, appended on creation). Groups are saved, so a game saved
+  before the dock rule regroups at its next full recomputation (any station removed, or built where it groups). Per group × cargo flat tables hold the served flag, rating (0–1 000), waiting total,
   FIFO packet list, last pickup day and speed and this/last month's received, picked-up, delivered and lost
   figures. Waiting cargo is a pool of aggregated packets (amount, origin station, source town, destination
   — "any" until feature 013 — and pickup day) with a free list; nothing is stored per unit.
@@ -1184,9 +1186,13 @@ Design: `specs/006-construction-framework/` (research R1–R14, data model, cont
   airports), road and rail depots first; then the track of the area in one `RailPlanner` plan and the roads
   in one `RoadPlanner` plan (both take a `TileSet`, so links, signals, bridge and tunnel ends stay
   consistent across the sweep); then trees, town buildings and the other objects. Sub-plans are merged with
-  `ConstructionPlan.AppendFrom` (their problems become non-blocking) and `Committed` keeps the registries
+  `ConstructionPlanner.MergeRemoval` (their problems become non-blocking) and `Committed` keeps the registries
   that live outside the tiles (station pieces, depots, terminals) in step, clearing the undo record when it
-  had to. The dedicated removal commands stay in the simulation for recorded sessions but are no longer
+  had to. Each sub-plan starts from the game's state, so the merge drops what would bring back a piece or a link
+  demolished by an earlier one. A drive-through stop is not tile data (its tile stays a road, often a town's), so
+  its change carries `TileChange.StopRemoved`: clearing just that tile takes the stop and leaves the road, a larger
+  area takes both. A bay goes with the road it opens onto, and on a level crossing only the track goes. The
+  dedicated removal commands stay in the simulation for recorded sessions but are no longer
   tools of the toolbar.
 - **Costs and limits** come from `construction.json` (starting balance 500 000, 250 per tile per step,
   40 per tree, demolish costs by object kind, undo window 200 ticks, max height 120, 16 384 tiles per
@@ -2332,9 +2338,9 @@ Two additional paired launches ran identical render probes in forward (014, 020)
 A subsequent comparison against updated main (`a1426b1`) loaded the exact same 014 reference save in both clients. The run order was main, 020, 020, main. All four selected normal speed at tick 401, selected fast forward at tick 641 and exited at tick 2401. Median normal FPS was 54 and 54 on main, and 55 and 54.5 on 020. All four fast-forward medians were 30 FPS. Under these conditions the normal-speed shortfall against 60 FPS was already present on main, with no observed FPS loss from 020.
 ## Ships and aircraft (feature 021, version 2)
 
-Water and air services share the station registry, warehouse groups, ordered line stops, cargo holds, destination routing and accounts with road and rail. Dock and airport footprints each have one station ID. A terminal next to a road stop retains its identity. The existing warehouse grouping rule joins transfer stock across modes.
+Water and air services share the station registry, warehouse groups, ordered line stops, cargo holds, destination routing and accounts with road and rail. Dock and airport footprints each have one station ID. A terminal next to a road stop retains its identity. The warehouse grouping rule joins transfer stock across modes, and a road or rail station touching a dock groups with it without a warehouse.
 
-`TerminalPlanner` supplies both construction previews and command validation. A dock or airport joins no other station, so `StationRegistry.PreviewTerminal` previews its catchment as the footprint grown by the piece's radius, and the client (`ToolCatchment`) draws it while placing it, like a road stop's. A canal drag occupies a straight run of level tiles. A lock drag joins two adjacent tiles exactly one level apart, in either direction; the facility stores its low end first, and the player places each lock. A canal or lock tile that a dock uses as its access cannot be removed while the dock stands. Adding a stop to a line is refused when a ship or aircraft on that line could not use it. `WaterNetwork` overlays those changes on the natural water flags. Navigation collapses fully navigable uniform sectors to coarse nodes and uses exact steps at mixed shorelines and along artificial waterways. A route includes both endpoints. The water cache is derived and drops entries after topology edits.
+`TerminalPlanner` supplies both construction previews and command validation. A dock or airport never merges into another station (a dock only shares cargo with those touching it), so `StationRegistry.PreviewTerminal` previews its catchment as the footprint grown by the piece's radius, and the client (`ToolCatchment`) draws it while placing it, like a road stop's. A canal drag occupies a straight run of level tiles. A lock drag joins two adjacent tiles exactly one level apart, in either direction; the facility stores its low end first, and the player places each lock. A canal or lock tile that a dock uses as its access cannot be removed while the dock stands. Adding a stop to a line is refused when a ship or aircraft on that line could not use it. `WaterNetwork` overlays those changes on the natural water flags. Navigation collapses fully navigable uniform sectors to coarse nodes and uses exact steps at mixed shorelines and along artificial waterways. A route includes both endpoints. The water cache is derived and drops entries after topology edits.
 
 `IntermodalSystem` stores integer motion in fleet slot order. Runway requests are collected before grants. Each runway alternates eligible landings and departures, ordering requests within each queue by tick and vehicle ID. A landing reserves a gate and a runway together. A take-off releases its gate when granted. Ships request exclusive lock use by arrival tick and ID. The client reads poses, station footprints and catalog data for presentation. Purchases, line assignments and construction enter the simulation command queue.
 

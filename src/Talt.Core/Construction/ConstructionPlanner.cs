@@ -39,6 +39,8 @@ public sealed class ConstructionPlanner
 
     private readonly TileSet _tiles = new(4096);
     private readonly TileSet _cleared = new(1024);
+    private readonly TileSet _goneRoads = new(1024);
+    private readonly TileSet _goneRails = new(1024);
     private readonly TileSet _railTiles = new(1024);
     private readonly TileSet _roadTiles = new(1024);
     private readonly ConstructionPlan _removal = new();
@@ -201,6 +203,8 @@ public sealed class ConstructionPlanner
         var heights = map.Heights;
         _demolishedBuildings.Clear();
         _cleared.Clear();
+        _goneRoads.Clear();
+        _goneRails.Clear();
         _railTiles.Clear();
         _roadTiles.Clear();
 
@@ -211,10 +215,20 @@ public sealed class ConstructionPlanner
             for (var x = rect.X0; x <= rect.X1; x++)
             {
                 var i = map.Index(x, z);
-                if (_cleared.Find(i) < 0 && objects.OwnerAt(i).IsCompany(companyId)
-                    && DemolishPiece(state, companyId, i, x, z, objects.KindAt(i)))
+                if (HasOwnStop(state, companyId, i))
                 {
-                    continue;
+                    // The stop first: a click on it leaves the road (a second click takes it), while a drag
+                    // over several tiles demolishes the road below too.
+                    Stations.StationPlanner.PlanRemoval(state, companyId, x, z, _removal);
+                    MergeRemoval();
+                    if (rect.TileCount == 1)
+                    {
+                        _cleared.Add(i, out _);
+                    }
+                }
+                else if (_cleared.Find(i) < 0 && objects.OwnerAt(i).IsCompany(companyId))
+                {
+                    DemolishPiece(state, companyId, i, x, z, objects.KindAt(i));
                 }
             }
         }
@@ -237,7 +251,7 @@ public sealed class ConstructionPlanner
                     continue;
                 }
 
-                if (owner.IsCompany(companyId) && state.Rails.HasRail(i))
+                if (state.Rails.HasRail(i)) // On a level crossing the track goes and the road stays, a town street too.
                 {
                     _railTiles.Add(i, out _);
                 }
@@ -327,9 +341,9 @@ public sealed class ConstructionPlanner
 
     /// <summary>
     /// Plans the demolition of a whole piece the registries track (a station piece or warehouse, a terminal, a
-    /// road or rail depot) from one of its tiles. Returns false when the tile holds no such piece.
+    /// road or rail depot) from one of its tiles; nothing when the tile holds no such piece.
     /// </summary>
-    private bool DemolishPiece(ConstructionState state, int companyId, int tile, int x, int z, TileObjectKind kind)
+    private void DemolishPiece(ConstructionState state, int companyId, int tile, int x, int z, TileObjectKind kind)
     {
         if (kind == TileObjectKind.Station)
         {
@@ -338,14 +352,14 @@ public sealed class ConstructionPlanner
                 // A canal, lock, dock or airport goes as a whole (its station part too).
                 Intermodal.TerminalPlanner.PlanRemoval(state, companyId, x, z, _removal);
                 MergeRemoval();
-                return true;
+                return;
             }
 
             if (state.Stations?.HasPiece(tile) == true)
             {
                 Stations.StationPlanner.PlanRemoval(state, companyId, x, z, _removal);
                 MergeRemoval();
-                return true;
+                return;
             }
         }
 
@@ -353,37 +367,113 @@ public sealed class ConstructionPlanner
         {
             Rails.PlanDepotRemoval(state, companyId, tile, _removal);
             MergeRemoval();
-            return true;
+            return;
         }
 
         if (kind == TileObjectKind.Depot && state.Depots is not null)
         {
             Vehicles.DepotPlanner.PlanRemoval(state, companyId, Vehicles.VehicleRules.Default, x, z, _removal);
             MergeRemoval();
-            return true;
+            return;
         }
-
-        return false;
     }
+
+    /// <summary>True when the company's drive-through stop stands on the tile, whoever owns the road (or with none left).</summary>
+    private static bool HasOwnStop(ConstructionState state, int companyId, int tile) =>
+        state.Stations is { } stations
+        && stations.TryGetPieceAt(tile, out var stationId, out var type, out _)
+        && type != global::Talt.Core.Stations.StationRegistry.WarehousePiece
+        && stations.Rules.Pieces[type].Form == global::Talt.Core.Stations.StationPieceForm.DriveThrough
+        && stations.OwnerAt(stations.SlotOf(stationId)) == companyId;
 
     /// <summary>
     /// Adds the plan of one piece's demolition to the clear plan and remembers the tiles the piece occupies, so
-    /// a warehouse or a dock is not planned again from each of its tiles.
+    /// a warehouse or a dock is not planned again from each of its tiles. Every such plan starts from the game's
+    /// state, not from the plans merged before it, so it is corrected here: it may not bring back a piece that is
+    /// already gone, nor a link into one. A bay that loses its road goes with it.
     /// </summary>
     private void MergeRemoval()
     {
+        var plan = _plan;
         for (var i = 0; i < _removal.ChangeCount; i++)
         {
             var change = _removal.Changes[i];
-            if (change.OldObject != change.NewObject
-                || (change.OldRoad.HasRoad && !change.NewRoad.HasRoad)
-                || (change.OldRail.HasRail && !change.NewRail.HasRail))
+            var tile = change.Index;
+            if ((change.RoadChanged && _goneRoads.Find(tile) >= 0) || (change.RailChanged && _goneRails.Find(tile) >= 0))
             {
-                _cleared.Add(change.Index, out _);
+                continue;
+            }
+
+            if (change.RoadChanged && change.NewRoad.HasRoad)
+            {
+                var gone = LinksInto(_goneRoads, tile, change.NewRoad.Links, change.NewRoad.LongLinkDirection);
+                change = change with
+                {
+                    NewRoad = change.NewRoad with { Links = (byte)(change.NewRoad.Links & ~gone), Exits = (byte)(change.NewRoad.Exits & ~gone) },
+                };
+                if (change.NewRoad.Links == 0 && change.OldRoad.Links != 0 && change.NewObject == TileObjectKind.Station
+                    && change.OldOwner.IsCompany(_companyId) && _state.Stations is { } stations
+                    && stations.TryGetPieceAt(tile, out _, out var type, out _))
+                {
+                    plan.Cost += stations.Rules.Pieces[type].RemoveCost;
+                    change = change with { NewObject = TileObjectKind.None, NewOwner = TileOwner.None, NewRoad = change.OldRoad.PassingOnly };
+                }
+            }
+
+            if (change.RailChanged && change.NewRail.HasRail)
+            {
+                var gone = LinksInto(_goneRails, tile, change.NewRail.Links, change.NewRail.LongLinkDirection);
+                change = change with { NewRail = change.NewRail with { Links = (byte)(change.NewRail.Links & ~gone) } };
+            }
+
+            plan.AddChange(change);
+            var losesRoad = change.OldRoad.HasRoad && !change.NewRoad.HasRoad;
+            var losesRail = change.OldRail.HasRail && !change.NewRail.HasRail;
+            if (change.OldObject != change.NewObject || losesRoad || losesRail)
+            {
+                _cleared.Add(tile, out _);
+            }
+
+            if (losesRoad)
+            {
+                _goneRoads.Add(tile, out _);
+            }
+
+            if (losesRail)
+            {
+                _goneRails.Add(tile, out _);
             }
         }
 
-        _plan.AppendFrom(_removal);
+        foreach (var problem in _removal.Problems)
+        {
+            // The stations that used a demolished road go with it, so they are no reason to mark it as left out.
+            if (problem.Reason != ConstructionReasons.StationRoad || _goneRoads.Find(problem.Index) < 0)
+            {
+                plan.AddProblem(problem.Index, problem.Reason, blocking: false);
+            }
+        }
+
+        plan.Cost += _removal.Cost;
+    }
+
+    /// <summary>The links of a tile that lead to a neighbour in <paramref name="gone"/> (a bridge or tunnel link does not).</summary>
+    private int LinksInto(TileSet gone, int tile, int links, int longDirection)
+    {
+        var result = 0;
+        for (var d = 0; d < 8 && gone.Count > 0; d++)
+        {
+            if ((links & (1 << d)) != 0 && d != longDirection)
+            {
+                var neighbour = _state.Roads.Neighbour(tile, d);
+                if (neighbour >= 0 && gone.Find(neighbour) >= 0)
+                {
+                    result |= 1 << d;
+                }
+            }
+        }
+
+        return result;
     }
 
     private bool Begin(ConstructionState state, int companyId, TileRect area, ConstructionPlan plan, out TileRect rect)

@@ -208,11 +208,12 @@ internal sealed class PreviewBoxes
     }
 
     /// <summary>
-    /// True when the action takes something away from the tile: its object, a tree, its road or its track.
+    /// True when the action takes something away from the tile: its object, a tree, its road, its track or the stop on it.
     /// A neighbour that only loses a link keeps its piece and is not marked as removed.
     /// </summary>
     private static bool Loses(in TileChange change) =>
-        change.OldObject != change.NewObject
+        change.StopRemoved
+        || change.OldObject != change.NewObject
         || (change.OldRoad.HasRoad && !change.NewRoad.HasRoad)
         || (change.OldRail.HasRail && !change.NewRail.HasRail)
         || (change.OldScenery != Scenery.None && change.NewScenery == Scenery.None);

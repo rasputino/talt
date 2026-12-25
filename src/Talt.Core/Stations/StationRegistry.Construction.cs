@@ -317,9 +317,9 @@ public sealed partial class StationRegistry
         RegisterGrid(slot);
         _dirty[slot] = true;
         _coverageChanged = true;
-        if (!HasWarehouse(_owner[slot]))
+        if (!HasWarehouse(_owner[slot]) && !TouchesAcrossDock(slot))
         {
-            // Without warehouses every station is its own group: a new station appends one, a join changes none.
+            // Nothing to group with: a new station appends its own group, a join changes none.
             if (_group[slot] < 0)
             {
                 AppendGroup(slot);

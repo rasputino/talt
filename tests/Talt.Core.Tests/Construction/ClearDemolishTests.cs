@@ -1,3 +1,4 @@
+using Talt.Core.Commands;
 using Talt.Core.Construction;
 using Talt.Core.Roads;
 using Talt.Core.Rails;
@@ -111,5 +112,146 @@ public class ClearDemolishTests
         var result = new ClearAreaCommand(Company.PlayerId, 40, 40, 42, 42).Validate(kit.Simulation);
 
         Assert.Equal(ConstructionReasons.NothingToDo, result.ReasonCode);
+    }
+
+    /// <summary>A company stop on a town street, as in the play-test save of 2026-12-24.</summary>
+    private static StationKit TownStreetWithStop()
+    {
+        var kit = StationKit.Flat();
+        Assert.True(kit.Road(10, 10, 20, 10).Succeeded, kit.Last.ReasonCode);
+        Assert.True(kit.Build("bus-stop", 12, 10).Succeeded, kit.Last.ReasonCode);
+        for (var x = 10; x <= 20; x++)
+        {
+            kit.State.Objects.Set(kit.Tile(x, 10), TileObjectKind.Road, TileOwner.Town(0));
+        }
+
+        return kit;
+    }
+
+    private static CommandResult Clear(StationKit kit, int x0, int z0, int x1, int z1) =>
+        kit.Run(new ClearAreaCommand(Company.PlayerId, x0, z0, x1, z1));
+
+    [Fact]
+    public void Clear_OneTile_TakesTheStop_AndLeavesTheTownStreet()
+    {
+        var kit = TownStreetWithStop();
+        var tile = kit.Tile(12, 10);
+
+        Assert.True(Clear(kit, 12, 10, 12, 10).Succeeded, kit.Last.ReasonCode);
+
+        Assert.Equal(-1, kit.StationAt(12, 10));
+        Assert.True(kit.State.Roads.HasRoad(tile));
+        Assert.Equal(TileOwner.Town(0), kit.State.Objects.OwnerAt(tile));
+        Assert.False(kit.State.Undo.HasValue);
+    }
+
+    [Fact]
+    public void Clear_OneTile_TakesTheStopFirst_OnTheCompanyRoad()
+    {
+        var kit = StationKit.Flat();
+        Assert.True(kit.Road(10, 10, 20, 10).Succeeded, kit.Last.ReasonCode);
+        Assert.True(kit.Build("bus-stop", 12, 10).Succeeded, kit.Last.ReasonCode);
+
+        Assert.True(Clear(kit, 12, 10, 12, 10).Succeeded, kit.Last.ReasonCode);
+        Assert.Equal(-1, kit.StationAt(12, 10));
+        Assert.True(kit.State.Roads.HasRoad(kit.Tile(12, 10)));
+
+        Assert.True(Clear(kit, 12, 10, 12, 10).Succeeded, kit.Last.ReasonCode);
+        Assert.False(kit.State.Roads.HasRoad(kit.Tile(12, 10)));
+    }
+
+    [Fact]
+    public void Clear_AnArea_TakesTheRoadAndItsStopTogether()
+    {
+        var kit = StationKit.Flat();
+        Assert.True(kit.Road(10, 10, 20, 10).Succeeded, kit.Last.ReasonCode);
+        Assert.True(kit.Build("bus-stop", 12, 10).Succeeded, kit.Last.ReasonCode);
+
+        Assert.True(Clear(kit, 11, 10, 13, 10).Succeeded, kit.Last.ReasonCode);
+
+        Assert.Equal(-1, kit.StationAt(12, 10));
+        Assert.False(kit.State.Roads.HasRoad(kit.Tile(12, 10)));
+    }
+
+    [Fact]
+    public void Clear_RemovesAStopLeftWithoutItsRoad()
+    {
+        // Saves made before the fix hold stops whose street was demolished from under them.
+        var kit = StationKit.Flat();
+        Assert.True(kit.Road(10, 10, 20, 10).Succeeded, kit.Last.ReasonCode);
+        Assert.True(kit.Build("bus-stop", 12, 10).Succeeded, kit.Last.ReasonCode);
+        var tile = kit.Tile(12, 10);
+        kit.State.Objects.Set(tile, TileObjectKind.None, TileOwner.None);
+
+        Assert.True(Clear(kit, 12, 10, 12, 10).Succeeded, kit.Last.ReasonCode);
+
+        Assert.Equal(-1, kit.StationAt(12, 10));
+    }
+
+    [Fact]
+    public void Clear_OfTheRoadInFrontOfABay_TakesTheBay()
+    {
+        var kit = StationKit.Flat();
+        Assert.True(kit.Road(10, 10, 20, 10).Succeeded, kit.Last.ReasonCode);
+        Assert.True(kit.Build("bus-bay", 12, 9).Succeeded, kit.Last.ReasonCode);
+
+        Assert.True(Clear(kit, 12, 10, 12, 10).Succeeded, kit.Last.ReasonCode);
+
+        Assert.Equal(-1, kit.StationAt(12, 9));
+        Assert.Equal(TileObjectKind.None, kit.State.Objects.KindAt(kit.Tile(12, 9)));
+        Assert.False(kit.State.Roads.HasRoad(kit.Tile(12, 9)));
+    }
+
+    [Fact]
+    public void Clear_ABayWithItsRoad_LeavesNothingBehind()
+    {
+        var kit = StationKit.Flat();
+        Assert.True(kit.Road(10, 10, 20, 10).Succeeded, kit.Last.ReasonCode);
+        Assert.True(kit.Build("bus-bay", 12, 9).Succeeded, kit.Last.ReasonCode);
+
+        Assert.True(Clear(kit, 12, 9, 12, 10).Succeeded, kit.Last.ReasonCode);
+
+        Assert.Equal(-1, kit.StationAt(12, 9));
+        Assert.Equal(TileObjectKind.None, kit.State.Objects.KindAt(kit.Tile(12, 9)));
+        Assert.False(kit.State.Roads.HasRoad(kit.Tile(12, 9)));
+    }
+
+    [Fact]
+    public void Clear_ARailStation_LeavesNothingBehind()
+    {
+        var kit = StationKit.Flat();
+        Assert.True(kit.Run(new BuildRailCommand(Company.PlayerId, "normal", 10, 20, 24, 20)).Succeeded, kit.Last.ReasonCode);
+        Assert.True(kit.Run(new BuildRailStationCommand(Company.PlayerId, 14, 20, 0, 2, 4)).Succeeded, kit.Last.ReasonCode);
+
+        Assert.True(Clear(kit, 13, 20, 18, 21).Succeeded, kit.Last.ReasonCode);
+
+        for (var z = 20; z <= 21; z++)
+        {
+            for (var x = 13; x <= 18; x++)
+            {
+                Assert.Equal(-1, kit.StationAt(x, z));
+                Assert.Equal(TileObjectKind.None, kit.State.Objects.KindAt(kit.Tile(x, z)));
+                Assert.False(kit.State.Rails.HasRail(kit.Tile(x, z)));
+            }
+        }
+
+        Assert.Null(kit.State.Rails.Validate());
+    }
+
+    [Fact]
+    public void Clear_ATownStreetWithATrack_TakesTheTrackAndLeavesTheStreet()
+    {
+        var kit = StationKit.Flat();
+        Assert.True(kit.Road(10, 10, 20, 10).Succeeded, kit.Last.ReasonCode);
+        Assert.True(kit.Run(new BuildRailCommand(Company.PlayerId, "normal", 15, 6, 15, 14)).Succeeded, kit.Last.ReasonCode);
+        var tile = kit.Tile(15, 10);
+        Assert.True(kit.State.Rails.HasRail(tile) && kit.State.Roads.HasRoad(tile));
+        kit.State.Objects.Set(tile, TileObjectKind.Road, TileOwner.Town(0));
+
+        Assert.True(Clear(kit, 15, 10, 15, 10).Succeeded, kit.Last.ReasonCode);
+
+        Assert.False(kit.State.Rails.HasRail(tile));
+        Assert.True(kit.State.Roads.HasRoad(tile));
+        Assert.Null(kit.State.Rails.Validate());
     }
 }

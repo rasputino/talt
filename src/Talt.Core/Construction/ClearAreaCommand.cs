@@ -41,14 +41,22 @@ public sealed record ClearAreaCommand(int CompanyId, int X0, int Z0, int X1, int
         var registriesChanged = false;
         foreach (var change in state.Plan.Changes)
         {
+            var tile = change.Index;
+            var x = tile % map.Width;
+            var z = tile / map.Width;
+            if (change.StopRemoved)
+            {
+                // A drive-through stop stands on a road tile, whose object does not tell that the stop went.
+                state.Stations!.RemovePieceAt(x, z);
+                registriesChanged = true;
+                continue;
+            }
+
             if (change.OldObject == change.NewObject)
             {
                 continue;
             }
 
-            var tile = change.Index;
-            var x = tile % map.Width;
-            var z = tile / map.Width;
             switch (change.OldObject)
             {
                 case TileObjectKind.Station:

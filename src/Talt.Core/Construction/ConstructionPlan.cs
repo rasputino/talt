@@ -43,7 +43,8 @@ public readonly record struct TileRect
 /// One tile the planned action changes (data-model.md ConstructionPlan.Changes): height, scenery and
 /// object before and after, and for road actions (feature 007) the road piece before and after. Only
 /// changes with <paramref name="RoadChanged"/> write the road piece, so terraform and clear never touch roads; rail
-/// actions (feature 015) likewise carry the rail piece with <paramref name="RailChanged"/>.
+/// actions (feature 015) likewise carry the rail piece with <paramref name="RailChanged"/>. <paramref name="StopRemoved"/>
+/// marks a drive-through stop taken off its road: the stop is not tile data, so nothing else in the change shows it.
 /// </summary>
 public readonly record struct TileChange(
     int Index,
@@ -60,7 +61,8 @@ public readonly record struct TileChange(
     bool RoadChanged = false,
     Rails.RailPiece OldRail = default,
     Rails.RailPiece NewRail = default,
-    bool RailChanged = false);
+    bool RailChanged = false,
+    bool StopRemoved = false);
 
 /// <summary>
 /// A tile where the action is not allowed, with the reason code (data-model.md ConstructionPlan.Problems).
@@ -152,28 +154,6 @@ public sealed class ConstructionPlan
         {
             Reason ??= reason;
         }
-    }
-
-    /// <summary>
-    /// Adds the changes, problems and cost of another plan (the clear tool plans each tile's construction with
-    /// the planner of its own kind and merges the results into one action). Problems arrive as non-blocking:
-    /// the pieces that cannot go are skipped and shown, and the rest of the area is still demolished.
-    /// </summary>
-    internal void AppendFrom(ConstructionPlan other)
-    {
-        ArgumentNullException.ThrowIfNull(other);
-        EnsureCapacity(ChangeCount + other.ChangeCount);
-        foreach (var change in other.Changes)
-        {
-            AddChange(change);
-        }
-
-        foreach (var problem in other.Problems)
-        {
-            AddProblem(problem.Index, problem.Reason, blocking: false);
-        }
-
-        Cost += other.Cost;
     }
 
     /// <summary>Copies another plan (used to keep the validated plan for the command's application).</summary>

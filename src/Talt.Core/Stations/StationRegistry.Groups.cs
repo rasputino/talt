@@ -1,4 +1,5 @@
 using Talt.Core.Determinism;
+using Talt.Core.Roads;
 
 namespace Talt.Core.Stations;
 
@@ -178,7 +179,7 @@ public sealed partial class StationRegistry
     }
 
     /// <summary>
-    /// Fast path of <see cref="RecomputeGroups"/> for a new station when the company has no warehouse: the station
+    /// Fast path of <see cref="RecomputeGroups"/> for a new station when the company has no warehouse and it touches no dock: the station
     /// becomes a group of its own at the end (the same result as a full recomputation, since new stations have the
     /// highest id).
     /// </summary>
@@ -197,6 +198,50 @@ public sealed partial class StationRegistry
         _groupMembers[_memberCount++] = _id[slot];
         _group[slot] = g;
     }
+
+    /// <summary>True when the station is a dock touching a road or rail station of its company, or such a station touching a dock.</summary>
+    private bool TouchesAcrossDock(int slot)
+    {
+        foreach (var tile in _tiles[slot])
+        {
+            for (var d = 0; d < 8; d++)
+            {
+                if (DockNeighbour(slot, tile, d) >= 0)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// The slot of the station next to <paramref name="tile"/> of station <paramref name="slot"/> when they share cargo by
+    /// touching: one is a dock and the other a road or rail station of the same company; −1 otherwise.
+    /// </summary>
+    private int DockNeighbour(int slot, int tile, int direction)
+    {
+        var x = (tile % _map.Width) + Dir8.OffsetX(direction);
+        var z = (tile / _map.Width) + Dir8.OffsetZ(direction);
+        if (!_map.Contains(x, z) || !_pieces.TryGetValue(_map.Index(x, z), out var piece))
+        {
+            return -1;
+        }
+
+        var other = SlotOf(piece.StationId);
+        if (other < 0 || _owner[other] != _owner[slot])
+        {
+            return -1;
+        }
+
+        var a = (StationKind)_kind[slot];
+        var b = (StationKind)_kind[other];
+        var joins = (a == StationKind.Dock && b is (StationKind.Road or StationKind.Rail))
+            || (b == StationKind.Dock && a is (StationKind.Road or StationKind.Rail));
+        return joins ? other : -1;
+    }
+
     /// <summary>
     /// Recomputes the groups after construction (research R4): union–find over the stations in id order,
     /// then moves the old groups' state into the new ones (merge: added, split: divided by station count),
@@ -325,6 +370,28 @@ public sealed partial class StationRegistry
                                 break;
                             }
                         }
+                    }
+                }
+            }
+        }
+
+        // Road and rail stations touching a dock, corners included, share its cargo without a warehouse.
+        for (var i = 0; i < _count; i++)
+        {
+            var dock = order[i];
+            if (_kind[dock] != (byte)StationKind.Dock)
+            {
+                continue;
+            }
+
+            foreach (var tile in _tiles[dock])
+            {
+                for (var d = 0; d < 8; d++)
+                {
+                    var s = DockNeighbour(dock, tile, d);
+                    if (s >= 0)
+                    {
+                        Union(i, indexOfSlot[s]);
                     }
                 }
             }

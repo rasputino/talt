@@ -205,7 +205,7 @@ public static class StationPlanner
         if (type.Form == StationPieceForm.DriveThrough)
         {
             // The road stays: an unchanged tile records the action and lets the client redraw the tile.
-            AddUnchanged(state, tile, plan);
+            AddUnchanged(state, tile, plan, stopRemoved: true);
             return;
         }
 
@@ -388,13 +388,13 @@ public static class StationPlanner
         return spread > stations.Rules.MaxSpread ? ConstructionReasons.StationTooSpread : null;
     }
 
-    private static void AddUnchanged(ConstructionState state, int tile, ConstructionPlan plan)
+    private static void AddUnchanged(ConstructionState state, int tile, ConstructionPlan plan, bool stopRemoved = false)
     {
         var map = state.Map;
         var h = map.Heights[tile];
         var scenery = map.SceneryData[tile];
         var kind = state.Objects.KindAt(tile);
         var owner = state.Objects.OwnerAt(tile);
-        plan.AddChange(new TileChange(tile, h, h, scenery, scenery, kind, kind, owner, owner));
+        plan.AddChange(new TileChange(tile, h, h, scenery, scenery, kind, kind, owner, owner, StopRemoved: stopRemoved));
     }
 }
