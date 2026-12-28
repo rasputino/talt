@@ -86,6 +86,19 @@ public class PlayerSettingsTests
     }
 
     [Fact]
+    public void VehicleSounds_AreReadAndDefaultToTheShortOnes()
+    {
+        var settings = new PlayerSettings();
+        Assert.Equal(VehicleSoundMode.StartStopAndApproach, settings.VehicleSounds);
+        settings.ReadFrom("""{ "vehicleSounds": "continuous" }""");
+        Assert.Equal(VehicleSoundMode.Continuous, settings.VehicleSounds);
+        Assert.Empty(settings.LoadProblems);
+        settings.ReadFrom("""{ "vehicleSounds": "loud" }""");
+        Assert.Equal(VehicleSoundMode.Continuous, settings.VehicleSounds);
+        Assert.Single(settings.LoadProblems);
+    }
+
+    [Fact]
     public void Version1File_KeepsTheFastForwardSetting()
     {
         // Feature 001 files only had this property.

@@ -207,6 +207,17 @@
     "minZoomGain": 0.2,
     "behindGain": 0.65,
     "panWidth": 0.8,
-    "pauseFadeSeconds": 0.6
+    "pauseFadeSeconds": 0.6,
+    "burst": {
+      "seconds": 2.5,
+      "fadeInSeconds": 0.3,
+      "fadeOutSeconds": 0.8,
+      "cooldownSeconds": 8,
+      "scanSeconds": 0.1,
+      "motionDistanceTiles": 60,
+      "brakeSpeedFraction": 0.35,
+      "approachDistanceTiles": 12,
+      "approachCameraDistance": 45
+    }
   }
 }

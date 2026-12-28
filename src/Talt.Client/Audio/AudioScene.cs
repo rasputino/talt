@@ -44,5 +44,6 @@ internal readonly ref struct AudioScene
 /// <summary>
 /// Where a train is heard from and which engine loop it plays: the leading part (in travel order)
 /// whose rolling-stock <c>soundId</c> is not <see cref="AudioDefinition.NoSound"/>.
+/// <c>Speed</c> is the train's simulation speed, or <see cref="VehicleSoundTriggers.UnknownSpeed"/>.
 /// </summary>
-internal readonly record struct TrainAudioSource(int TrainId, Vector3 Position, string SoundId);
+internal readonly record struct TrainAudioSource(int TrainId, Vector3 Position, string SoundId, int Speed = VehicleSoundTriggers.UnknownSpeed);

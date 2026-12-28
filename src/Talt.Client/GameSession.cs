@@ -356,6 +356,14 @@ internal sealed partial class GameSession
                 }
 
                 _trainSoundCount = TrainAudioSources.Build(_trainCurrent.AsSpan(0, _trainCurrentCount), trains.Rules.Models, _trainSounds);
+                for (var i = 0; i < _trainSoundCount; i++)
+                {
+                    if (trains.Find(_trainSounds[i].TrainId) is { } train)
+                    {
+                        _trainSounds[i] = _trainSounds[i] with { Speed = train.Speed };
+                    }
+                }
+
                 _trainSoundsTick = Simulation.CurrentTick;
             }
 
@@ -781,7 +789,7 @@ internal sealed partial class GameSession
     }
 
     /// <summary>Height given to vehicles that are not drawn (inside depots and tunnels).</summary>
-    private const float HiddenY = -1000f;
+    internal const float HiddenY = -1000f;
 
     /// <summary>
     /// Small rising boxes behind broken-down vehicles (clarification Q2): grey smoke for combustion models, yellow

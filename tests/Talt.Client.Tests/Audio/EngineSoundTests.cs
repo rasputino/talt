@@ -129,7 +129,7 @@ public class EngineSoundTests
     public void Train_PlaysItsLocomotiveEngine()
     {
         var backend = new FakeAudioBackend();
-        using var audio = new AudioSystem(backend, AudioTestData.Definition(), new PlayerSettings());
+        using var audio = new AudioSystem(backend, AudioTestData.Definition(), new PlayerSettings { VehicleSounds = VehicleSoundMode.Continuous });
         var steam = Sound(RailRules.Default.Models, "loco-ironhorse");
         TrainAudioSource[] trains = [new(0, new Vector3(1, 0, 0), steam)];
         audio.Update(Scene([], [], trains));
@@ -144,7 +144,7 @@ public class EngineSoundTests
     public void VehicleWithoutAModel_KeepsTheGenericEngine()
     {
         var backend = new FakeAudioBackend();
-        using var audio = new AudioSystem(backend, AudioTestData.Definition(), new PlayerSettings());
+        using var audio = new AudioSystem(backend, AudioTestData.Definition(), new PlayerSettings { VehicleSounds = VehicleSoundMode.Continuous });
         audio.Update(Scene([new(new Vector4(1, 0, 0, 0), default)], [5], []));
         Assert.NotNull(backend.VoicePlaying("VehicleEngine.flac"));
     }

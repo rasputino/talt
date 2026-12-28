@@ -444,6 +444,18 @@ internal static class SettingsWindow
             settings.AmbientVolume = value;
             host.ApplySettings();
         });
+        VehicleSoundMode[] vehicleSounds = [VehicleSoundMode.StartStopAndApproach, VehicleSoundMode.StartStop, VehicleSoundMode.Continuous];
+        Row(form, "settings.vehicleSounds", new Dropdown(
+            vehicleSounds.Select(m => new DropdownChoice(TextRef.Of(VehicleSoundKey(m)), m)).ToList(),
+            () => Array.IndexOf(vehicleSounds, settings.VehicleSounds),
+            index =>
+            {
+                settings.VehicleSounds = vehicleSounds[index];
+                host.ApplySettings();
+            })
+        {
+            Tooltip = TextRef.Of("settings.vehicleSounds.tooltip"),
+        });
         form.Add(new Checkbox(TextRef.Of("settings.mute"), () => settings.Muted, value =>
         {
             settings.Muted = value;
@@ -580,6 +592,13 @@ internal static class SettingsWindow
         var text = value.ToString();
         return char.ToLowerInvariant(text[0]) + text[1..];
     }
+
+    private static string VehicleSoundKey(VehicleSoundMode mode) => mode switch
+    {
+        VehicleSoundMode.Continuous => "settings.vehicleSounds.continuous",
+        VehicleSoundMode.StartStop => "settings.vehicleSounds.startStop",
+        _ => "settings.vehicleSounds.approach",
+    };
 
     private static void Row(StackPanel form, string labelKey, Widget editor)
     {

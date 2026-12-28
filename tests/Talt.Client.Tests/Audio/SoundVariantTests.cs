@@ -74,7 +74,7 @@ public class SoundVariantTests
     public void Vehicle_KeepsItsVariantWhenItsVoiceIsReassigned()
     {
         var backend = new FakeAudioBackend();
-        using var audio = new AudioSystem(backend, DefinitionWithVariants(), new PlayerSettings(), randomSeed: 5);
+        using var audio = new AudioSystem(backend, DefinitionWithVariants(), new PlayerSettings { VehicleSounds = VehicleSoundMode.Continuous }, randomSeed: 5);
         audio.Update(Scene(vehicleId: 9, x: 1f));
         var before = PlayingEngine(backend);
         audio.Update(Scene(vehicleId: -1, x: 1f));
@@ -93,7 +93,7 @@ public class SoundVariantTests
         var game = GameSetup.Create(new NewGameOptions(ChunksPerSide: 4, VehicleCount: 0, Seed: 3));
         var definition = DefinitionWithVariants();
         var backend = new FakeAudioBackend();
-        using var audio = new AudioSystem(backend, definition, new PlayerSettings(), randomSeed: 11);
+        using var audio = new AudioSystem(backend, definition, new PlayerSettings { VehicleSounds = VehicleSoundMode.Continuous }, randomSeed: 11);
         audio.SetGame(game.Map);
 
         var seconds = definition.AmbientVariantSeconds * 6;
@@ -117,7 +117,7 @@ public class SoundVariantTests
     private static string EnginePlayedBy(int vehicleId, int seed)
     {
         var backend = new FakeAudioBackend();
-        using var audio = new AudioSystem(backend, DefinitionWithVariants(), new PlayerSettings(), seed);
+        using var audio = new AudioSystem(backend, DefinitionWithVariants(), new PlayerSettings { VehicleSounds = VehicleSoundMode.Continuous }, seed);
         audio.Update(Scene(vehicleId, x: 1f));
         return PlayingEngine(backend);
     }

@@ -32,6 +32,19 @@ public class AudioSettingsTests
     }
 
     [Fact]
+    public void VehicleSounds_CanBeChosen()
+    {
+        var ui = UiTestKit.CreateContext("en");
+        var host = new FakeHost(ui);
+        var dropdown = UiTestKit.Walk(SettingsWindow.Create(host)).OfType<Dropdown>().Single(d => d.Choices.Any(c => c.Value is VehicleSoundMode));
+        Assert.Equal(3, dropdown.Choices.Count);
+        Assert.Equal(VehicleSoundMode.StartStopAndApproach, dropdown.Choices[dropdown.SelectedIndex()].Value);
+        dropdown.OnSelected(2);
+        Assert.Equal(VehicleSoundMode.Continuous, host.Settings.VehicleSounds);
+        Assert.Contains("apply", host.Calls);
+    }
+
+    [Fact]
     public void MuteCheckbox_CanBeToggled()
     {
         var ui = UiTestKit.CreateContext("en");

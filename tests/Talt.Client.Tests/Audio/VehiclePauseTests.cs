@@ -15,7 +15,7 @@ public class VehiclePauseTests
     {
         var backend = new FakeAudioBackend();
         var definition = AudioTestData.Definition();
-        using var audio = new AudioSystem(backend, definition, new PlayerSettings());
+        using var audio = new AudioSystem(backend, definition, new PlayerSettings { VehicleSounds = VehicleSoundMode.Continuous });
         Run(audio, paused: false, seconds: 0.5f);
         var engine = Engine(backend);
         var playing = engine.Volume;
@@ -38,7 +38,7 @@ public class VehiclePauseTests
     {
         var backend = new FakeAudioBackend();
         var definition = AudioTestData.Definition();
-        using var audio = new AudioSystem(backend, definition, new PlayerSettings());
+        using var audio = new AudioSystem(backend, definition, new PlayerSettings { VehicleSounds = VehicleSoundMode.Continuous });
         Run(audio, paused: false, seconds: 0.5f);
         var full = Engine(backend).Volume;
         Run(audio, paused: true, seconds: definition.Vehicle.PauseFadeSeconds + 0.1f);

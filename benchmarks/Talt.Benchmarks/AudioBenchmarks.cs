@@ -18,6 +18,7 @@ public class AudioBenchmarks
     private const int TrainCount = 1_000;
 
     private AudioMixer _mixer = null!;
+    private VehicleSoundTriggers _triggers = null!;
     private VehicleInstance[] _vehicles = null!;
     private int[] _ids = null!;
     private TrainAudioSource[] _trains = null!;
@@ -83,6 +84,7 @@ public class AudioBenchmarks
         definition.Validate("audio", _ => true);
 
         _mixer = new AudioMixer(definition, new PlayerSettings());
+        _triggers = new VehicleSoundTriggers(definition.Vehicle.Burst);
         _vehicles = new VehicleInstance[VehicleCount];
         _ids = new int[VehicleCount];
         for (var i = 0; i < VehicleCount; i++)
@@ -115,6 +117,17 @@ public class AudioBenchmarks
     public int UpdateVehiclesAndTrains()
     {
         _mixer.UpdateVehicles(Scene(_trains));
+        return CountActive();
+    }
+
+    /// <summary>The default mode with a scan of the nearby vehicles in every update (the game does one every 0.1 s).</summary>
+    [Benchmark]
+    public int UpdateVehicleBursts()
+    {
+        _triggers.TriggerNow(123);
+        var scene = Scene(_trains);
+        _triggers.Update(scene, 0.1f, approach: true);
+        _mixer.UpdateVehicles(scene, _triggers);
         return CountActive();
     }
 

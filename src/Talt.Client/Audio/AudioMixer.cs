@@ -95,7 +95,11 @@ internal sealed class AudioMixer
     /// Chooses up to <see cref="AudioDefinition.VoiceBudget"/> road vehicles and trains within earshot.
     /// Selected and hovered vehicles win; active vehicles get a small hysteresis bonus so the mix does not churn.
     /// </summary>
-    public void UpdateVehicles(in AudioScene scene)
+    /// <param name="bursts">
+    /// When not null, only vehicles with a running burst are candidates and its fade level scales their gain;
+    /// null keeps every nearby engine running (<see cref="VehicleSoundMode.Continuous"/>).
+    /// </param>
+    public void UpdateVehicles(in AudioScene scene, VehicleSoundTriggers? bursts = null)
     {
         if (!scene.InGame)
         {
@@ -113,14 +117,14 @@ internal sealed class AudioMixer
         for (var i = 0; i < count; i++)
         {
             var position = vehicles[i].Position;
-            Consider(ids[i], position.X, position.Z, scene, ref candidateCount);
+            Consider(ids[i], position.X, position.Z, scene, bursts, ref candidateCount);
         }
 
         // One voice per train, at its leading sounding part (feature 016 follow-up).
         var trains = scene.Trains;
         for (var i = 0; i < trains.Length; i++)
         {
-            Consider(TrainKey(trains[i].TrainId), trains[i].Position.X, trains[i].Position.Z, scene, ref candidateCount);
+            Consider(TrainKey(trains[i].TrainId), trains[i].Position.X, trains[i].Position.Z, scene, bursts, ref candidateCount);
         }
 
         var forward = Flatten(scene.CameraForward);
@@ -141,7 +145,7 @@ internal sealed class AudioMixer
             _candidateSlots[i] = new VoiceSlot(
                 _candidateIds[i],
                 distance,
-                attenuation * zoom * behind,
+                attenuation * zoom * behind * (bursts?.LevelOf(_candidateIds[i]) ?? 1f),
                 pan,
                 true);
         }
@@ -211,13 +215,18 @@ internal sealed class AudioMixer
     public static int TrainIdOf(int key) => -2 - key;
 
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-    private void Consider(int id, float x, float z, in AudioScene scene, ref int candidateCount)
+    private void Consider(int id, float x, float z, in AudioScene scene, VehicleSoundTriggers? bursts, ref int candidateCount)
     {
         var dx = x - scene.CameraTarget.X;
         var dz = z - scene.CameraTarget.Z;
         var distanceSquared = dx * dx + dz * dz;
         var maxDistance = _definition.MaxVehicleDistanceTiles;
         if (distanceSquared > maxDistance * maxDistance)
+        {
+            return;
+        }
+
+        if (bursts is not null && !bursts.IsActive(id))
         {
             return;
         }

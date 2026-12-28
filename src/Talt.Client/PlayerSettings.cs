@@ -11,6 +11,19 @@ public enum SceneryMode
     Hidden,
 }
 
+/// <summary>When the engines of road vehicles and trains are heard.</summary>
+public enum VehicleSoundMode
+{
+    /// <summary>Every engine near the camera, all the time.</summary>
+    Continuous,
+
+    /// <summary>A short sound when a vehicle starts moving or brakes to a stop.</summary>
+    StartStop,
+
+    /// <summary>As <see cref="StartStop"/>, and also when the camera comes close or the player opens the vehicle's window.</summary>
+    StartStopAndApproach,
+}
+
 /// <summary>
 /// Player preferences persisted between sessions (data-model.md PlayerSettings, FR-026). Not
 /// simulation state and not part of recorded sessions. Each property is read on its own, so one
@@ -19,7 +32,7 @@ public enum SceneryMode
 /// </summary>
 internal sealed class PlayerSettings
 {
-    public const int CurrentVersion = 7;
+    public const int CurrentVersion = 8;
 
     /// <summary>Autosave intervals the settings offer, in real minutes of unpaused play (0 = off; feature 014).</summary>
     public static readonly int[] AutosaveChoices = [0, 5, 10, 15, 30];
@@ -34,7 +47,7 @@ internal sealed class PlayerSettings
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
     };
 
-    /// <summary>Format version of the file (1 = feature 001; 3 = feature 019 audio; 4 = feature 018 graphics; 5 = feature 014 autosave; 6 = news filters; 7 = visual options).</summary>
+    /// <summary>Format version of the file (1 = feature 001; 3 = feature 019 audio; 4 = feature 018 graphics; 5 = feature 014 autosave; 6 = news filters; 7 = visual options; 8 = vehicle sounds).</summary>
     public int Version { get; set; } = CurrentVersion;
 
     /// <summary>Code of a language in languages.json; null until chosen (the system language is used).</summary>
@@ -74,6 +87,9 @@ internal sealed class PlayerSettings
 
     /// <summary>Mutes all output while preserving the four volumes.</summary>
     public bool Muted { get; set; }
+
+    /// <summary>When vehicle engines are heard.</summary>
+    public VehicleSoundMode VehicleSounds { get; set; } = VehicleSoundMode.StartStopAndApproach;
 
     /// <summary>Graphics preset and effects (feature 018, contracts/graphics-settings.md).</summary>
     public GraphicsSettings Graphics { get; set; } = GraphicsSettings.For(GraphicsPreset.Medium);
@@ -233,6 +249,8 @@ internal sealed class PlayerSettings
                 return TryVolume(value, v => AmbientVolume = v);
             case "muted":
                 return TryBool(value, b => Muted = b);
+            case "vehiclesounds":
+                return TryEnum<VehicleSoundMode>(value, m => VehicleSounds = m);
             case "windowwidth":
                 if (value.TryGetInt32(out var width) && width >= MinimumWindowWidth)
                 {
@@ -279,11 +297,11 @@ internal sealed class PlayerSettings
 
                 return false;
             case "trees":
-                return TryMode(value, m => Trees = m);
+                return TryEnum<SceneryMode>(value, m => Trees = m);
             case "buildings":
-                return TryMode(value, m => Buildings = m);
+                return TryEnum<SceneryMode>(value, m => Buildings = m);
             case "decor":
-                return TryMode(value, m => Decor = m);
+                return TryEnum<SceneryMode>(value, m => Decor = m);
             default:
                 return false; // Unknown property: reported and dropped on the next save.
         }
@@ -323,9 +341,10 @@ internal sealed class PlayerSettings
         return false;
     }
 
-    private static bool TryMode(JsonElement value, Action<SceneryMode> set)
+    private static bool TryEnum<T>(JsonElement value, Action<T> set)
+        where T : struct, Enum
     {
-        if (value.ValueKind == JsonValueKind.String && Enum.TryParse<SceneryMode>(value.GetString(), ignoreCase: true, out var mode)
+        if (value.ValueKind == JsonValueKind.String && Enum.TryParse<T>(value.GetString(), ignoreCase: true, out var mode)
             && Enum.IsDefined(mode) && !int.TryParse(value.GetString(), out _))
         {
             set(mode);

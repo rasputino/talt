@@ -17,6 +17,7 @@ internal sealed class AudioSystem : IDisposable
     private readonly IAudioBackend _backend;
     private readonly AudioDefinition? _definition;
     private readonly AudioMixer? _mixer;
+    private readonly VehicleSoundTriggers? _triggers;
     private readonly IAudioVoice?[] _vehicleVoices;
     private readonly float[] _vehicleGain;
     private readonly float[] _vehiclePan;
@@ -33,6 +34,7 @@ internal sealed class AudioSystem : IDisposable
     private readonly Random _random;
     private readonly uint _variantSalt;
 
+    private VehicleSoundMode _vehicleSounds;
     private MusicPlaylist? _playlist;
     private AmbientMap? _ambients;
     private AudioEnvironment _ambientEnvironment = AudioEnvironment.Country;
@@ -78,6 +80,7 @@ internal sealed class AudioSystem : IDisposable
         }
 
         _mixer = new AudioMixer(definition, settings);
+        _triggers = new VehicleSoundTriggers(definition.Vehicle.Burst);
         _vehicleVoices = new IAudioVoice?[definition.VoiceBudget];
         _vehicleGain = new float[definition.VoiceBudget];
         _vehiclePan = new float[definition.VoiceBudget];
@@ -168,6 +171,12 @@ internal sealed class AudioSystem : IDisposable
     {
         ArgumentNullException.ThrowIfNull(settings);
         _mixer?.ApplySettings(settings);
+        if (_vehicleSounds != settings.VehicleSounds)
+        {
+            _vehicleSounds = settings.VehicleSounds;
+            _triggers?.Clear();
+        }
+
         if (_mixer is null || !_backend.IsAvailable)
         {
             return;
@@ -215,6 +224,18 @@ internal sealed class AudioSystem : IDisposable
 
     public void PlayConstruction() => PlayCue(AudioCue.Construction);
 
+    /// <summary>
+    /// The player opened a road vehicle's or train's window: its engine is heard for a moment in
+    /// <see cref="VehicleSoundMode.StartStopAndApproach"/>. Takes a voice key (<see cref="AudioMixer.TrainKey"/> for trains).
+    /// </summary>
+    public void PlayVehicleOpened(int voiceKey)
+    {
+        if (_vehicleSounds == VehicleSoundMode.StartStopAndApproach)
+        {
+            _triggers?.TriggerNow(voiceKey);
+        }
+    }
+
     public void PlayCommandFeedback(bool succeeded, bool construction)
     {
         if (!succeeded)
@@ -241,7 +262,13 @@ internal sealed class AudioSystem : IDisposable
 
         var start = Stopwatch.GetTimestamp();
         var delta = float.IsFinite(scene.DeltaSeconds) ? Math.Clamp(scene.DeltaSeconds, 0f, 0.1f) : 0f;
-        _mixer.UpdateVehicles(scene);
+        var continuous = _vehicleSounds == VehicleSoundMode.Continuous;
+        if (!continuous)
+        {
+            _triggers!.Update(scene, delta, _vehicleSounds == VehicleSoundMode.StartStopAndApproach);
+        }
+
+        _mixer.UpdateVehicles(scene, continuous ? null : _triggers);
         UpdateVehicles(delta, scene.Paused, scene.RoadVehicles, scene.Trains);
         UpdateOneShots(delta);
         UpdateAmbience(scene, delta);
@@ -715,6 +742,7 @@ internal sealed class AudioSystem : IDisposable
         }
 
         _mixer?.ClearVehicles();
+        _triggers?.Clear();
         _mixer?.ClearOneShots();
     }
 

@@ -1,5 +1,6 @@
 using System.Numerics;
 using Silk.NET.Input;
+using Talt.Client.Audio;
 using Talt.Client.Construction;
 using Talt.Client.Input;
 using Talt.Client.Localization;
@@ -1678,6 +1679,7 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
             return;
         }
 
+        _host.Audio.PlayVehicleOpened(vehicleId);
         var window = VehicleWindow.Create(this, vehicleId);
         var opened = _host.Ui.Windows.Open(window);
         if (opened == window)
@@ -1723,6 +1725,7 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
     {
         if (_session.Simulation.Trains is not null)
         {
+            _host.Audio.PlayVehicleOpened(AudioMixer.TrainKey(trainId));
             var window = TrainWindow.Create(this, trainId);
             if (_host.Ui.Windows.Open(window) == window)
             {

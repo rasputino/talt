@@ -76,6 +76,38 @@ internal sealed class VehicleMixDefinition
 
     /// <summary>How long vehicle sounds take to fade out when the game pauses and back in when it resumes.</summary>
     public float PauseFadeSeconds { get; set; } = 0.6f;
+
+    /// <summary>Short engine sounds of the non-continuous modes (<see cref="VehicleSoundMode"/>).</summary>
+    public VehicleBurstDefinition Burst { get; set; } = new();
+}
+
+/// <summary>When and for how long an engine is heard when vehicles do not sound continuously.</summary>
+internal sealed class VehicleBurstDefinition
+{
+    /// <summary>Whole length of one burst, both fades included.</summary>
+    public float Seconds { get; set; } = 2.5f;
+
+    public float FadeInSeconds { get; set; } = 0.3f;
+
+    public float FadeOutSeconds { get; set; } = 0.8f;
+
+    /// <summary>Real time from the start of a vehicle's burst until movement or the camera can start another; a click ignores it.</summary>
+    public float CooldownSeconds { get; set; } = 8f;
+
+    /// <summary>Real time between two looks at the speeds of nearby vehicles.</summary>
+    public float ScanSeconds { get; set; } = 0.1f;
+
+    /// <summary>Vehicles farther than this from the camera target do not sound when they start or brake.</summary>
+    public float MotionDistanceTiles { get; set; } = 60f;
+
+    /// <summary>A vehicle that slows down below this part of its top speed since it last started is about to stop.</summary>
+    public float BrakeSpeedFraction { get; set; } = 0.35f;
+
+    /// <summary>The camera is close to a vehicle within this distance of its target…</summary>
+    public float ApproachDistanceTiles { get; set; } = 12f;
+
+    /// <summary>…while it is zoomed in at least this much.</summary>
+    public float ApproachCameraDistance { get; set; } = 45f;
 }
 
 /// <summary>
@@ -314,6 +346,19 @@ internal sealed class AudioDefinition
         Require(vehicle.BehindGain is >= 0 and <= 1, "vehicle.behindGain must be between 0 and 1");
         Require(vehicle.PanWidth is >= 0 and <= 1, "vehicle.panWidth must be between 0 and 1");
         Require(vehicle.PauseFadeSeconds is >= 0.05f and <= 5, "vehicle.pauseFadeSeconds must be between 0.05 and 5");
+
+        var burst = vehicle.Burst ?? throw Invalid("vehicle.burst is required");
+        Require(burst.Seconds is >= 0.2f and <= 30, "vehicle.burst.seconds must be between 0.2 and 30");
+        Require(burst.FadeInSeconds is >= 0.01f and <= 10, "vehicle.burst.fadeInSeconds must be between 0.01 and 10");
+        Require(burst.FadeOutSeconds is >= 0.01f and <= 10, "vehicle.burst.fadeOutSeconds must be between 0.01 and 10");
+        Require(burst.FadeInSeconds + burst.FadeOutSeconds <= burst.Seconds, "vehicle.burst fades must fit in vehicle.burst.seconds");
+        Require(burst.CooldownSeconds is >= 0 and <= 600, "vehicle.burst.cooldownSeconds must be between 0 and 600");
+        Require(burst.ScanSeconds is >= 0.01f and <= 1, "vehicle.burst.scanSeconds must be between 0.01 and 1");
+        Require(IsPositive(burst.MotionDistanceTiles), "vehicle.burst.motionDistanceTiles must be greater than zero");
+        Require(burst.BrakeSpeedFraction is >= 0 and < 1, "vehicle.burst.brakeSpeedFraction must be at least 0 and below 1");
+        Require(IsPositive(burst.ApproachDistanceTiles) && burst.ApproachDistanceTiles <= burst.MotionDistanceTiles,
+            "vehicle.burst.approachDistanceTiles must be greater than zero and not above motionDistanceTiles");
+        Require(IsPositive(burst.ApproachCameraDistance), "vehicle.burst.approachCameraDistance must be greater than zero");
     }
 
     private void ValidateMusic(MusicDefinition music, Func<string, bool> fileExists)

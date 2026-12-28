@@ -1885,6 +1885,20 @@ or state crosses back into the simulation.
   `vehicle.pauseFadeSeconds` (0.6 s) and then stops them; resuming restarts them from silence and
   fades them back in over the same time (ambience, music and interface cues keep playing). No LINQ, strings or objects are created in the
   update path; the scene is a `readonly ref struct` pointing at the session's existing arrays.
+- **When engines are heard**: `PlayerSettings.VehicleSounds` (settings version 8, "Vehicle sounds" in the
+  Settings window) is `startStopAndApproach` (default), `startStop` or `continuous`. In the first two
+  `VehicleSoundTriggers` gives a vehicle a *burst* of its engine loop and the mixer only considers
+  vehicles with one, scaling their gain by its fade level; `continuous` skips it and keeps every nearby
+  engine running. Every 0.1 s of real time it compares the speed of vehicles within 60 tiles of the
+  camera target with the previous scan: leaving 0 is a start, and falling below 35 % of the top speed
+  since the last start is braking to a stop (there are no brake recordings; the engine is heard). A
+  vehicle that appears in view of a still camera left a depot and counts as starting. By default a burst
+  also starts when the *camera* comes within 12 tiles while zoomed in to 45 or less (a vehicle driving
+  past a still camera does not count) and when the player opens a road vehicle's or train's window
+  (`AudioSystem.PlayVehicleOpened`). Bursts last 2.5 s with 0.3 s in and 0.8 s out, and a vehicle waits
+  8 s before the next one except for a click. All values are in `vehicle.burst` of `audio.json`. Time
+  is real, so game speed does not shorten bursts, and it stops while the game is paused. Speeds are only
+  read; nothing reaches the simulation.
 - **Ambience and music**: a 128 × 128 per-game environment grid built once from `MapData` selects
   country, water or town and cross-fades two ambient voices over 1.5 s. Music starts in the main
   menu, survives screen changes, streams one track at a time and loops a playlist; missing
@@ -1921,7 +1935,9 @@ or state crosses back into the simulation.
   warm-up and asserts zero managed bytes. After per-model engines and train voices (2026-11-29,
   same machine): `UpdateVehicles` **0.315 ms**, `UpdateVehiclesAndTrains` (plus 1 000 trains)
   **0.320 ms**, both **0 B**; `EngineSoundTests` also asserts zero allocations for the mixer with
-  trains and for `TrainAudioSources.Build`.
+  trains and for `TrainAudioSources.Build`. With short vehicle sounds (2026-12-28, same benchmark on the
+  developer's Windows PC): `UpdateVehicleBursts` (a scan in every update, without the road speed lookup)
+  **0.157 ms** against **0.300 ms** for `UpdateVehiclesAndTrains` in the same run, **0 B**.
 - **Hand test (developer, Windows, 2026-11-23)**: music and clicks in the menu, music continues in
   the game, ambience and engines follow the camera, construction and all four volume controls plus
   mute work. The first version crackled when vehicle ranks changed; each vehicle now keeps its
