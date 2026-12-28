@@ -615,6 +615,11 @@ the consumers around them. Spec and design: `specs/010-stations-cargo/` (researc
   are cached per day and language, and clicking a plate opens the station window. Before the name, a plate shows
   one font-sized icon per piece kind joined into the station (`StationRegistry.PieceKindsAt`: bus stop, truck stop,
   rail, dock, airport; warehouses show the warehouse icon), cached with the texts.
+  `DepotLabels` draws the same kind of plate over the player's road and rail depots (up to 64, yielding to town and
+  station plates), with its own toggle in the Map layers panel; clicking one opens the depot window, except while a
+  click picks destinations or a vehicle. `DepotNames` derives the name, also used as the window title, from the
+  nearest town, plus the depot id when the company has several of that kind there. Nothing is stored in the
+  simulation, so saves and fingerprints are unaffected. Names are cached until a depot or the language changes.
 
 ### Station numbers
 

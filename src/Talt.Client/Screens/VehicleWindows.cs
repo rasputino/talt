@@ -263,7 +263,9 @@ internal static class DepotWindow
         var session = ui.Session;
         var vehicles = session.RoadVehicles!;
         var company = session.Construction.Player.Id;
-        var window = new UiWindow(Kind, TextRef.Of("depot.title")) { Key = $"depot:{depotId}" };
+        var window = new UiWindow(Kind, TextRef.Dynamic(() => vehicles.Depots.Version,
+            s => DepotNames.Road(s, vehicles.Depots, session.Simulation.Towns, session.Construction.Map.Width, depotId)))
+        { Key = $"depot:{depotId}" };
         var content = new StackPanel(Orientation.Vertical) { Spacing = 6 };
         var inside = new List<int>();
 

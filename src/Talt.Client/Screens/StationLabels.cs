@@ -143,6 +143,20 @@ internal sealed class StationLabels : Widget
         return -1;
     }
 
+    /// <summary>True when a plate already drawn this frame overlaps <paramref name="rect"/> (depot labels yield to stations).</summary>
+    public bool OverlapsPlaced(in RectF rect)
+    {
+        for (var i = 0; i < _placedCount; i++)
+        {
+            if (TownLabels.Overlaps(rect, _placed[i]))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     protected override Vector2 MeasureCore(UiContext ui, Vector2 available) => Vector2.Zero;
 
     protected override void DrawSelf(UiContext ui, UiDrawList list)

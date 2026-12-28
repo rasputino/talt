@@ -42,6 +42,7 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
     private readonly PickContext _pickContext;
     private readonly TownLabels? _labels;
     private readonly StationLabels? _stationLabels;
+    private readonly DepotLabels _depotLabels;
     private readonly DemandOverlay? _demandOverlay;
     private readonly NetworkOverlay? _networkOverlay;
     private readonly DestinationPickOverlay? _destinationPickOverlay;
@@ -126,6 +127,8 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
             _destinationPickOverlay = new DestinationPickOverlay(session.Simulation, stations, session.Heightmap);
         }
 
+        _depotLabels = new DepotLabels(session.RoadVehicles?.Depots, session.Construction.RailDepots, session.Simulation.Towns,
+            session.Heightmap, session.Construction.Map.Width, session.Construction.Player.Id, _labels, _stationLabels);
         _moneyTexts = new MoneyTexts(session.Heightmap);
         _cursorLabel = BuildCursorLabel();
         Root = BuildHud();
@@ -290,6 +293,12 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
             {
                 Hovered = StationPick(labelStation); // A station plate too.
             }
+
+            // While a click adds a destination or picks a vehicle, depot plates do not hide what is behind them.
+            if (!IsPickMode && _depotLabels.TryGetUnder(cursor, out var railDepot, out var labelDepot))
+            {
+                Hovered = DepotPick(railDepot, labelDepot);
+            }
         }
 
         if (_labels is not null && viewport.X >= 1 && viewport.Y >= 1)
@@ -300,6 +309,11 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
         if (_stationLabels is not null && viewport.X >= 1 && viewport.Y >= 1)
         {
             _stationLabels.Update(_camera.ViewProjection(viewport.X / viewport.Y), viewport, _camera.Position, _camera.Distance * 2.5f);
+        }
+
+        if (viewport.X >= 1 && viewport.Y >= 1)
+        {
+            _depotLabels.Update(_camera.ViewProjection(viewport.X / viewport.Y), viewport, _camera.Position, _camera.Distance * 2.5f);
         }
 
         if (_demandOverlay is not null && viewport.X >= 1 && viewport.Y >= 1)
@@ -585,6 +599,12 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
             return;
         }
 
+        if (pick.Kind == PickKind.RailDepot)
+        {
+            OpenRailDepot(pick.StationId); // Its plate: the depot, even with a train on its tile.
+            return;
+        }
+
         // Feature 015: a click on a train's track opens the train; on a rail depot, the depot.
         if (_session.Simulation.Trains is { } trains && _session.Construction.Map.Contains(pick.TileX, pick.TileZ))
         {
@@ -841,6 +861,33 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
             min, min + new Vector3(1f, 1.3f, 1f), 0f, StationId: stationId);
     }
 
+    /// <summary>The pick of a depot's name plate: the depot's tile, highlighted like the depot itself.</summary>
+    private PickResult DepotPick(bool rail, int depotId)
+    {
+        var railDepots = _session.Construction.RailDepots;
+        var tile = -1;
+        if (rail)
+        {
+            tile = railDepots.IndexOf(depotId) is var index and >= 0 ? railDepots.TileAt(index) : -1;
+        }
+        else if (_session.RoadVehicles?.Depots is { } depots)
+        {
+            tile = depots.SlotOf(depotId) is var slot and >= 0 ? depots.TileAt(slot) : -1;
+        }
+
+        if (tile < 0)
+        {
+            return PickResult.None; // Demolished since the plates were drawn.
+        }
+
+        var width = _session.Construction.Map.Width;
+        var (x, z) = (tile % width, tile / width);
+        var ground = _session.Heightmap.Get(x, z);
+        var min = new Vector3(x, ground, z);
+        return new PickResult(rail ? PickKind.RailDepot : PickKind.Depot, x, z, ground, Talt.Core.Voxels.VoxelMaterial.Air, -1, -1,
+            min, min + new Vector3(1f, 1.1f, 1f), 0f, StationId: depotId);
+    }
+
     /// <summary>Drops the highlight of a demolished town building (the town window stays open).</summary>
     private void FollowSelectedTown()
     {
@@ -938,6 +985,8 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
         {
             root.Add(_stationLabels); // Station names and waiting cargo, after the town plates they avoid.
         }
+
+        root.Add(_depotLabels); // Depot names, after the town and station plates they avoid.
 
         if (_demandOverlay is not null)
         {
@@ -1202,6 +1251,13 @@ internal sealed class InGameScreen : IScreen, IWorldInput, ITrainUi, IIntermodal
                 Tooltip = TextRef.Of("map.stationCargo.tooltip"),
             });
         }
+
+        buttons.Add(new Button(TextRef.Of("map.depots"), () => _depotLabels.ShowNames = !_depotLabels.ShowNames)
+        {
+            Icon = "depot",
+            IsSelected = () => _depotLabels.ShowNames,
+            Tooltip = TextRef.Of("map.depots.tooltip"),
+        });
         panel.Add(new Label(TextRef.Of("map.routing"), TextSize.Small) { VisibleWhen = () => overlay.Routes && overlay.Routing });
         panel.Add(new Label(TextRef.Of("map.routeGap"), TextSize.Small)
         {

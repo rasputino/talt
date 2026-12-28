@@ -49,6 +49,9 @@ internal enum PickKind
 
     /// <summary>A road depot (feature 012); <see cref="PickResult.StationId"/> holds the depot id.</summary>
     Depot,
+
+    /// <summary>A rail depot's name plate; <see cref="PickResult.StationId"/> holds the rail depot id.</summary>
+    RailDepot,
     IntermodalVehicle,
 }
 
@@ -78,6 +81,7 @@ internal readonly record struct PickResult(
         PickKind.Town => $"town:{TownId}",
         PickKind.Station => $"station:{StationId}",
         PickKind.Depot => $"depot:{StationId}",
+        PickKind.RailDepot => $"railDepot:{StationId}",
         PickKind.Road => $"road:{TileX},{TileZ}",
         PickKind.Tile => $"tile:{TileX},{TileZ}",
         _ => "none",
@@ -88,7 +92,7 @@ internal readonly record struct PickResult(
         PickKind.Vehicle or PickKind.IntermodalVehicle => other.Kind == Kind && VehicleId == other.VehicleId,
         PickKind.Industry => other.Kind == Kind && IndustryId == other.IndustryId,
         PickKind.Town => other.Kind == Kind && TownId == other.TownId && BoundsMin == other.BoundsMin,
-        PickKind.Station or PickKind.Depot => other.Kind == Kind && StationId == other.StationId,
+        PickKind.Station or PickKind.Depot or PickKind.RailDepot => other.Kind == Kind && StationId == other.StationId,
         PickKind.None => other.Kind == Kind,
         _ => other.Kind == Kind && TileX == other.TileX && TileZ == other.TileZ,
     };

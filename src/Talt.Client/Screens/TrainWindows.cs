@@ -198,7 +198,9 @@ internal static class RailDepotWindow
         var session = ui.Session;
         var trains = session.Simulation.Trains!;
         var company = session.Construction.Player.Id;
-        var window = new UiWindow(Kind, TextRef.Of("railDepot.title")) { Key = $"railDepot:{depotId}" };
+        var window = new UiWindow(Kind, TextRef.Dynamic(() => trains.Depots.Version,
+            s => DepotNames.Rail(s, trains.Depots, session.Simulation.Towns, session.Construction.Map.Width, depotId)))
+        { Key = $"railDepot:{depotId}" };
         var content = new StackPanel(Orientation.Vertical) { Spacing = 6 };
         var selected = -1;
         var selectedPart = -1;
